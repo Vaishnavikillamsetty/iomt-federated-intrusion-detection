@@ -1,0 +1,95 @@
+"""
+Read-only Historical Metrics Service (Phase 6, Step 2).
+Loads archived JSON evaluation artifacts verbatim without modifying files
+and without inventing or substituting missing metrics.
+"""
+
+import json
+from copy import deepcopy
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
+METRICS_FILES: Dict[str, str] = {
+    "baseline_evaluation": "results/metrics/baseline_evaluation.json",
+    "federated_evaluation": "results/metrics/federated_evaluation.json",
+    "comparative_experiments": "results/metrics/comparative_experiments.json",
+    "stage1b_feasibility": "results/metrics/stage1b_feasibility_results.json",
+    "privacy_utility_tradeoff": "results/metrics/privacy_utility_tradeoff.json",
+}
+
+
+class MetricsService:
+    """Caches and serves read-only experimental evaluation artifacts."""
+
+    def __init__(self, project_root: Optional[Path] = None):
+        self.project_root = Path(project_root) if project_root else PROJECT_ROOT
+        self._raw_cache: Dict[str, Dict[str, Any]] = {}
+        self._load_all_read_only()
+
+    def _load_all_read_only(self) -> None:
+        """Reads all required metric JSON artifacts once in read-only mode."""
+        loaded: Dict[str, Dict[str, Any]] = {}
+        for key, rel_path in METRICS_FILES.items():
+            full_path = self.project_root / rel_path
+            if not full_path.exists():
+                raise FileNotFoundError(f"Required metrics artifact not found: {full_path}")
+            with open(full_path, "r", encoding="utf-8") as f:
+                loaded[key] = json.load(f)
+        self._raw_cache = loaded
+
+    def get_overview(self) -> Dict[str, Any]:
+        """Returns consolidated read-only metrics overview across Phases 3, 4, and 5."""
+        baseline = self._raw_cache["baseline_evaluation"]
+        federated = self._raw_cache["federated_evaluation"]
+        comparative = self._raw_cache["comparative_experiments"]
+        stage1b = self._raw_cache["stage1b_feasibility"]
+        option_c = self._raw_cache["privacy_utility_tradeoff"]
+
+        disclaimers: List[str] = []
+        if "scientific_disclaimer" in stage1b:
+            disclaimers.append(str(stage1b["scientific_disclaimer"]))
+        if "scientific_disclaimer" in option_c:
+            disclaimers.append(str(option_c["scientific_disclaimer"]))
+
+        stage1b_summary = {
+            "stage": stage1b.get("stage"),
+            "status": stage1b.get("status"),
+            "experiment_scope": deepcopy(stage1b.get("experiment_scope")),
+            "statistical_parameters": deepcopy(stage1b.get("statistical_parameters")),
+            "reproducibility_checks": deepcopy(stage1b.get("reproducibility_checks")),
+            "source_client_metrics_reference": deepcopy(
+                stage1b.get("source_client_metrics_reference")
+            ),
+            "statistical_summary": deepcopy(stage1b.get("statistical_summary")),
+            "scientific_disclaimer": stage1b.get("scientific_disclaimer"),
+        }
+
+        option_c_summary = {
+            "phase": option_c.get("phase"),
+            "status": option_c.get("status"),
+            "authorized_tiers": deepcopy(option_c.get("authorized_tiers")),
+            "tier3_sweep_executed": option_c.get("tier3_sweep_executed"),
+            "test_set_identifier": option_c.get("test_set_identifier"),
+            "preprocessing_mode": option_c.get("preprocessing_mode"),
+            "classification_threshold": option_c.get("classification_threshold"),
+            "clipping_threshold": option_c.get("clipping_threshold"),
+            "discontinuation_rationale": option_c.get("discontinuation_rationale"),
+            "scientific_disclaimer": option_c.get("scientific_disclaimer"),
+            "phase4_reproduction_max_abs_diffs": deepcopy(
+                option_c.get("phase4_reproduction_checks")
+            ),
+            "ensemble_records": deepcopy(option_c.get("ensemble_records")),
+            "client_records": deepcopy(option_c.get("client_records")),
+        }
+
+        return {
+            "source_files": dict(METRICS_FILES),
+            "baseline_evaluation": deepcopy(baseline),
+            "federated_evaluation": deepcopy(federated),
+            "comparative_experiments": deepcopy(comparative),
+            "privacy_feasibility_stage1b": stage1b_summary,
+            "privacy_option_c_summary": option_c_summary,
+            "scientific_disclaimers": disclaimers,
+        }

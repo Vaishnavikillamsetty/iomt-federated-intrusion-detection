@@ -1,0 +1,45 @@
+"""Health check route (Phase 6, Step 2)."""
+
+from fastapi import APIRouter, Request, status
+from fastapi.responses import JSONResponse
+from backend.schemas.responses import HealthResponse
+
+router = APIRouter(tags=["Health"])
+
+
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    responses={503: {"model": HealthResponse, "description": "Model artifacts failed to load"}},
+    summary="Backend and cached model health",
+)
+async def get_health(request: Request):
+    """Returns backend health, cached model status, load errors (if any), and uptime."""
+    system_service = getattr(request.app.state, "system_service", None)
+    uptime = system_service.get_uptime_seconds() if system_service else 0.0
+    model_service = getattr(request.app.state, "model_service", None)
+    model_load_error = getattr(request.app.state, "model_load_error", None)
+
+    if model_service is None:
+        payload = HealthResponse(
+            success=False,
+            status="unhealthy",
+            models_loaded=False,
+            loaded_models=[],
+            model_load_error=model_load_error or "UnifiedModelService failed to initialize.",
+            uptime_seconds=round(uptime, 3),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload.model_dump(),
+        )
+
+    loaded_models = list(model_service.list_models().keys())
+    return HealthResponse(
+        success=True,
+        status="healthy",
+        models_loaded=True,
+        loaded_models=loaded_models,
+        model_load_error=None,
+        uptime_seconds=round(uptime, 3),
+    )

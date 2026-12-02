@@ -1,0 +1,78 @@
+"""
+Pydantic response schemas for health, model catalog, historical metrics,
+host system monitoring, and unified error payloads (Phase 6, Step 2).
+"""
+
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field
+
+
+class ErrorResponse(BaseModel):
+    """Consistent error envelope returned across all API error handlers."""
+
+    success: bool = False
+    error: str
+    detail: Any
+
+
+class HealthResponse(BaseModel):
+    """Backend and cached model health status."""
+
+    success: bool
+    status: str
+    models_loaded: bool
+    loaded_models: List[str]
+    model_load_error: Optional[str] = None
+    uptime_seconds: float = Field(..., ge=0.0)
+
+
+class ModelMetadata(BaseModel):
+    """Metadata describing an authoritative loaded model."""
+
+    model_id: str
+    model_type: str
+    num_features: int
+    artifact_paths: List[str]
+    decision_threshold: Optional[float] = None
+    client_weights: Optional[Dict[str, float]] = None
+
+
+class ModelsListResponse(BaseModel):
+    """Catalog of authoritative WUSTL models and expected feature schema."""
+
+    success: bool = True
+    models: List[ModelMetadata]
+    supported_input_modes: List[str]
+    feature_count: int
+    feature_names: List[str]
+    max_batch_size: int
+    excluded_experimental_note: str
+
+
+class MetricsOverviewResponse(BaseModel):
+    """Read-only overview of archived Phase 3, 4, and 5 experimental JSON artifacts."""
+
+    success: bool = True
+    source_files: Dict[str, str]
+    baseline_evaluation: Dict[str, Any]
+    federated_evaluation: Dict[str, Any]
+    comparative_experiments: Dict[str, Any]
+    privacy_feasibility_stage1b: Dict[str, Any]
+    privacy_option_c_summary: Dict[str, Any]
+    scientific_disclaimers: List[str]
+
+
+class SystemMonitoringResponse(BaseModel):
+    """Host/application-machine CPU, memory, and uptime measurements via psutil."""
+
+    success: bool = True
+    measurement_scope: str
+    note: str
+    cpu_usage_percent: float = Field(..., ge=0.0)
+    ram_usage_percent: float = Field(..., ge=0.0, le=100.0)
+    ram_used_bytes: int = Field(..., ge=0)
+    ram_used_mb: float = Field(..., ge=0.0)
+    ram_available_bytes: int = Field(..., ge=0)
+    ram_available_mb: float = Field(..., ge=0.0)
+    ram_total_mb: float = Field(..., ge=0.0)
+    backend_uptime_seconds: float = Field(..., ge=0.0)

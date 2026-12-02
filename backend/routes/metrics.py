@@ -1,0 +1,27 @@
+"""Historical metrics route (Phase 6, Step 2)."""
+
+from fastapi import APIRouter, HTTPException, Request, status
+from starlette.concurrency import run_in_threadpool
+from backend.schemas.responses import ErrorResponse, MetricsOverviewResponse
+
+router = APIRouter(tags=["Metrics"])
+
+
+@router.get(
+    "/metrics/overview",
+    response_model=MetricsOverviewResponse,
+    responses={503: {"model": ErrorResponse, "description": "Metrics artifacts unavailable"}},
+    summary="Read-only historical Phase 3, 4, and 5 experimental metrics overview",
+)
+async def get_metrics_overview(request: Request):
+    """Returns consolidated read-only experimental metrics from archived JSON files."""
+    metrics_service = getattr(request.app.state, "metrics_service", None)
+    if metrics_service is None:
+        detail = getattr(request.app.state, "metrics_load_error", "Metrics service unavailable.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+        )
+
+    overview = await run_in_threadpool(metrics_service.get_overview)
+    return MetricsOverviewResponse(success=True, **overview)
