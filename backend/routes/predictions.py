@@ -14,15 +14,15 @@ from backend.schemas.responses import ErrorResponse
 router = APIRouter(tags=["Predictions"])
 
 
-def _require_model_service(request: Request):
-    model_service = getattr(request.app.state, "model_service", None)
-    if model_service is None:
+def _require_coordinator(request: Request):
+    coordinator = getattr(request.app.state, "inference_coordinator", None)
+    if coordinator is None:
         detail = getattr(request.app.state, "model_load_error", "Models are not loaded.")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=detail,
         )
-    return model_service
+    return coordinator
 
 
 @router.post(
@@ -37,10 +37,10 @@ def _require_model_service(request: Request):
 )
 async def predict_single(payload: SinglePredictionRequest, request: Request):
     """Preprocesses one network+biometric flow record in threadpool and predicts intrusion probability."""
-    model_service = _require_model_service(request)
+    coordinator = _require_coordinator(request)
     try:
         result = await run_in_threadpool(
-            model_service.predict_record,
+            coordinator.predict_record,
             payload.features,
             payload.model_id,
             payload.input_mode,
@@ -76,10 +76,10 @@ async def predict_single(payload: SinglePredictionRequest, request: Request):
 )
 async def predict_batch(payload: BatchPredictionRequest, request: Request):
     """Preprocesses and scores 1..500 records using cached authoritative model in threadpool."""
-    model_service = _require_model_service(request)
+    coordinator = _require_coordinator(request)
     try:
         result = await run_in_threadpool(
-            model_service.predict_batch,
+            coordinator.predict_batch,
             payload.features,
             payload.model_id,
             payload.input_mode,

@@ -5,6 +5,7 @@ metrics artifacts, and host-machine psutil telemetry.
 """
 
 from contextlib import asynccontextmanager
+import logging
 import os
 from pathlib import Path
 import time
@@ -14,16 +15,22 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from backend.routes.health import router as health_router
 from backend.routes.metrics import router as metrics_router
 from backend.routes.models import router as models_router
 from backend.routes.monitoring import router as monitoring_router
 from backend.routes.predictions import router as predictions_router
+from backend.routes.replay import router as replay_router
 from backend.schemas.responses import ErrorResponse
+from backend.services.inference_coordinator import InferenceCoordinator
 from backend.services.metrics_service import MetricsService
 from backend.services.model_service import UnifiedModelService
+from backend.services.replay_service import ReplayService
 from backend.services.system_service import SystemService
+
+logger = logging.getLogger("backend.main")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -46,13 +53,24 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
         app_instance.state.system_service = SystemService(start_monotonic=start_t)
         app_instance.state.model_service = None
         app_instance.state.model_load_error = None
+        app_instance.state.inference_coordinator = None
+        app_instance.state.replay_service = None
         app_instance.state.metrics_service = None
         app_instance.state.metrics_load_error = None
 
         try:
-            app_instance.state.model_service = UnifiedModelService(project_root=resolved_root)
+            model_svc = UnifiedModelService(project_root=resolved_root)
+            app_instance.state.model_service = model_svc
+            coordinator = InferenceCoordinator(model_svc)
+            app_instance.state.inference_coordinator = coordinator
+            app_instance.state.replay_service = ReplayService(
+                coordinator=coordinator,
+                project_root=resolved_root,
+            )
         except Exception as exc:
             app_instance.state.model_service = None
+            app_instance.state.inference_coordinator = None
+            app_instance.state.replay_service = None
             app_instance.state.model_load_error = f"{type(exc).__name__}: {exc}"
 
         try:
@@ -63,6 +81,14 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
 
         yield
 
+        replay_svc = getattr(app_instance.state, "replay_service", None)
+        if replay_svc is not None:
+            final_state = await run_in_threadpool(replay_svc.stop_replay)
+            if final_state.get("termination_pending"):
+                logger.warning("Shutdown stop timeout expired while replay worker was still active.")
+
+        app_instance.state.replay_service = None
+        app_instance.state.inference_coordinator = None
         app_instance.state.model_service = None
         app_instance.state.metrics_service = None
 
@@ -90,7 +116,12 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
 
     @app_instance.exception_handler(HTTPException)
     async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
-        err_code = "service_unavailable" if exc.status_code == 503 else "bad_request"
+        if exc.status_code == 503:
+            err_code = "service_unavailable"
+        elif exc.status_code == 409:
+            err_code = "conflict"
+        else:
+            err_code = "bad_request"
         body = ErrorResponse(
             success=False,
             error=err_code,
@@ -137,6 +168,7 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
     app_instance.include_router(metrics_router)
     app_instance.include_router(predictions_router)
     app_instance.include_router(monitoring_router)
+    app_instance.include_router(replay_router)
 
     return app_instance
 
