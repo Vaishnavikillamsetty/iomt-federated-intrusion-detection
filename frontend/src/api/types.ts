@@ -1,0 +1,278 @@
+export type ModelId = "centralized_baseline" | "federated_iid" | "federated_non_iid";
+export type InputMode = "raw_wustl" | "prescaled_processed";
+export type SourceDataset = "wustl_processed_test" | "wustl_raw";
+export type ReplayState = "stopped" | "running" | "stopping" | "completed" | "error";
+
+export interface ErrorResponsePayload {
+  success: false;
+  error: string;
+  detail: unknown;
+}
+
+export interface HealthResponse {
+  success: boolean;
+  status: string;
+  models_loaded: boolean;
+  loaded_models: string[];
+  model_load_error: string | null;
+  uptime_seconds: number;
+}
+
+export interface ModelMetadata {
+  model_id: ModelId;
+  model_type: string;
+  num_features: number;
+  artifact_paths: string[];
+  decision_threshold?: number | null;
+  client_weights?: Record<string, number> | null;
+}
+
+export interface ModelsListResponse {
+  success: boolean;
+  models: ModelMetadata[];
+  supported_input_modes: InputMode[];
+  feature_count: number;
+  feature_names: string[];
+  max_batch_size: number;
+  excluded_experimental_note: string;
+}
+
+export interface ComparisonEntry {
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  macro_f1: number;
+  roc_auc: number;
+  fpr: number;
+  fnr: number;
+  training_time_sec: number;
+  communication_kb: number;
+}
+
+export interface ComparativeExperimentEntry {
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  roc_auc: number;
+  fpr: number;
+  fnr: number;
+  false_positives: number;
+  false_negatives: number;
+  training_time_sec: number;
+  num_features: number;
+}
+
+export interface StatSummaryEntry {
+  n: number;
+  mean: number;
+  sample_std_ddof1: number;
+  ci_95_lower: number;
+  ci_95_upper: number;
+  min: number;
+  max: number;
+}
+
+export interface MetricsOverviewResponse {
+  success: boolean;
+  source_files: Record<string, string>;
+  baseline_evaluation: {
+    model_name: string;
+    test_samples: number;
+    accuracy: number;
+    precision: number;
+    recall: number;
+    f1_score: number;
+    macro_f1: number;
+    roc_auc: number;
+    pr_auc: number;
+    false_positive_rate: number;
+    false_negative_rate: number;
+    latency_ms_per_sample: number;
+    confusion_matrix: {
+      true_negative: number;
+      false_positive: number;
+      false_negative: number;
+      true_positive: number;
+    };
+    top_10_features: Array<{ feature: string; importance_gain: number }>;
+  };
+  federated_evaluation: {
+    comparison: Record<string, ComparisonEntry>;
+  };
+  comparative_experiments: Record<string, ComparativeExperimentEntry>;
+  privacy_feasibility_stage1b: {
+    stage: string;
+    status: string;
+    experiment_scope: {
+      partition_type: string;
+      client_id: number;
+      nominal_epsilon: number;
+      delta: number;
+      clipping_threshold: number;
+      seeds: number[];
+      test_samples: number;
+    };
+    source_client_metrics_reference: Record<string, number>;
+    statistical_summary: Record<string, StatSummaryEntry>;
+    scientific_disclaimer: string;
+  };
+  privacy_option_c_summary: {
+    phase: string;
+    status: string;
+    authorized_tiers: string[];
+    tier3_sweep_executed: boolean;
+    discontinuation_rationale: string;
+    scientific_disclaimer: string;
+  };
+  scientific_disclaimers: string[];
+}
+
+export interface SinglePredictionRequest {
+  model_id: ModelId;
+  input_mode: InputMode;
+  features: Record<string, unknown>;
+}
+
+export interface SinglePredictionResponse {
+  success: boolean;
+  model_id: ModelId;
+  input_mode: InputMode;
+  prediction: "Normal" | "Attack";
+  predicted_label: 0 | 1;
+  is_intrusion: boolean;
+  attack_probability: number;
+  inference_latency_ms: number;
+  client_probabilities?: Record<string, number> | null;
+}
+
+export interface BatchPredictionRequest {
+  model_id: ModelId;
+  input_mode: InputMode;
+  features: Array<Record<string, unknown>>;
+}
+
+export interface BatchPredictionResponse {
+  success: boolean;
+  model_id: ModelId;
+  input_mode: InputMode;
+  total_records: number;
+  inference_latency_ms: number;
+  latency_ms_per_sample: number;
+  predictions: Array<{
+    prediction: "Normal" | "Attack";
+    predicted_label: 0 | 1;
+    is_intrusion: boolean;
+    attack_probability: number;
+    client_probabilities?: Record<string, number> | null;
+  }>;
+}
+
+export interface ReplayStartRequest {
+  model_id: ModelId;
+  source_dataset: SourceDataset;
+  input_mode: InputMode;
+  batch_size: number;
+  interval_ms: number;
+  max_records?: number | null;
+}
+
+export interface EvaluationSummary {
+  evaluated_records: number;
+  true_positive: number;
+  false_positive: number;
+  true_negative: number;
+  false_negative: number;
+}
+
+export interface ReplayStatusResponse {
+  success: boolean;
+  status: ReplayState;
+  is_running: boolean;
+  termination_pending: boolean;
+  status_detail: string | null;
+  model_id: string | null;
+  source_dataset: string | null;
+  input_mode: string | null;
+  batch_size: number | null;
+  interval_ms: number | null;
+  max_records: number | null;
+  processed_count: number;
+  normal_count: number;
+  attack_alert_count: number;
+  error_count: number;
+  last_error: string | null;
+  started_at: string | null;
+  stopped_at: string | null;
+  timestamp_source: string;
+  simulation_note: string;
+  evaluation_summary: EvaluationSummary | null;
+}
+
+export interface PredictionEventItem {
+  event_id: string;
+  batch_id: string;
+  record_index: number;
+  timestamp: string;
+  timestamp_source: string;
+  timestamp_scope: string;
+  model_id: string;
+  prediction: "Normal" | "Attack";
+  predicted_label: 0 | 1;
+  attack_probability: number;
+  inference_latency_ms: number;
+  inference_latency_scope: string;
+}
+
+export interface ReplayEventsResponse {
+  success: boolean;
+  total_buffered: number;
+  returned_count: number;
+  max_buffer_size: number;
+  timestamp_source: string;
+  timestamp_scope: string;
+  inference_latency_scope: string;
+  events: PredictionEventItem[];
+}
+
+export interface AlertItem {
+  alert_id: string;
+  event_id: string;
+  batch_id: string;
+  record_index: number;
+  timestamp: string;
+  timestamp_source: string;
+  timestamp_scope: string;
+  model_id: string;
+  prediction: "Attack";
+  attack_probability: number;
+  severity: "high" | "medium";
+  inference_latency_ms: number;
+  inference_latency_scope: string;
+}
+
+export interface ReplayAlertsResponse {
+  success: boolean;
+  total_buffered: number;
+  returned_count: number;
+  max_buffer_size: number;
+  timestamp_source: string;
+  timestamp_scope: string;
+  inference_latency_scope: string;
+  alerts: AlertItem[];
+}
+
+export interface SystemMonitoringResponse {
+  success: boolean;
+  measurement_scope: string;
+  note: string;
+  cpu_usage_percent: number;
+  ram_usage_percent: number;
+  ram_used_bytes: number;
+  ram_used_mb: number;
+  ram_available_bytes: number;
+  ram_available_mb: number;
+  ram_total_mb: number;
+  backend_uptime_seconds: number;
+}
