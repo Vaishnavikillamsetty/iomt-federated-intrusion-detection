@@ -1,0 +1,44 @@
+{
+    "partition_type": "IID",
+    "total_train_samples": 13054,
+    "num_clients": 3,
+    "random_state": 42,
+    "clients": {
+        "0": {
+            "client_id": 0,
+            "num_samples": 4352,
+            "normal_samples": 3799,
+            "attack_samples": 553,
+            "attack_ratio": 0.12706801470588236,
+            "attack_distribution": {
+                "normal": 3799,
+                "Spoofing": 286,
+                "Data Alteration": 267
+            }
+        },
+        "1": {
+            "client_id": 1,
+            "num_samples": 4351,
+            "normal_samples": 3812,
+            "attack_samples": 539,
+            "attack_ratio": 0.12387956791542175,
+            "attack_distribution": {
+                "normal": 3812,
+                "Spoofing": 296,
+                "Data Alteration": 243
+            }
+        },
+        "2": {
+            "client_id": 2,
+            "num_samples": 4351,
+            "normal_samples": 3806,
+            "attack_samples": 545,
+            "attack_ratio": 0.12525856125028728,
+            "attack_distribution": {
+                "normal": 3806,
+                "Spoofing": 317,
+                "Data Alteration": 228
+            }
+        }
+    }
+}

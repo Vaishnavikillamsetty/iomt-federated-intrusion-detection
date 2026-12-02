@@ -1,0 +1,133 @@
+{
+    "audit_metadata": {
+        "audit_name": "Phase 4 Federated Learning Verification Audit",
+        "date": "2026-11-30",
+        "flower_version": "1.30.0",
+        "lightgbm_version": "4.7.0",
+        "python_version": "3.10.10",
+        "status": "COMPLETED_AUDIT_BEFORE_PHASE_5"
+    },
+    "flower_framework_verification": {
+        "installed_version": "1.30.0",
+        "apis_used": [
+            "flwr.client.NumPyClient",
+            "flwr.server.strategy.Strategy",
+            "flwr.common.FitIns",
+            "flwr.common.FitRes",
+            "flwr.common.Parameters",
+            "flwr.common.ndarrays_to_parameters",
+            "flwr.common.parameters_to_ndarrays"
+        ],
+        "execution_mode": "In-process simulated Flower coordination harness",
+        "network_grpc_server_used": false,
+        "coordination_mechanism": "Client models serialized to NumPy byte arrays, passed via Flower FitRes parameters to FedSoftVotingStrategy.aggregate_fit",
+        "classification": "Federated sample-weighted soft-voting ensemble (not conventional neural-network FedAvg, not iterative tree averaging)"
+    },
+    "aggregation_audit": {
+        "mathematical_rule": "P_global(y=1|x) = sum_{k=0}^{K-1} w_k * P_k(y=1|x)",
+        "sample_weight_sum": 1.0,
+        "class_ordering_verified": true,
+        "positive_class_index_aligned": true,
+        "feature_order_aligned": true,
+        "num_features": 31,
+        "calibrated_probabilities_needed": "Recommended for high-stakes clinical triage, though LightGBM binary logloss already produces well-calibrated posterior probabilities under balanced weighting"
+    },
+    "recalculated_test_metrics_random_split": {
+        "centralized_baseline": {
+            "accuracy": 0.9715073529411765,
+            "precision": 0.8726415094339622,
+            "recall": 0.9046454767726161,
+            "f1_score": 0.8883553421368547,
+            "macro_f1": 0.9360126140008243,
+            "roc_auc": 0.9880551000047102,
+            "fpr": 0.018914185639229423,
+            "fnr": 0.09535452322738386,
+            "confusion_matrix": {
+                "TN": 2801,
+                "FP": 54,
+                "FN": 39,
+                "TP": 370
+            }
+        },
+        "federated_iid_ensemble": {
+            "accuracy": 0.9568014705882353,
+            "precision": 0.8544973544973545,
+            "recall": 0.7897310513447433,
+            "f1_score": 0.820838627700127,
+            "macro_f1": 0.8980838703350414,
+            "roc_auc": 0.9745909676756345,
+            "fpr": 0.01926444833625219,
+            "fnr": 0.21026894865525672,
+            "confusion_matrix": {
+                "TN": 2800,
+                "FP": 55,
+                "FN": 86,
+                "TP": 323
+            },
+            "communication_overhead_kb": 1527.58
+        },
+        "federated_non_iid_ensemble": {
+            "accuracy": 0.9482230392156863,
+            "precision": 0.9285714285714286,
+            "recall": 0.6356968215158925,
+            "f1_score": 0.7547169811320755,
+            "macro_f1": 0.8629230554906563,
+            "roc_auc": 0.9762455093153607,
+            "fpr": 0.0070052539404553416,
+            "fnr": 0.3643031784841076,
+            "confusion_matrix": {
+                "TN": 2835,
+                "FP": 20,
+                "FN": 149,
+                "TP": 260
+            },
+            "communication_overhead_kb": 1527.13
+        }
+    },
+    "group_session_split_audit": {
+        "fair_comparison_performed": true,
+        "leakage_in_earlier_ad_hoc_check_identified": "Earlier ad-hoc check loaded models trained on train.csv from random split which contained packets from the same sessions as group test blocks, causing inflated 44.06% F1 score",
+        "leakage_free_evaluation_results": {
+            "total_test_samples": 3639,
+            "attack_samples": 216,
+            "centralized_group_split": {
+                "accuracy": 0.813135476779335,
+                "precision": 0.11716171617161716,
+                "recall": 0.3287037037037037,
+                "f1_score": 0.1727493917274939,
+                "roc_auc": 0.6073163777579471,
+                "fpr": 0.1562956470931931,
+                "fnr": 0.6712962962962963,
+                "confusion_matrix": {
+                    "TN": 2888,
+                    "FP": 535,
+                    "FN": 145,
+                    "TP": 71
+                }
+            },
+            "federated_iid_group_split": {
+                "accuracy": 0.8628744160483649,
+                "precision": 0.16705882352941176,
+                "recall": 0.3287037037037037,
+                "f1_score": 0.2215288611544462,
+                "roc_auc": 0.6446824588554839,
+                "fpr": 0.10341805433829974,
+                "fnr": 0.6712962962962963,
+                "confusion_matrix": {
+                    "TN": 3069,
+                    "FP": 354,
+                    "FN": 145,
+                    "TP": 71
+                }
+            }
+        },
+        "audit_conclusion": "Out-of-session generalization suffers on WUSTL-EHMS-2020 because attackers change ephemeral ports across bursts. Federated ensembling reduces false positives (FP drops from 535 to 354), yielding modest F1 improvement (17.27% -> 22.15%), but recall remains constrained (32.87%) without diverse cross-dataset protocol coverage."
+    },
+    "differential_privacy_feasibility": {
+        "tree_structure_exposure": "LightGBM models expose split features, split threshold values, tree topology, and leaf predictions",
+        "leaf_noise_only_validity": "Adding noise ONLY to leaf values does NOT provide formal Differential Privacy because split thresholds and features are computed from unperturbed private data",
+        "required_sensitivity_definition": "Record-level sensitivity based on bounded gradient/hessian contributions S = C / (lambda + gamma)",
+        "composition_accountant": "Renyi Differential Privacy (RDP) or Moments Accountant across rounds and trees",
+        "recommended_defensible_approach": "Empirical leaf-value clipping + Gaussian perturbation with documented sensitivity bounds, clearly reporting the distinction between heuristic perturbation and formal DP guarantees"
+    }
+}

@@ -1,0 +1,67 @@
+{
+    "Scaled (All 31 Features)": {
+        "accuracy": 0.9693627450980392,
+        "precision": 0.8601398601398601,
+        "recall": 0.902200488997555,
+        "f1_score": 0.8806682577565632,
+        "roc_auc": 0.987721965067933,
+        "fpr": 0.021015761821366025,
+        "fnr": 0.097799511002445,
+        "false_positives": 60,
+        "false_negatives": 40,
+        "training_time_sec": 0.5943078994750977,
+        "num_features": 31
+    },
+    "Unscaled (All 31 Features)": {
+        "accuracy": 0.9730392156862745,
+        "precision": 0.8812351543942993,
+        "recall": 0.9070904645476773,
+        "f1_score": 0.8939759036144578,
+        "roc_auc": 0.9886203160928154,
+        "fpr": 0.017513134851138354,
+        "fnr": 0.09290953545232274,
+        "false_positives": 50,
+        "false_negatives": 38,
+        "training_time_sec": 0.6411504745483398,
+        "num_features": 31
+    },
+    "Network-Only (23 Features)": {
+        "accuracy": 0.9041053921568627,
+        "precision": 0.5941176470588235,
+        "recall": 0.7408312958435208,
+        "f1_score": 0.6594124047878128,
+        "roc_auc": 0.9339433670607479,
+        "fpr": 0.07250437828371278,
+        "fnr": 0.2591687041564792,
+        "false_positives": 207,
+        "false_negatives": 106,
+        "training_time_sec": 0.7629282474517822,
+        "num_features": 23
+    },
+    "Network + Biometric (31 Features)": {
+        "accuracy": 0.9693627450980392,
+        "precision": 0.8601398601398601,
+        "recall": 0.902200488997555,
+        "f1_score": 0.8806682577565632,
+        "roc_auc": 0.987721965067933,
+        "fpr": 0.021015761821366025,
+        "fnr": 0.097799511002445,
+        "false_positives": 60,
+        "false_negatives": 40,
+        "training_time_sec": 0.5917084217071533,
+        "num_features": 31
+    },
+    "Session-Group Split (Robustness)": {
+        "accuracy": 0.8389667491068975,
+        "precision": 0.138671875,
+        "recall": 0.3287037037037037,
+        "f1_score": 0.19505494505494506,
+        "roc_auc": 0.5812491208707977,
+        "fpr": 0.12883435582822086,
+        "fnr": 0.6712962962962963,
+        "false_positives": 441,
+        "false_negatives": 145,
+        "training_time_sec": 0.6375277042388916,
+        "num_features": 31
+    }
+}

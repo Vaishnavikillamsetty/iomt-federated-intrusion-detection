@@ -1,0 +1,55 @@
+{
+    "features": [
+        "Flgs",
+        "Sport",
+        "SrcBytes",
+        "DstBytes",
+        "SrcLoad",
+        "DstLoad",
+        "SIntPkt",
+        "DIntPkt",
+        "SIntPktAct",
+        "SrcJitter",
+        "DstJitter",
+        "sMaxPktSz",
+        "dMaxPktSz",
+        "sMinPktSz",
+        "Dur",
+        "TotPkts",
+        "TotBytes",
+        "Load",
+        "Loss",
+        "pLoss",
+        "pSrcLoss",
+        "pDstLoss",
+        "Rate",
+        "Temp",
+        "SpO2",
+        "Pulse_Rate",
+        "SYS",
+        "DIA",
+        "Heart_rate",
+        "Resp_Rate",
+        "ST"
+    ],
+    "num_features": 31,
+    "attack_mapping": {
+        "normal": 0,
+        "Spoofing": 1,
+        "Data Alteration": 2
+    },
+    "reverse_attack_mapping": {
+        "0": "normal",
+        "1": "Spoofing",
+        "2": "Data Alteration"
+    },
+    "flgs_classes": [
+        "M",
+        "M *",
+        "M d",
+        "MR",
+        "e",
+        "e s",
+        "eR"
+    ]
+}

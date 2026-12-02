@@ -1,0 +1,46 @@
+{
+    "total_samples": 16318,
+    "total_columns": 45,
+    "missing_values": 0,
+    "duplicate_records": 0,
+    "numerical_features_count": 37,
+    "categorical_features_count": 8,
+    "categorical_features": [
+        "Dir",
+        "Flgs",
+        "SrcAddr",
+        "DstAddr",
+        "Sport",
+        "SrcMac",
+        "DstMac",
+        "Attack Category"
+    ],
+    "attack_distribution": {
+        "normal": 14272,
+        "Spoofing": 1124,
+        "Data Alteration": 922
+    },
+    "binary_distribution": {
+        "0": 14272,
+        "1": 2046
+    },
+    "potential_leakage_features": [
+        "SrcAddr",
+        "DstAddr",
+        "SrcMac",
+        "DstMac",
+        "Packet_num"
+    ],
+    "constant_features": [
+        "Dir",
+        "SrcAddr",
+        "DstAddr",
+        "Dport",
+        "SrcGap",
+        "DstGap",
+        "DIntPktAct",
+        "dMinPktSz",
+        "Trans",
+        "DstMac"
+    ]
+}

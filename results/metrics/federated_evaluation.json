@@ -1,0 +1,280 @@
+{
+    "comparison": {
+        "Centralized_Baseline": {
+            "accuracy": 0.9715073529411765,
+            "precision": 0.8726415094339622,
+            "recall": 0.9046454767726161,
+            "f1_score": 0.8883553421368547,
+            "macro_f1": 0.9360126140008243,
+            "roc_auc": 0.9880551000047102,
+            "fpr": 0.018914185639229423,
+            "fnr": 0.09535452322738386,
+            "training_time_sec": 4.36,
+            "communication_kb": 0.0
+        },
+        "Federated_IID_Ensemble": {
+            "accuracy": 0.9568014705882353,
+            "precision": 0.8544973544973545,
+            "recall": 0.7897310513447433,
+            "f1_score": 0.820838627700127,
+            "macro_f1": 0.8981392232735089,
+            "roc_auc": 0.9745909676756345,
+            "fpr": 0.01926444833625219,
+            "fnr": 0.21026894865525672,
+            "training_time_sec": 0.9112148284912109,
+            "communication_kb": 1527.58
+        },
+        "Federated_Non_IID_Ensemble": {
+            "accuracy": 0.9482230392156863,
+            "precision": 0.9285714285714286,
+            "recall": 0.6356968215158925,
+            "f1_score": 0.7547169811320755,
+            "macro_f1": 0.8628868344605403,
+            "roc_auc": 0.9762455093153607,
+            "fpr": 0.0070052539404553416,
+            "fnr": 0.3643031784841076,
+            "training_time_sec": 0.7971327304840088,
+            "communication_kb": 1527.13
+        }
+    },
+    "iid_full_results": {
+        "ensemble_name": "Federated_IID",
+        "test_samples": 3264,
+        "accuracy": 0.9568014705882353,
+        "precision": 0.8544973544973545,
+        "recall": 0.7897310513447433,
+        "f1_score": 0.820838627700127,
+        "macro_f1": 0.8981392232735089,
+        "roc_auc": 0.9745909676756345,
+        "false_positive_rate": 0.01926444833625219,
+        "false_negative_rate": 0.21026894865525672,
+        "confusion_matrix": {
+            "true_negative": 2800,
+            "false_positive": 55,
+            "false_negative": 86,
+            "true_positive": 323
+        },
+        "latency_ms_per_sample": 0.026113481498232075,
+        "client_weights": {
+            "0": 0.3333844032480466,
+            "1": 0.33330779837597674,
+            "2": 0.33330779837597674
+        },
+        "per_client_metrics": {
+            "0": {
+                "client_id": 0,
+                "accuracy": 0.9454656862745098,
+                "precision": 0.7796610169491526,
+                "recall": 0.7872860635696821,
+                "f1_score": 0.7834549878345499,
+                "macro_f1": 0.8761298773732862,
+                "roc_auc": 0.9620097713872201,
+                "fpr": 0.03187390542907181,
+                "fnr": 0.21271393643031786,
+                "latency_ms_per_sample": 0.001842557799582388
+            },
+            "1": {
+                "client_id": 1,
+                "accuracy": 0.9466911764705882,
+                "precision": 0.7886977886977887,
+                "recall": 0.784841075794621,
+                "f1_score": 0.7867647058823529,
+                "macro_f1": 0.8781512605042017,
+                "roc_auc": 0.9621553573493079,
+                "fpr": 0.030122591943957968,
+                "fnr": 0.21515892420537897,
+                "latency_ms_per_sample": 0.0015365726807538202
+            },
+            "2": {
+                "client_id": 2,
+                "accuracy": 0.9430147058823529,
+                "precision": 0.7563218390804598,
+                "recall": 0.80440097799511,
+                "f1_score": 0.7796208530805687,
+                "macro_f1": 0.873448709439651,
+                "roc_auc": 0.9613794698101815,
+                "fpr": 0.03712784588441331,
+                "fnr": 0.19559902200489,
+                "latency_ms_per_sample": 0.002675123658834719
+            }
+        },
+        "classification_report": {
+            "Normal": {
+                "precision": 0.9702009702009702,
+                "recall": 0.9807355516637478,
+                "f1-score": 0.9754398188468908,
+                "support": 2855.0
+            },
+            "Attack": {
+                "precision": 0.8544973544973545,
+                "recall": 0.7897310513447433,
+                "f1-score": 0.820838627700127,
+                "support": 409.0
+            },
+            "accuracy": 0.9568014705882353,
+            "macro avg": {
+                "precision": 0.9123491623491624,
+                "recall": 0.8852333015042455,
+                "f1-score": 0.8981392232735089,
+                "support": 3264.0
+            },
+            "weighted avg": {
+                "precision": 0.9557025698263443,
+                "recall": 0.9568014705882353,
+                "f1-score": 0.9560673043925323,
+                "support": 3264.0
+            }
+        },
+        "communication_summary": {
+            "server_round": 1,
+            "partition_type": "iid",
+            "total_clients": 3,
+            "total_training_samples": 13054,
+            "total_communication_kb": 1527.58,
+            "clients": {
+                "0": {
+                    "client_id": 0,
+                    "train_samples": 4352,
+                    "weight": 0.3333844032480466,
+                    "model_size_kb": 509.75,
+                    "training_time_sec": 0.3774399757385254
+                },
+                "1": {
+                    "client_id": 1,
+                    "train_samples": 4351,
+                    "weight": 0.33330779837597674,
+                    "model_size_kb": 508.84,
+                    "training_time_sec": 0.30769872665405273
+                },
+                "2": {
+                    "client_id": 2,
+                    "train_samples": 4351,
+                    "weight": 0.33330779837597674,
+                    "model_size_kb": 508.99,
+                    "training_time_sec": 0.2133023738861084
+                }
+            }
+        },
+        "total_training_time_sec": 0.9112148284912109
+    },
+    "non_iid_full_results": {
+        "ensemble_name": "Federated_NON_IID",
+        "test_samples": 3264,
+        "accuracy": 0.9482230392156863,
+        "precision": 0.9285714285714286,
+        "recall": 0.6356968215158925,
+        "f1_score": 0.7547169811320755,
+        "macro_f1": 0.8628868344605403,
+        "roc_auc": 0.9762455093153607,
+        "false_positive_rate": 0.0070052539404553416,
+        "false_negative_rate": 0.3643031784841076,
+        "confusion_matrix": {
+            "true_negative": 2835,
+            "false_positive": 20,
+            "false_negative": 149,
+            "true_positive": 260
+        },
+        "latency_ms_per_sample": 0.02608711228651159,
+        "client_weights": {
+            "0": 0.35521679178795773,
+            "1": 0.363490117971503,
+            "2": 0.2812930902405393
+        },
+        "per_client_metrics": {
+            "0": {
+                "client_id": 0,
+                "accuracy": 0.9381127450980392,
+                "precision": 0.944206008583691,
+                "recall": 0.5378973105134475,
+                "f1_score": 0.6853582554517134,
+                "macro_f1": 0.8255197665297982,
+                "roc_auc": 0.9187544692749392,
+                "fpr": 0.004553415061295972,
+                "fnr": 0.4621026894865526,
+                "latency_ms_per_sample": 0.002669645290748746
+            },
+            "1": {
+                "client_id": 1,
+                "accuracy": 0.9267769607843137,
+                "precision": 0.643581081081081,
+                "recall": 0.9315403422982885,
+                "f1_score": 0.7612387612387612,
+                "macro_f1": 0.8589982479977052,
+                "roc_auc": 0.9782708669644042,
+                "fpr": 0.07390542907180385,
+                "fnr": 0.06845965770171149,
+                "latency_ms_per_sample": 0.0020098306384741093
+            },
+            "2": {
+                "client_id": 2,
+                "accuracy": 0.9466911764705882,
+                "precision": 0.9037800687285223,
+                "recall": 0.6430317848410758,
+                "f1_score": 0.7514285714285714,
+                "macro_f1": 0.8607863516030984,
+                "roc_auc": 0.9418812275465768,
+                "fpr": 0.009807355516637478,
+                "fnr": 0.3569682151589242,
+                "latency_ms_per_sample": 0.002456354159934848
+            }
+        },
+        "classification_report": {
+            "Normal": {
+                "precision": 0.9500670241286864,
+                "recall": 0.9929947460595446,
+                "f1-score": 0.971056687789005,
+                "support": 2855.0
+            },
+            "Attack": {
+                "precision": 0.9285714285714286,
+                "recall": 0.6356968215158925,
+                "f1-score": 0.7547169811320755,
+                "support": 409.0
+            },
+            "accuracy": 0.9482230392156863,
+            "macro avg": {
+                "precision": 0.9393192263500575,
+                "recall": 0.8143457837877186,
+                "f1-score": 0.8628868344605403,
+                "support": 3264.0
+            },
+            "weighted avg": {
+                "precision": 0.9473734890236255,
+                "recall": 0.9482230392156863,
+                "f1-score": 0.9439479439095061,
+                "support": 3264.0
+            }
+        },
+        "communication_summary": {
+            "server_round": 1,
+            "partition_type": "non_iid",
+            "total_clients": 3,
+            "total_training_samples": 13054,
+            "total_communication_kb": 1527.13,
+            "clients": {
+                "0": {
+                    "client_id": 0,
+                    "train_samples": 4637,
+                    "weight": 0.35521679178795773,
+                    "model_size_kb": 510.51,
+                    "training_time_sec": 0.2724170684814453
+                },
+                "1": {
+                    "client_id": 1,
+                    "train_samples": 4745,
+                    "weight": 0.363490117971503,
+                    "model_size_kb": 508.35,
+                    "training_time_sec": 0.26816415786743164
+                },
+                "2": {
+                    "client_id": 2,
+                    "train_samples": 3672,
+                    "weight": 0.2812930902405393,
+                    "model_size_kb": 508.28,
+                    "training_time_sec": 0.2417759895324707
+                }
+            }
+        },
+        "total_training_time_sec": 0.7971327304840088
+    }
+}

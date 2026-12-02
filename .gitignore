@@ -1,0 +1,19 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.ipynb_checkpoints
+
+# Large models or temporary outputs
+models/temp/
+*.log
+
+# Node & Frontend
+node_modules/
+frontend/dist/
+frontend/.env.local

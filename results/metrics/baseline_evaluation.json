@@ -1,0 +1,92 @@
+{
+    "model_name": "baseline",
+    "test_samples": 3264,
+    "accuracy": 0.9715073529411765,
+    "precision": 0.8726415094339622,
+    "recall": 0.9046454767726161,
+    "f1_score": 0.8883553421368547,
+    "macro_precision": 0.9294545575338825,
+    "macro_recall": 0.9428656455666933,
+    "macro_f1": 0.9360126140008243,
+    "roc_auc": 0.9880551000047102,
+    "pr_auc": 0.9577406704956856,
+    "confusion_matrix": {
+        "true_negative": 2801,
+        "false_positive": 54,
+        "false_negative": 39,
+        "true_positive": 370
+    },
+    "false_positive_rate": 0.018914185639229423,
+    "false_negative_rate": 0.09535452322738386,
+    "latency_ms_per_sample": 0.004912123960607192,
+    "throughput_samples_sec": 203577.92433975733,
+    "top_10_features": [
+        {
+            "feature": "Flgs",
+            "importance_gain": 36420.71550399065
+        },
+        {
+            "feature": "Sport",
+            "importance_gain": 26644.26242697239
+        },
+        {
+            "feature": "DIntPkt",
+            "importance_gain": 9224.08923137188
+        },
+        {
+            "feature": "DstJitter",
+            "importance_gain": 8956.994364798069
+        },
+        {
+            "feature": "Temp",
+            "importance_gain": 8926.609022438526
+        },
+        {
+            "feature": "Resp_Rate",
+            "importance_gain": 6412.508847415447
+        },
+        {
+            "feature": "Pulse_Rate",
+            "importance_gain": 5358.923358231783
+        },
+        {
+            "feature": "SrcJitter",
+            "importance_gain": 4493.798541158438
+        },
+        {
+            "feature": "ST",
+            "importance_gain": 3168.346077501774
+        },
+        {
+            "feature": "SYS",
+            "importance_gain": 2416.49386960268
+        }
+    ],
+    "classification_report": {
+        "Normal": {
+            "precision": 0.9862676056338028,
+            "recall": 0.9810858143607706,
+            "f1-score": 0.9836698858647936,
+            "support": 2855.0
+        },
+        "Attack": {
+            "precision": 0.8726415094339622,
+            "recall": 0.9046454767726161,
+            "f1-score": 0.8883553421368547,
+            "support": 409.0
+        },
+        "accuracy": 0.9715073529411765,
+        "macro avg": {
+            "precision": 0.9294545575338825,
+            "recall": 0.9428656455666933,
+            "f1-score": 0.9360126140008243,
+            "support": 3264.0
+        },
+        "weighted avg": {
+            "precision": 0.9720295316920949,
+            "recall": 0.9715073529411765,
+            "f1-score": 0.9717263661390807,
+            "support": 3264.0
+        }
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "model_type": "LightGBM Classifier",
+    "training_time_seconds": 4.3651,
+    "best_iteration": 299,
+    "num_features": 31,
+    "train_samples": 10443,
+    "validation_samples": 2611,
+    "class_weight": "balanced",
+    "random_state": 42
+}
