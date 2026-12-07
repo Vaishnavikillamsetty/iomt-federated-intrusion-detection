@@ -97,9 +97,51 @@ export interface MetricsOverviewResponse {
       true_positive: number;
     };
     top_10_features: Array<{ feature: string; importance_gain: number }>;
+    classification_report?: Record<
+      string,
+      { precision?: number; recall?: number; "f1-score"?: number; support?: number }
+    >;
   };
   federated_evaluation: {
     comparison: Record<string, ComparisonEntry>;
+    iid_full_results?: {
+      confusion_matrix?: {
+        true_negative: number;
+        false_positive: number;
+        false_negative: number;
+        true_positive: number;
+      };
+      per_client_metrics?: Record<
+        string,
+        {
+          client_id: number;
+          accuracy: number;
+          precision: number;
+          recall: number;
+          f1_score: number;
+          roc_auc: number;
+        }
+      >;
+    };
+    non_iid_full_results?: {
+      confusion_matrix?: {
+        true_negative: number;
+        false_positive: number;
+        false_negative: number;
+        true_positive: number;
+      };
+      per_client_metrics?: Record<
+        string,
+        {
+          client_id: number;
+          accuracy: number;
+          precision: number;
+          recall: number;
+          f1_score: number;
+          roc_auc: number;
+        }
+      >;
+    };
   };
   comparative_experiments: Record<string, ComparativeExperimentEntry>;
   privacy_feasibility_stage1b: {

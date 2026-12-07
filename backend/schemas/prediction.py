@@ -20,17 +20,30 @@ InputModeLiteral = Literal[
 ]
 
 MAX_BATCH_SIZE = 500
+MAX_FEATURE_KEYS = 64
+MAX_STRING_VALUE_LEN = 128
 
 
 def _reject_non_finite_mapping(mapping: Dict[str, Any]) -> Dict[str, Any]:
-    """Validates a feature dictionary has no NaN, +Inf, or -Inf values."""
+    """Validates feature dictionary bounds and rejects NaN, +Inf, or -Inf values."""
     if not mapping:
         raise ValueError("Feature dictionary cannot be empty.")
+    if len(mapping) > MAX_FEATURE_KEYS:
+        raise ValueError(
+            f"Feature dictionary has {len(mapping)} keys, exceeding maximum of {MAX_FEATURE_KEYS}."
+        )
     for key, val in mapping.items():
+        if len(key) > MAX_FEATURE_KEYS:
+            raise ValueError(f"Feature key length exceeds maximum of {MAX_FEATURE_KEYS} characters.")
         if isinstance(val, float) and not math.isfinite(val):
             raise ValueError(f"Non-finite float value in feature '{key}': {val}")
-        if isinstance(val, str) and val.strip().lower() in {"nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}:
-            raise ValueError(f"Non-finite string value in feature '{key}': {val!r}")
+        if isinstance(val, str):
+            if len(val) > MAX_STRING_VALUE_LEN:
+                raise ValueError(
+                    f"String value in feature '{key}' exceeds maximum length of {MAX_STRING_VALUE_LEN}."
+                )
+            if val.strip().lower() in {"nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}:
+                raise ValueError(f"Non-finite string value in feature '{key}': {val!r}")
     return mapping
 
 

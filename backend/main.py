@@ -5,17 +5,20 @@ metrics artifacts, and host-machine psutil telemetry.
 """
 
 from contextlib import asynccontextmanager
+import json
 import logging
 import os
 from pathlib import Path
 import time
-from typing import Optional
+from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backend.routes.health import router as health_router
 from backend.routes.metrics import router as metrics_router
@@ -28,16 +31,147 @@ from backend.services.inference_coordinator import InferenceCoordinator
 from backend.services.metrics_service import MetricsService
 from backend.services.model_service import UnifiedModelService
 from backend.services.replay_service import ReplayService
+from backend.services.security_utils import sanitize_error_message
 from backend.services.system_service import SystemService
 
 logger = logging.getLogger("backend.main")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-CORS_ORIGINS = [
+DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+CORS_ORIGINS = list(DEFAULT_CORS_ORIGINS)
+MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB (covers max batch=500 with headroom)
+
+
+class PayloadTooLargeError(Exception):
+    """Raised when a streamed HTTP request body exceeds MAX_REQUEST_BODY_BYTES."""
+
+
+def _resolve_cors_origins() -> List[str]:
+    """Resolves CORS origins from IOMT_CORS_ORIGINS env var or safe loopback defaults."""
+    raw = os.environ.get("IOMT_CORS_ORIGINS", "").strip()
+    if not raw:
+        return list(CORS_ORIGINS)
+    origins = [item.strip() for item in raw.split(",") if item.strip() and item.strip() != "*"]
+    return origins if origins else list(CORS_ORIGINS)
+
+
+class MaxBodySizeMiddleware:
+    """Enforces an upper bound on HTTP request body sizes before JSON allocation."""
+
+    def __init__(self, app: ASGIApp, max_body_bytes: int = MAX_REQUEST_BODY_BYTES) -> None:
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = dict(scope.get("headers") or ())
+        raw_cl = headers.get(b"content-length")
+        if raw_cl is not None:
+            try:
+                content_length = int(raw_cl.decode("ascii"))
+            except (UnicodeDecodeError, ValueError):
+                await self._send_error(send, status.HTTP_400_BAD_REQUEST, "bad_request", "Invalid Content-Length header.")
+                return
+            if content_length > self.max_body_bytes:
+                await self._send_error(
+                    send,
+                    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    "payload_too_large",
+                    f"Request body exceeds maximum allowed size of {self.max_body_bytes} bytes.",
+                )
+                return
+
+        bytes_seen = 0
+        too_large = False
+
+        async def limited_receive() -> Message:
+            nonlocal bytes_seen, too_large
+            message = await receive()
+            if message["type"] == "http.request":
+                bytes_seen += len(message.get("body", b""))
+                if bytes_seen > self.max_body_bytes:
+                    too_large = True
+                    raise PayloadTooLargeError(
+                        f"Request body exceeds maximum allowed size of {self.max_body_bytes} bytes."
+                    )
+            return message
+
+        async def guarded_send(message: Message) -> None:
+            # FastAPI wraps request.body() exceptions into HTTP 400; suppress that so we emit 413.
+            if too_large:
+                return
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except PayloadTooLargeError:
+            too_large = True
+
+        if too_large:
+            await self._send_error(
+                send,
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                "payload_too_large",
+                f"Request body exceeds maximum allowed size of {self.max_body_bytes} bytes.",
+            )
+
+    @staticmethod
+    async def _send_error(send: Send, status_code: int, err_code: str, detail: str) -> None:
+        body = json.dumps({"success": False, "error": err_code, "detail": detail}).encode("utf-8")
+        await send(
+            {
+                "type": "http.response.start",
+                "status": status_code,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
+class SecurityHeadersMiddleware:
+    """Adds baseline HTTP security headers without breaking local HTTP development."""
+
+    _BASE_HEADERS = (
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"strict-origin-when-cross-origin"),
+        (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+    )
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        add_no_store = path not in {"/docs", "/redoc", "/openapi.json"}
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or ())
+                existing = {k.lower() for k, _ in headers}
+                for name, val in self._BASE_HEADERS:
+                    if name not in existing:
+                        headers.append((name, val))
+                if add_no_store and b"cache-control" not in existing:
+                    headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
 def create_app(project_root: Optional[Path] = None) -> FastAPI:
@@ -47,9 +181,12 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
         env_root = os.environ.get("IOMT_PROJECT_ROOT")
         resolved_root = Path(env_root) if env_root else PROJECT_ROOT
 
+    disable_docs = os.environ.get("IOMT_DISABLE_DOCS", "").strip().lower() in {"1", "true", "yes"}
+
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI):
         start_t = time.monotonic()
+        app_instance.state.project_root = resolved_root
         app_instance.state.system_service = SystemService(start_monotonic=start_t)
         app_instance.state.model_service = None
         app_instance.state.model_load_error = None
@@ -68,16 +205,18 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
                 project_root=resolved_root,
             )
         except Exception as exc:
+            logger.exception("Failed to initialize model or replay services at startup.")
             app_instance.state.model_service = None
             app_instance.state.inference_coordinator = None
             app_instance.state.replay_service = None
-            app_instance.state.model_load_error = f"{type(exc).__name__}: {exc}"
+            app_instance.state.model_load_error = sanitize_error_message(exc, [resolved_root])
 
         try:
             app_instance.state.metrics_service = MetricsService(project_root=resolved_root)
         except Exception as exc:
+            logger.exception("Failed to initialize metrics service at startup.")
             app_instance.state.metrics_service = None
-            app_instance.state.metrics_load_error = f"{type(exc).__name__}: {exc}"
+            app_instance.state.metrics_load_error = sanitize_error_message(exc, [resolved_root])
 
         yield
 
@@ -100,28 +239,48 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
             "Excludes Phase 5 noisy experimental models and makes no Differential Privacy claims."
         ),
         version="1.0.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        docs_url=None if disable_docs else "/docs",
+        redoc_url=None if disable_docs else "/redoc",
+        openapi_url=None if disable_docs else "/openapi.json",
         lifespan=lifespan,
     )
 
+    # Order matters (LIFO): MaxBodySize -> CORS -> SecurityHeaders (outermost)
+    app_instance.add_middleware(MaxBodySizeMiddleware, max_body_bytes=MAX_REQUEST_BODY_BYTES)
     app_instance.add_middleware(
         CORSMiddleware,
-        allow_origins=CORS_ORIGINS,
+        allow_origins=_resolve_cors_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["*"],
+        allow_headers=["Content-Type", "Authorization"],
     )
+    app_instance.add_middleware(SecurityHeadersMiddleware)
 
-    @app_instance.exception_handler(HTTPException)
-    async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
-        if exc.status_code == 503:
-            err_code = "service_unavailable"
-        elif exc.status_code == 409:
-            err_code = "conflict"
-        else:
-            err_code = "bad_request"
+    @app_instance.exception_handler(PayloadTooLargeError)
+    async def payload_too_large_handler(
+        _request: Request, exc: PayloadTooLargeError
+    ) -> JSONResponse:
+        body = ErrorResponse(
+            success=False,
+            error="payload_too_large",
+            detail=str(exc),
+        )
+        return JSONResponse(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            content=body.model_dump(),
+        )
+
+    @app_instance.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        err_map = {
+            503: "service_unavailable",
+            409: "conflict",
+            404: "not_found",
+            405: "method_not_allowed",
+            413: "payload_too_large",
+            429: "rate_limited",
+        }
+        err_code = err_map.get(exc.status_code, "bad_request")
         body = ErrorResponse(
             success=False,
             error=err_code,
@@ -152,7 +311,8 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
         )
 
     @app_instance.exception_handler(Exception)
-    async def unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled exception during %s %s", request.method, request.url.path, exc_info=exc)
         body = ErrorResponse(
             success=False,
             error="internal_server_error",

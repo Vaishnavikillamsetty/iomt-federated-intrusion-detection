@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from backend.schemas.prediction import MAX_BATCH_SIZE
 from backend.schemas.responses import ErrorResponse, ModelMetadata, ModelsListResponse
 from backend.services.preprocessing_service import VALID_INPUT_MODES
+from backend.services.security_utils import to_relative_artifact_path
 
 router = APIRouter(tags=["Models"])
 
@@ -24,6 +25,7 @@ async def list_models(request: Request):
             detail=detail,
         )
 
+    project_root = getattr(request.app.state, "project_root", None)
     catalog = model_service.list_models()
     models_out = []
     for meta in catalog.values():
@@ -33,12 +35,16 @@ async def list_models(request: Request):
             if raw_weights is not None
             else None
         )
+        safe_paths = [
+            to_relative_artifact_path(p, project_root)
+            for p in meta["artifact_paths"]
+        ]
         models_out.append(
             ModelMetadata(
                 model_id=meta["model_id"],
                 model_type=meta["model_type"],
                 num_features=meta["num_features"],
-                artifact_paths=list(meta["artifact_paths"]),
+                artifact_paths=safe_paths,
                 decision_threshold=meta.get("decision_threshold"),
                 client_weights=weights_str,
             )

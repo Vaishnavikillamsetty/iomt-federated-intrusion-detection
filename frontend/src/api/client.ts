@@ -24,12 +24,28 @@ export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
   wustl_raw: "raw_wustl",
 };
 
-export function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL;
+export function resolveSafeApiBaseUrl(configured?: string | null): string {
   if (typeof configured === "string" && configured.trim().length > 0) {
-    return configured.trim().replace(/\/+$/, "");
+    const cleaned = configured.trim().replace(/\/+$/, "");
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return cleaned;
+      }
+    } catch {
+      return DEFAULT_API_BASE_URL;
+    }
   }
   return DEFAULT_API_BASE_URL;
+}
+
+export function getApiBaseUrl(): string {
+  return resolveSafeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
+}
+
+function clampQueryLimit(limit: number, maxLimit: number): number {
+  if (!Number.isFinite(limit)) return 50;
+  return Math.max(1, Math.min(maxLimit, Math.trunc(limit)));
 }
 
 export class ApiError extends Error {
@@ -97,9 +113,23 @@ async function requestJson<T>(
 
   if (!response.ok) {
     if (parsed && typeof parsed === "object") {
-      const errObj = parsed as { error?: unknown; detail?: unknown };
+      const errObj = parsed as {
+        error?: unknown;
+        detail?: unknown;
+        status?: unknown;
+        model_load_error?: unknown;
+      };
       const code = typeof errObj.error === "string" ? errObj.error : `http_${response.status}`;
-      const detail = formatErrorDetail(errObj.detail ?? parsed);
+      let detail: string;
+      if (errObj.detail !== undefined) {
+        detail = formatErrorDetail(errObj.detail);
+      } else if (typeof errObj.model_load_error === "string" && errObj.model_load_error.trim().length > 0) {
+        detail = `Backend unhealthy: ${errObj.model_load_error}`;
+      } else if (errObj.status === "unhealthy") {
+        detail = "Backend service is unhealthy (models not loaded).";
+      } else {
+        detail = formatErrorDetail(parsed);
+      }
       throw new ApiError(response.status, code, detail);
     }
     throw new ApiError(response.status, `http_${response.status}`, response.statusText || "Request failed.");
@@ -229,8 +259,16 @@ export const apiClient = {
     requestJson<ReplayStatusResponse>("/replay/stop", { method: "POST", signal }, baseUrl),
 
   getReplayEvents: (limit = 50, signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<ReplayEventsResponse>(`/replay/events?limit=${limit}`, { method: "GET", signal }, baseUrl),
+    requestJson<ReplayEventsResponse>(
+      `/replay/events?limit=${clampQueryLimit(limit, 500)}`,
+      { method: "GET", signal },
+      baseUrl
+    ),
 
   getReplayAlerts: (limit = 50, signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<ReplayAlertsResponse>(`/replay/alerts?limit=${limit}`, { method: "GET", signal }, baseUrl),
+    requestJson<ReplayAlertsResponse>(
+      `/replay/alerts?limit=${clampQueryLimit(limit, 200)}`,
+      { method: "GET", signal },
+      baseUrl
+    ),
 };

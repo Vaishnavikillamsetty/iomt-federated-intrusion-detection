@@ -19,9 +19,9 @@ export function MetricComparisonChart({
   maxValue = 1,
 }: MetricComparisonChartProps) {
   const safeMax = maxValue > 0 ? maxValue : 1;
-  const barHeight = 22;
-  const rowHeight = 42;
-  const svgHeight = Math.max(60, items.length * rowHeight + 12);
+  const barHeight = 20;
+  const rowHeight = 38;
+  const svgHeight = Math.max(56, items.length * rowHeight + 10);
 
   return (
     <section className="card" aria-label={title}>
@@ -42,27 +42,27 @@ export function MetricComparisonChart({
         >
           <title>{title}</title>
           {items.map((item, idx) => {
-            const y = idx * rowHeight + 8;
+            const y = idx * rowHeight + 6;
             const ratio = Math.max(0, Math.min(1, item.value / safeMax));
-            const barWidth = Math.round(ratio * 260);
+            const barWidth = Math.round(ratio * 250);
             return (
               <g key={item.label} transform={`translate(0, ${y})`}>
                 <text
                   x={0}
-                  y={16}
-                  fill="#0f172a"
+                  y={15}
+                  fill="#cbd5e1"
                   fontSize="12"
                   fontWeight="600"
                   fontFamily="Inter, sans-serif"
                 >
                   {item.label}
                 </text>
-                <rect x={210} y={2} width={260} height={barHeight} rx={4} fill="#f1f5f9" />
+                <rect x={210} y={2} width={250} height={barHeight} rx={4} fill="#1e293b" />
                 <rect x={210} y={2} width={barWidth} height={barHeight} rx={4} fill={item.color} />
                 <text
-                  x={480}
-                  y={17}
-                  fill="#0f172a"
+                  x={472}
+                  y={16}
+                  fill="#f8fafc"
                   fontSize="12"
                   fontWeight="600"
                   fontFamily="JetBrains Mono, monospace"

@@ -9,7 +9,6 @@ Controlled Recorded WUSTL Traffic Replay and Alert Generation Service (Phase 6, 
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
-import re
 import threading
 from typing import Any, Deque, Dict, List, Optional
 import uuid
@@ -17,6 +16,7 @@ import pandas as pd
 
 from backend.schemas.replay import EXPECTED_SOURCE_INPUT_MODE
 from backend.services.inference_coordinator import InferenceCoordinator
+from backend.services.security_utils import sanitize_error_message
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -42,14 +42,7 @@ def _utc_now_iso() -> str:
 
 def _sanitize_error_message(exc: Exception, sensitive_paths: List[Path]) -> str:
     """Strips filesystem paths from error strings before exposing via API."""
-    msg = f"{type(exc).__name__}: {exc}"
-    for p in sensitive_paths:
-        s = str(p)
-        if s:
-            msg = msg.replace(s, "<redacted_path>")
-    msg = re.sub(r"[A-Za-z]:\\[^\s'\"]+", "<redacted_path>", msg)
-    msg = re.sub(r"/(?:Users|home|tmp|var|etc|opt)[^\s'\"]+", "<redacted_path>", msg)
-    return msg
+    return sanitize_error_message(exc, sensitive_paths)
 
 
 class ReplayService:

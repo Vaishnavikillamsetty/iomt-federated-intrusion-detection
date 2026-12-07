@@ -1,35 +1,99 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Activity, Cpu, HardDrive, RefreshCw, Server } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
-import type { SystemMonitoringResponse } from "../api/types";
+import type { HealthResponse, SystemMonitoringResponse } from "../api/types";
+import { LineChart, type LinePoint } from "../components/charts/LineChart";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ScopeBanner } from "../components/ScopeBanner";
 
-export function SystemPage() {
-  const [sysData, setSysData] = useState<SystemMonitoringResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+interface SystemPageProps {
+  health?: HealthResponse | null;
+  healthError?: string | null;
+}
 
-  const loadSystem = useCallback((signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    return apiClient
-      .getSystemMonitoring(signal)
-      .then((res) => setSysData(res))
-      .catch((err: unknown) => {
-        if (signal?.aborted) return;
-        setError(err instanceof ApiError ? err.detailText : "Failed to fetch host metrics.");
-      })
-      .finally(() => {
-        if (!signal?.aborted) setLoading(false);
-      });
+const MAX_HISTORY_SAMPLES = 30;
+
+export function SystemPage({
+  health: propHealth = null,
+  healthError: propHealthError = null,
+}: SystemPageProps) {
+  const [sysData, setSysData] = useState<SystemMonitoringResponse | null>(null);
+  const [healthData, setHealthData] = useState<HealthResponse | null>(propHealth);
+  const [cpuHistory, setCpuHistory] = useState<LinePoint[]>([]);
+  const [ramHistory, setRamHistory] = useState<LinePoint[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(propHealthError);
+
+  const appendSample = useCallback((sysRes: SystemMonitoringResponse) => {
+    const label = new Date().toLocaleTimeString([], {
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    setCpuHistory((prev) => [
+      ...prev.slice(-(MAX_HISTORY_SAMPLES - 1)),
+      { xLabel: label, yValue: sysRes.cpu_usage_percent },
+    ]);
+    setRamHistory((prev) => [
+      ...prev.slice(-(MAX_HISTORY_SAMPLES - 1)),
+      { xLabel: label, yValue: sysRes.ram_usage_percent },
+    ]);
   }, []);
 
+  const loadSystem = useCallback(
+    (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      return Promise.all([
+        apiClient.getSystemMonitoring(signal),
+        apiClient.getHealth(signal),
+      ])
+        .then(([sysRes, healthRes]) => {
+          setSysData(sysRes);
+          setHealthData(healthRes);
+          appendSample(sysRes);
+        })
+        .catch((err: unknown) => {
+          if (signal?.aborted) return;
+          setError(err instanceof ApiError ? err.detailText : "Failed to fetch host metrics.");
+        })
+        .finally(() => {
+          if (!signal?.aborted) setLoading(false);
+        });
+    },
+    [appendSample]
+  );
+
+  // Initial fetch + live session polling of real measurements (never fabricated history)
   useEffect(() => {
-    const controller = new AbortController();
-    loadSystem(controller.signal);
-    return () => controller.abort();
-  }, [loadSystem]);
+    const initialController = new AbortController();
+    loadSystem(initialController.signal);
+
+    let pollCtrl: AbortController | null = null;
+    const timer = window.setInterval(() => {
+      if (pollCtrl) pollCtrl.abort();
+      pollCtrl = new AbortController();
+      apiClient
+        .getSystemMonitoring(pollCtrl.signal)
+        .then((sysRes) => {
+          setSysData(sysRes);
+          setError(null);
+          appendSample(sysRes);
+        })
+        .catch((err: unknown) => {
+          if (pollCtrl?.signal.aborted) return;
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setError(err instanceof ApiError ? err.detailText : "Failed to poll host telemetry.");
+        });
+    }, 3000);
+
+    return () => {
+      initialController.abort();
+      window.clearInterval(timer);
+      if (pollCtrl) pollCtrl.abort();
+    };
+  }, [loadSystem, appendSample]);
 
   return (
     <>
@@ -52,18 +116,56 @@ export function SystemPage() {
           <RefreshCw size={16} aria-hidden="true" />
           {loading ? "Refreshing..." : "Refresh Host Telemetry"}
         </button>
+        <span className="muted-text mono">
+          Collected real samples in session: {cpuHistory.length} / {MAX_HISTORY_SAMPLES}
+        </span>
       </div>
+
+      <section className="card">
+        <div className="card-header-row">
+          <h2 className="section-title" style={{ margin: 0 }}>
+            <Server size={18} className="brand-accent" aria-hidden="true" />
+            Backend Health &amp; Loaded Models
+          </h2>
+          {healthData?.models_loaded ? (
+            <span className="badge badge-normal">
+              <Activity size={12} aria-hidden="true" />
+              {healthData.status}
+            </span>
+          ) : (
+            <span className="badge badge-warn">Unavailable</span>
+          )}
+        </div>
+        <div className="btn-row">
+          {(healthData?.loaded_models ?? []).length > 0 ? (
+            healthData!.loaded_models.map((mid) => (
+              <span key={mid} className="badge badge-info mono">
+                {mid}
+              </span>
+            ))
+          ) : (
+            <span className="muted-text">N/A</span>
+          )}
+        </div>
+      </section>
 
       <div className="grid-kpi">
         <div className="card">
-          <p className="kpi-label">Host CPU Usage</p>
+          <div className="card-header-row">
+            <p className="kpi-label">Host CPU Utilization</p>
+            <Cpu size={16} className="brand-accent" aria-hidden="true" />
+          </div>
           <p className="kpi-value mono">
             {sysData ? `${sysData.cpu_usage_percent.toFixed(1)}%` : "N/A"}
           </p>
-          <p className="muted-text">psutil host measurement</p>
+          <p className="muted-text">Host OS CPU measurement</p>
         </div>
+
         <div className="card">
-          <p className="kpi-label">Host RAM Usage</p>
+          <div className="card-header-row">
+            <p className="kpi-label">Host RAM Utilization</p>
+            <HardDrive size={16} className="brand-accent" aria-hidden="true" />
+          </div>
           <p className="kpi-value mono">
             {sysData ? `${sysData.ram_usage_percent.toFixed(1)}%` : "N/A"}
           </p>
@@ -73,15 +175,23 @@ export function SystemPage() {
               : "N/A"}
           </p>
         </div>
+
         <div className="card">
-          <p className="kpi-label">Host RAM Available</p>
+          <div className="card-header-row">
+            <p className="kpi-label">Host RAM Available</p>
+            <HardDrive size={16} className="brand-accent" aria-hidden="true" />
+          </div>
           <p className="kpi-value mono">
             {sysData ? `${sysData.ram_available_mb.toFixed(0)} MB` : "N/A"}
           </p>
-          <p className="muted-text">Free system memory</p>
+          <p className="muted-text">Free application-host memory</p>
         </div>
+
         <div className="card">
-          <p className="kpi-label">Backend Uptime</p>
+          <div className="card-header-row">
+            <p className="kpi-label">Backend Uptime</p>
+            <Server size={16} className="brand-accent" aria-hidden="true" />
+          </div>
           <p className="kpi-value mono">
             {sysData ? `${sysData.backend_uptime_seconds.toFixed(1)} s` : "N/A"}
           </p>
@@ -89,9 +199,35 @@ export function SystemPage() {
         </div>
       </div>
 
+      {/* Live-Collected Session Trend Line Charts (Real Measurements Only) */}
+      <div className="grid-2">
+        <LineChart
+          title="Host CPU Usage Trend (%)"
+          subtitle="Real psutil measurements collected while viewing this page (no invented history)"
+          points={cpuHistory}
+          color="#22d3ee"
+          unit="%"
+          minY={0}
+          maxY={100}
+        />
+        <LineChart
+          title="Host RAM Usage Trend (%)"
+          subtitle="Real psutil measurements collected while viewing this page (no invented history)"
+          points={ramHistory}
+          color="#fbbf24"
+          unit="%"
+          minY={0}
+          maxY={100}
+        />
+      </div>
+
       <section className="card">
         <h2 className="section-title">Deployment &amp; Security Scope</h2>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
+          <li>
+            <strong>Host Telemetry Disclaimer:</strong> CPU and memory metrics reflect the
+            application host running FastAPI, not physical IoMT medical hardware.
+          </li>
           <li>
             <strong>Local Academic Demonstration:</strong> Loopback HTTP only (
             <span className="mono">http://127.0.0.1:5173</span> →{" "}

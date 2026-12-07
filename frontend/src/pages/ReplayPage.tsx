@@ -13,7 +13,10 @@ import type {
   ReplayStatusResponse,
   SourceDataset,
 } from "../api/types";
+import { DonutChart } from "../components/charts/DonutChart";
+import { LineChart } from "../components/charts/LineChart";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { MetricComparisonChart } from "../components/MetricComparisonChart";
 import { ScopeBanner } from "../components/ScopeBanner";
 
 const STATUS_BADGE_MAP: Record<string, string> = {
@@ -53,7 +56,6 @@ export function ReplayPage() {
     return st;
   }, []);
 
-  // Initial mount fetch (supports browser refresh during an already-running replay)
   useEffect(() => {
     const controller = new AbortController();
     setLoadingInitial(true);
@@ -72,7 +74,6 @@ export function ReplayPage() {
     return () => controller.abort();
   }, [fetchSnapshot]);
 
-  // Controlled polling while running or stopping, plus one final fetch upon completion
   const currentStatus = statusData?.status;
   useEffect(() => {
     const isActive = currentStatus === "running" || currentStatus === "stopping";
@@ -156,6 +157,42 @@ export function ReplayPage() {
 
   const isRunningOrStopping =
     statusData?.status === "running" || statusData?.status === "stopping";
+
+  const predictedSlices =
+    statusData && statusData.normal_count + statusData.attack_alert_count > 0
+      ? [
+          { label: "Predicted Normal", value: statusData.normal_count, color: "#4ade80" },
+          { label: "Predicted Attack", value: statusData.attack_alert_count, color: "#f87171" },
+        ]
+      : [];
+
+  const highSeverityCount = alerts.filter((a) => a.severity === "high").length;
+  const medSeverityCount = alerts.filter((a) => a.severity === "medium").length;
+  const maxSev = Math.max(1, highSeverityCount, medSeverityCount);
+  const severityItems =
+    alerts.length > 0
+      ? [
+          {
+            label: "High Severity (>=0.85)",
+            value: highSeverityCount,
+            displayValue: String(highSeverityCount),
+            color: "#f87171",
+          },
+          {
+            label: "Medium Severity (<0.85)",
+            value: medSeverityCount,
+            displayValue: String(medSeverityCount),
+            color: "#fbbf24",
+          },
+        ]
+      : [];
+
+  const timelinePoints = [...events]
+    .reverse()
+    .map((ev) => ({
+      xLabel: `#${ev.record_index}`,
+      yValue: ev.attack_probability * 100,
+    }));
 
   return (
     <>
@@ -291,7 +328,6 @@ export function ReplayPage() {
         </form>
       </section>
 
-      {/* Operational Counters strictly separated from Ground-Truth Evaluation */}
       <div className="grid-kpi" aria-live="polite">
         <div className="card">
           <p className="kpi-label">Processed Records</p>
@@ -316,6 +352,43 @@ export function ReplayPage() {
           </p>
         </div>
       </div>
+
+      {/* Replay Visualizations */}
+      <div className="grid-2">
+        <DonutChart
+          title="Predicted Class Distribution"
+          subtitle="Operational replay classifications (normal_count vs. attack_alert_count)"
+          slices={predictedSlices}
+          centerLabel="Scored"
+        />
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <MetricComparisonChart
+            title="Buffered Alert Severity Breakdown"
+            subtitle="Severity of generated binary attack alerts (attack-category labels unavailable)"
+            items={severityItems}
+            maxValue={maxSev}
+          />
+          <div className="banner banner-info" role="note">
+            <span>
+              Binary detectors do not output attack subcategories (Spoofing vs. Data Alteration);
+              alert severity breakdown (<span className="mono">high</span> /{" "}
+              <span className="mono">medium</span>) is shown from actual buffered alerts.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <LineChart
+        title="Sequential Replay Attack Probability Timeline"
+        subtitle="Buffered sequential record_index vs. predicted attack probability (%)"
+        points={timelinePoints}
+        color="#22d3ee"
+        unit="%"
+        minY={0}
+        maxY={100}
+        emptyMessage="Start a replay session to observe sequential prediction probabilities."
+      />
 
       {/* Separate Optional Post-Hoc Ground-Truth Evaluation Card */}
       <section className="card">

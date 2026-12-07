@@ -2,10 +2,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
   apiClient,
+  DEFAULT_API_BASE_URL,
   parseFeaturePayload,
+  resolveSafeApiBaseUrl,
   validateReplayStartInput,
 } from "../api/client";
 import { App } from "../App";
+import { ConfusionMatrixHeatmap } from "../components/charts/ConfusionMatrixHeatmap";
+import { DonutChart } from "../components/charts/DonutChart";
+import { LineChart } from "../components/charts/LineChart";
 import { PredictPage } from "../pages/PredictPage";
 import { ReplayPage } from "../pages/ReplayPage";
 import { SystemPage } from "../pages/SystemPage";
@@ -29,6 +34,20 @@ describe("API Client Validation", () => {
     const bigBatch = Array.from({ length: 501 }, () => ({ Temp: 1.0 }));
     const batchRes = parseFeaturePayload(JSON.stringify(bigBatch), true);
     expect(batchRes.error).toContain("exceeds maximum of 500");
+  });
+
+  it("enforces safe HTTP(S) schemes in resolveSafeApiBaseUrl and clamps replay query limits", async () => {
+    expect(resolveSafeApiBaseUrl("javascript:alert(1)")).toBe(DEFAULT_API_BASE_URL);
+    expect(resolveSafeApiBaseUrl("ftp://example.com")).toBe(DEFAULT_API_BASE_URL);
+    expect(resolveSafeApiBaseUrl("https://soc.hospital.local/")).toBe("https://soc.hospital.local");
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, total_buffered: 0, returned_count: 0, max_buffer_size: 200, alerts: [] }),
+    } as Response);
+    await apiClient.getReplayAlerts(9999);
+    expect(fetchSpy).toHaveBeenCalledWith(`${DEFAULT_API_BASE_URL}/replay/alerts?limit=200`, expect.any(Object));
   });
 });
 
@@ -136,9 +155,11 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     });
 
     render(<App />);
-    await waitFor(() => expect(screen.getAllByText("97.15%").length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(screen.getAllByText(/97\.15%/).length).toBeGreaterThanOrEqual(1));
     expect(screen.getByText("N/A (single centralized model)")).toBeTruthy();
     expect(screen.getByText(/No formal end-to-end DP guarantee is claimed/i)).toBeTruthy();
+    expect(screen.getAllByText(/Top 10 Features — Baseline Only/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/No multi-round convergence curve is displayed/i)).toBeTruthy();
   });
 
   it("resumes polling on initial load when replay is running, escapes XSS payloads, and separates counters", async () => {
@@ -249,6 +270,14 @@ describe("Dashboard UI & Replay Lifecycle", () => {
   });
 
   it("renders host-machine monitoring disclaimer and handles API errors cleanly", async () => {
+    vi.spyOn(apiClient, "getHealth").mockResolvedValue({
+      success: true,
+      status: "healthy",
+      models_loaded: true,
+      loaded_models: ["centralized_baseline", "federated_iid", "federated_non_iid"],
+      model_load_error: null,
+      uptime_seconds: 55.2,
+    });
     vi.spyOn(apiClient, "getSystemMonitoring").mockRejectedValueOnce(new Error("down"));
     render(<SystemPage />);
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
@@ -293,5 +322,63 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     fireEvent.click(screen.getByRole("button", { name: /Submit Prediction/i }));
     await waitFor(() => expect(screen.getByText("0.875000")).toBeTruthy());
     expect(screen.getByText(/Attack \(label=1\)/)).toBeTruthy();
+    expect(
+      screen.getAllByText("Predicted Class Probability Distribution").length
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders batch class distribution donut on batch prediction", async () => {
+    render(<PredictPage />);
+    fireEvent.change(screen.getByLabelText("Request Mode"), { target: { value: "batch" } });
+    const textarea = screen.getByLabelText(/JSON Array of Feature Objects/i);
+    vi.spyOn(apiClient, "predictBatch").mockResolvedValueOnce({
+      success: true,
+      model_id: "centralized_baseline",
+      input_mode: "prescaled_processed",
+      total_records: 2,
+      inference_latency_ms: 4.2,
+      latency_ms_per_sample: 2.1,
+      predictions: [
+        { prediction: "Normal", predicted_label: 0, is_intrusion: false, attack_probability: 0.1 },
+        { prediction: "Attack", predicted_label: 1, is_intrusion: true, attack_probability: 0.9 },
+      ],
+    });
+    fireEvent.change(textarea, { target: { value: '[{"Temp": 0.1}, {"Temp": 0.9}]' } });
+    fireEvent.click(screen.getByRole("button", { name: /Submit Prediction/i }));
+    await waitFor(() =>
+      expect(
+        screen.getAllByText("Batch Prediction Class Distribution").length
+      ).toBeGreaterThanOrEqual(1)
+    );
+  });
+
+  it("handles empty, unavailable, and populated chart states honestly", () => {
+    render(
+      <>
+        <DonutChart
+          title="Empty Donut"
+          subtitle="No data"
+          slices={[]}
+        />
+        <DonutChart
+          title="Unavailable Donut"
+          subtitle="Missing backend field"
+          slices={[]}
+          unavailableReason="3-class breakdown unavailable."
+        />
+        <ConfusionMatrixHeatmap title="Missing CM" subtitle="None" matrix={null} />
+        <LineChart
+          title="Empty Line"
+          subtitle="No points"
+          points={[]}
+          color="#22d3ee"
+          emptyMessage="Waiting for samples..."
+        />
+      </>
+    );
+    expect(screen.getByText("No data available yet.")).toBeTruthy();
+    expect(screen.getByText("3-class breakdown unavailable.")).toBeTruthy();
+    expect(screen.getByText("N/A")).toBeTruthy();
+    expect(screen.getByText("Waiting for samples...")).toBeTruthy();
   });
 });
