@@ -214,7 +214,7 @@ export function SystemPage({
           title="Host RAM Usage Trend (%)"
           subtitle="Real psutil measurements collected while viewing this page (no invented history)"
           points={ramHistory}
-          color="#fbbf24"
+          color="#f59e0b"
           unit="%"
           minY={0}
           maxY={100}
@@ -229,18 +229,23 @@ export function SystemPage({
             application host running FastAPI, not physical IoMT medical hardware.
           </li>
           <li>
-            <strong>Local Academic Demonstration:</strong> Loopback HTTP only (
-            <span className="mono">http://127.0.0.1:5173</span> →{" "}
-            <span className="mono">http://127.0.0.1:8000</span>). Not publicly launched.
+            <strong>Implemented JWT &amp; RBAC Controls:</strong> All operational endpoints require
+            HS256 Bearer authentication (<span className="mono">/auth/login</span>,{" "}
+            <span className="mono">/auth/me</span>). System telemetry and replay control require{" "}
+            <span className="mono">admin</span>; prediction inference permits{" "}
+            <span className="mono">admin</span> and <span className="mono">analyst</span>;{" "}
+            <span className="mono">viewer</span> is strictly read-only.
           </li>
           <li>
-            <strong>CORS Notice:</strong> Browser origin restriction is not authentication or CSRF
-            protection.
+            <strong>CORS Notice:</strong> Browser origin restriction complements but never replaces
+            JWT authentication.
           </li>
           <li>
-            <strong>Production Launch Prerequisites:</strong> HTTPS/TLS termination with HSTS,
-            custom domain, favicon, Privacy Policy, Terms &amp; Conditions, authentication on
-            replay/predict endpoints, per-IP rate limiting, and SHA-256 model artifact verification.
+            <strong>Production Launch Prerequisites:</strong> Enforce HTTPS/TLS termination with
+            HSTS, configure <span className="mono">IOMT_ENV=production</span> with a 32+ char{" "}
+            <span className="mono">IOMT_JWT_SECRET</span> and{" "}
+            <span className="mono">IOMT_USERS_JSON</span> (disabling demo auth), enforce per-IP
+            reverse-proxy rate limits, and verify SHA-256 model artifact digests.
           </li>
         </ul>
       </section>

@@ -1,8 +1,9 @@
 """Historical metrics route (Phase 6, Step 2)."""
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from starlette.concurrency import run_in_threadpool
 from backend.schemas.responses import ErrorResponse, MetricsOverviewResponse
+from backend.services.auth import require_roles
 
 router = APIRouter(tags=["Metrics"])
 
@@ -10,7 +11,12 @@ router = APIRouter(tags=["Metrics"])
 @router.get(
     "/metrics/overview",
     response_model=MetricsOverviewResponse,
-    responses={503: {"model": ErrorResponse, "description": "Metrics artifacts unavailable"}},
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
+        503: {"model": ErrorResponse, "description": "Metrics artifacts unavailable"},
+    },
     summary="Read-only historical Phase 3, 4, and 5 experimental metrics overview",
 )
 async def get_metrics_overview(request: Request):

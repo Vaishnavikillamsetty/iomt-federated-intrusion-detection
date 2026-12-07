@@ -21,3 +21,7 @@ python-multipart>=0.0.9
 # System & Resource Monitoring
 psutil>=5.9.8
 requests>=2.31.0
+
+# Authentication & Security
+PyJWT>=2.8.0
+bcrypt>=4.1.0

@@ -82,12 +82,12 @@ export function GroupedBarChart({
               const y = padT + plotH * (1 - tick);
               return (
                 <g key={tick}>
-                  <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#1e293b" strokeWidth="1" />
+                  <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#27272a" strokeWidth="1" />
                   <text
                     x={padL - 8}
                     y={y + 4}
                     textAnchor="end"
-                    fill="#94a3b8"
+                    fill="#a1a1aa"
                     fontSize="11"
                     fontFamily="JetBrains Mono, monospace"
                   >
@@ -101,7 +101,7 @@ export function GroupedBarChart({
               y={padT + plotH / 2}
               transform={`rotate(-90 12 ${padT + plotH / 2})`}
               textAnchor="middle"
-              fill="#94a3b8"
+              fill="#a1a1aa"
               fontSize="11"
             >
               {yLabel}
@@ -125,9 +125,13 @@ export function GroupedBarChart({
                         height={bh}
                         rx={3}
                         fill={ser.color}
+                        tabIndex={0}
+                        aria-label={`${ser.name} — ${cat}: ${(val * 100).toFixed(2)}%`}
                         style={{ cursor: "pointer" }}
                         onMouseEnter={() => setHovered({ cat, ser: ser.name, val })}
                         onMouseLeave={() => setHovered(null)}
+                        onFocus={() => setHovered({ cat, ser: ser.name, val })}
+                        onBlur={() => setHovered(null)}
                       >
                         <title>{`${ser.name} — ${cat}: ${(val * 100).toFixed(2)}%`}</title>
                       </rect>
@@ -137,7 +141,7 @@ export function GroupedBarChart({
                     x={padL + cIdx * groupW + groupW / 2}
                     y={height - 10}
                     textAnchor="middle"
-                    fill="#cbd5e1"
+                    fill="#fafafa"
                     fontSize="12"
                     fontWeight="600"
                   >

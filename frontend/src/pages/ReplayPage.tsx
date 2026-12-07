@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Play, RefreshCw, Square } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Lock, Play, RefreshCw, Square } from "lucide-react";
 import {
   apiClient,
   ApiError,
@@ -18,6 +18,7 @@ import { LineChart } from "../components/charts/LineChart";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { MetricComparisonChart } from "../components/MetricComparisonChart";
 import { ScopeBanner } from "../components/ScopeBanner";
+import { useAuth } from "../context/AuthContext";
 
 const STATUS_BADGE_MAP: Record<string, string> = {
   stopped: "badge-neutral",
@@ -28,10 +29,15 @@ const STATUS_BADGE_MAP: Record<string, string> = {
 };
 
 export function ReplayPage() {
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
+  const isViewer = role === "viewer";
+  const isAnalyst = role === "analyst";
+
   const [modelId, setModelId] = useState<ModelId>("federated_iid");
   const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_processed_test");
-  const [batchSize, setBatchSize] = useState<number>(25);
-  const [intervalMs, setIntervalMs] = useState<number>(250);
+  const [batchSize, setBatchSize] = useState<string>("25");
+  const [intervalMs, setIntervalMs] = useState<string>("250");
   const [maxRecords, setMaxRecords] = useState<string>("50");
 
   const [statusData, setStatusData] = useState<ReplayStatusResponse | null>(null);
@@ -40,6 +46,11 @@ export function ReplayPage() {
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [alertSeverityFilter, setAlertSeverityFilter] = useState<"all" | "high" | "medium">("all");
+  const [alertSearch, setAlertSearch] = useState("");
+  const [eventClassFilter, setEventClassFilter] = useState<"all" | "Attack" | "Normal">("all");
+  const [eventSearch, setEventSearch] = useState("");
 
   const prevActiveRef = useRef<boolean>(false);
   const pollControllerRef = useRef<AbortController | null>(null);
@@ -111,15 +122,18 @@ export function ReplayPage() {
 
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     setError(null);
 
+    const parsedBatch = batchSize.trim() === "" ? NaN : Number(batchSize.trim());
+    const parsedInterval = intervalMs.trim() === "" ? NaN : Number(intervalMs.trim());
     const parsedMax = maxRecords.trim() === "" ? null : Number(maxRecords.trim());
     const payload = {
       model_id: modelId,
       source_dataset: sourceDataset,
       input_mode: SOURCE_INPUT_MODE_MAP[sourceDataset],
-      batch_size: batchSize,
-      interval_ms: intervalMs,
+      batch_size: parsedBatch,
+      interval_ms: parsedInterval,
       max_records: parsedMax,
     };
 
@@ -142,6 +156,7 @@ export function ReplayPage() {
   };
 
   const handleStop = async () => {
+    if (!isAdmin) return;
     setError(null);
     setActionLoading(true);
     try {
@@ -155,14 +170,42 @@ export function ReplayPage() {
     }
   };
 
+  const filteredAlerts = useMemo(() => {
+    const q = alertSearch.trim().toLowerCase();
+    return alerts.filter((a) => {
+      if (alertSeverityFilter !== "all" && a.severity !== alertSeverityFilter) return false;
+      if (!q) return true;
+      return (
+        a.alert_id.toLowerCase().includes(q) ||
+        a.batch_id.toLowerCase().includes(q) ||
+        String(a.record_index).includes(q)
+      );
+    });
+  }, [alerts, alertSeverityFilter, alertSearch]);
+
+  const filteredEvents = useMemo(() => {
+    const q = eventSearch.trim().toLowerCase();
+    return events.filter((ev) => {
+      if (eventClassFilter !== "all" && ev.prediction !== eventClassFilter) return false;
+      if (!q) return true;
+      return (
+        ev.event_id.toLowerCase().includes(q) ||
+        ev.batch_id.toLowerCase().includes(q) ||
+        String(ev.record_index).includes(q)
+      );
+    });
+  }, [events, eventClassFilter, eventSearch]);
+
   const isRunningOrStopping =
     statusData?.status === "running" || statusData?.status === "stopping";
+
+  const controlsLocked = !isAdmin || isRunningOrStopping || actionLoading;
 
   const predictedSlices =
     statusData && statusData.normal_count + statusData.attack_alert_count > 0
       ? [
-          { label: "Predicted Normal", value: statusData.normal_count, color: "#4ade80" },
-          { label: "Predicted Attack", value: statusData.attack_alert_count, color: "#f87171" },
+          { label: "Predicted Normal", value: statusData.normal_count, color: "#22c55e" },
+          { label: "Predicted Attack", value: statusData.attack_alert_count, color: "#ef4444" },
         ]
       : [];
 
@@ -176,13 +219,13 @@ export function ReplayPage() {
             label: "High Severity (>=0.85)",
             value: highSeverityCount,
             displayValue: String(highSeverityCount),
-            color: "#f87171",
+            color: "#ef4444",
           },
           {
             label: "Medium Severity (<0.85)",
             value: medSeverityCount,
             displayValue: String(medSeverityCount),
-            color: "#fbbf24",
+            color: "#f59e0b",
           },
         ]
       : [];
@@ -199,7 +242,7 @@ export function ReplayPage() {
       <ScopeBanner
         text={
           statusData?.simulation_note ??
-          "Simulated replay of recorded WUSTL-EHMS-2020 dataset traffic, NOT live medical-device network capture. Timestamps use the replay application clock."
+          "Simulated replay of recorded WUSTL-EHMS-2020 CSV traffic, NOT live medical-device network capture. Timestamps use the replay application clock."
         }
       />
 
@@ -213,27 +256,36 @@ export function ReplayPage() {
         </div>
       )}
 
+      {/* Horizontal Enterprise Replay Toolbar */}
       <section className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <div className="card-header-row">
           <h2 className="section-title" style={{ margin: 0 }}>
-            Recorded Traffic Replay Controls
+            Recorded Traffic Replay Toolbar
           </h2>
-          <span
-            className={`badge ${STATUS_BADGE_MAP[statusData?.status ?? "stopped"] ?? "badge-neutral"}`}
-            aria-live="polite"
-          >
-            Status: {statusData?.status ?? (loadingInitial ? "loading" : "N/A")}
-          </span>
+          <div className="btn-row">
+            {isViewer && (
+              <span className="badge badge-neutral">
+                <Lock size={11} aria-hidden="true" />
+                Read-Only Auditor Mode
+              </span>
+            )}
+            <span
+              className={`badge ${STATUS_BADGE_MAP[statusData?.status ?? "stopped"] ?? "badge-neutral"}`}
+              aria-live="polite"
+            >
+              Status: {statusData?.status ?? (loadingInitial ? "loading" : "N/A")}
+            </span>
+          </div>
         </div>
 
         <form onSubmit={handleStart}>
-          <div className="form-grid" style={{ marginBottom: 14 }}>
+          <div className="toolbar-row">
             <div className="field">
               <label htmlFor="replay-model">Authoritative Model</label>
               <select
                 id="replay-model"
                 value={modelId}
-                disabled={isRunningOrStopping || actionLoading}
+                disabled={controlsLocked}
                 onChange={(e) => setModelId(e.target.value as ModelId)}
               >
                 <option value="centralized_baseline">centralized_baseline</option>
@@ -243,30 +295,28 @@ export function ReplayPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="replay-source">Recorded Dataset Source</label>
+              <label htmlFor="replay-source">Recorded Dataset</label>
               <select
                 id="replay-source"
                 value={sourceDataset}
-                disabled={isRunningOrStopping || actionLoading}
+                disabled={controlsLocked}
                 onChange={(e) => setSourceDataset(e.target.value as SourceDataset)}
               >
-                <option value="wustl_processed_test">
-                  wustl_processed_test (prescaled_processed)
-                </option>
+                <option value="wustl_processed_test">wustl_processed_test (prescaled)</option>
                 <option value="wustl_raw">wustl_raw (raw_wustl)</option>
               </select>
             </div>
 
             <div className="field">
-              <label htmlFor="replay-batch">Batch Size (1–100)</label>
+              <label htmlFor="replay-batch">Batch (1–100)</label>
               <input
                 id="replay-batch"
                 type="number"
                 min={1}
                 max={100}
                 value={batchSize}
-                disabled={isRunningOrStopping || actionLoading}
-                onChange={(e) => setBatchSize(Number(e.target.value))}
+                disabled={controlsLocked}
+                onChange={(e) => setBatchSize(e.target.value)}
               />
             </div>
 
@@ -278,71 +328,112 @@ export function ReplayPage() {
                 min={0}
                 max={10000}
                 value={intervalMs}
-                disabled={isRunningOrStopping || actionLoading}
-                onChange={(e) => setIntervalMs(Number(e.target.value))}
+                disabled={controlsLocked}
+                onChange={(e) => setIntervalMs(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <label htmlFor="replay-max">Max Records (optional)</label>
+              <label htmlFor="replay-max">Max Records</label>
               <input
                 id="replay-max"
                 type="number"
                 min={1}
                 placeholder="e.g. 50"
                 value={maxRecords}
-                disabled={isRunningOrStopping || actionLoading}
+                disabled={controlsLocked}
                 onChange={(e) => setMaxRecords(e.target.value)}
               />
             </div>
-          </div>
 
-          <div className="btn-row">
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={isRunningOrStopping || actionLoading}
-            >
-              <Play size={16} aria-hidden="true" />
-              Start Replay
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={!isRunningOrStopping || actionLoading}
-              onClick={handleStop}
-            >
-              <Square size={16} aria-hidden="true" />
-              Stop Replay
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={actionLoading}
-              onClick={() => fetchSnapshot().catch(() => {})}
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-              Refresh
-            </button>
+            <div className="btn-row">
+              {!isViewer && isAnalyst && (
+                <>
+                  <span className="tooltip-wrap" tabIndex={0}>
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled
+                      title="Requires Admin role"
+                      aria-describedby="analyst-replay-tooltip"
+                    >
+                      <Play size={14} aria-hidden="true" />
+                      Start Replay
+                    </button>
+                    <span id="analyst-replay-tooltip" role="tooltip" className="tooltip-bubble">
+                      Requires Admin role
+                    </span>
+                  </span>
+                  <span className="tooltip-wrap" tabIndex={0}>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      disabled
+                      title="Requires Admin role"
+                      aria-describedby="analyst-stop-tooltip"
+                    >
+                      <Square size={14} aria-hidden="true" />
+                      Stop Replay
+                    </button>
+                    <span id="analyst-stop-tooltip" role="tooltip" className="tooltip-bubble">
+                      Requires Admin role
+                    </span>
+                  </span>
+                </>
+              )}
+
+              {isAdmin && (
+                <>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={isRunningOrStopping || actionLoading}
+                  >
+                    <Play size={14} aria-hidden="true" />
+                    Start Replay
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={!isRunningOrStopping || actionLoading}
+                    onClick={handleStop}
+                  >
+                    <Square size={14} aria-hidden="true" />
+                    Stop Replay
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={actionLoading}
+                onClick={() => fetchSnapshot().catch(() => {})}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                Refresh
+              </button>
+            </div>
           </div>
         </form>
       </section>
 
+      {/* Telemetry Strip */}
       <div className="grid-kpi" aria-live="polite">
         <div className="card">
           <p className="kpi-label">Processed Records</p>
           <p className="kpi-value mono">{statusData?.processed_count ?? "N/A"}</p>
-          <p className="muted-text">Successfully scored operational records</p>
+          <p className="muted-text">Scored operational records</p>
         </div>
         <div className="card">
           <p className="kpi-label">Predicted Normal</p>
           <p className="kpi-value mono">{statusData?.normal_count ?? "N/A"}</p>
-          <p className="muted-text">Model-classified normal flows</p>
+          <p className="muted-text">Benign classifications</p>
         </div>
         <div className="card">
           <p className="kpi-label">Attack Alerts Generated</p>
           <p className="kpi-value mono">{statusData?.attack_alert_count ?? "N/A"}</p>
-          <p className="muted-text">Model-classified attack alerts</p>
+          <p className="muted-text">Binary intrusion alerts</p>
         </div>
         <div className="card">
           <p className="kpi-label">Failed Inference Batches</p>
@@ -353,7 +444,7 @@ export function ReplayPage() {
         </div>
       </div>
 
-      {/* Replay Visualizations */}
+      {/* Chart Row: Class Distribution + Sequential Attack Probability Timeline */}
       <div className="grid-2">
         <DonutChart
           title="Predicted Class Distribution"
@@ -362,74 +453,108 @@ export function ReplayPage() {
           centerLabel="Scored"
         />
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <MetricComparisonChart
-            title="Buffered Alert Severity Breakdown"
-            subtitle="Severity of generated binary attack alerts (attack-category labels unavailable)"
-            items={severityItems}
-            maxValue={maxSev}
-          />
-          <div className="banner banner-info" role="note">
-            <span>
-              Binary detectors do not output attack subcategories (Spoofing vs. Data Alteration);
-              alert severity breakdown (<span className="mono">high</span> /{" "}
-              <span className="mono">medium</span>) is shown from actual buffered alerts.
-            </span>
-          </div>
-        </div>
+        <LineChart
+          title="Sequential Replay Attack Probability Timeline"
+          subtitle="Buffered sequential record_index vs. predicted attack probability (%)"
+          points={timelinePoints}
+          color="#22d3ee"
+          unit="%"
+          minY={0}
+          maxY={100}
+          emptyMessage="Start a replay session to observe sequential prediction probabilities."
+        />
       </div>
 
-      <LineChart
-        title="Sequential Replay Attack Probability Timeline"
-        subtitle="Buffered sequential record_index vs. predicted attack probability (%)"
-        points={timelinePoints}
-        color="#22d3ee"
-        unit="%"
-        minY={0}
-        maxY={100}
-        emptyMessage="Start a replay session to observe sequential prediction probabilities."
-      />
+      {/* Severity Breakdown & Optional Post-Hoc Ground-Truth Summary */}
+      <div className="grid-2">
+        <MetricComparisonChart
+          title="Buffered Alert Severity Breakdown"
+          subtitle="High (>=0.85) vs. Medium (<0.85) severity of generated alerts (binary attack output only)"
+          items={severityItems}
+          maxValue={maxSev}
+        />
 
-      {/* Separate Optional Post-Hoc Ground-Truth Evaluation Card */}
+        <section className="card">
+          <h2 className="section-title">Optional Ground-Truth Evaluation (Separate from Alerts)</h2>
+          <p className="muted-text">
+            Ground-truth labels are stripped prior to inference and never trigger or suppress alerts.
+          </p>
+          {statusData?.evaluation_summary ? (
+            <div className="grid-2" style={{ gap: 10 }}>
+              <div>
+                <p className="kpi-label">Evaluated Records</p>
+                <p className="kpi-value mono">{statusData.evaluation_summary.evaluated_records}</p>
+              </div>
+              <div>
+                <p className="kpi-label">True Pos / False Pos</p>
+                <p className="kpi-value mono">
+                  {statusData.evaluation_summary.true_positive} /{" "}
+                  {statusData.evaluation_summary.false_positive}
+                </p>
+              </div>
+              <div>
+                <p className="kpi-label">True Neg / False Neg</p>
+                <p className="kpi-value mono">
+                  {statusData.evaluation_summary.true_negative} /{" "}
+                  {statusData.evaluation_summary.false_negative}
+                </p>
+              </div>
+              <div>
+                <p className="kpi-label">Timestamp Source</p>
+                <p className="mono" style={{ margin: 0 }}>{statusData.timestamp_source}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="muted-text">N/A (no evaluation summary recorded yet)</p>
+          )}
+        </section>
+      </div>
+
+      {/* Filterable Recent Attack Alerts Table */}
       <section className="card">
-        <h2 className="section-title">Optional Ground-Truth Evaluation (Separate from Alerts)</h2>
-        <p className="muted-text">
-          Ground-truth labels are stripped prior to inference and never trigger or suppress alerts.
-        </p>
-        {statusData?.evaluation_summary ? (
-          <div className="grid-kpi">
-            <div>
-              <p className="kpi-label">Evaluated Records</p>
-              <p className="kpi-value mono">{statusData.evaluation_summary.evaluated_records}</p>
-            </div>
-            <div>
-              <p className="kpi-label">True Pos / False Pos</p>
-              <p className="kpi-value mono">
-                {statusData.evaluation_summary.true_positive} /{" "}
-                {statusData.evaluation_summary.false_positive}
-              </p>
-            </div>
-            <div>
-              <p className="kpi-label">True Neg / False Neg</p>
-              <p className="kpi-value mono">
-                {statusData.evaluation_summary.true_negative} /{" "}
-                {statusData.evaluation_summary.false_negative}
-              </p>
-            </div>
-            <div>
-              <p className="kpi-label">Timestamp Source</p>
-              <p className="mono">{statusData.timestamp_source}</p>
-            </div>
+        <div className="card-header-row">
+          <h2 className="section-title" style={{ margin: 0 }}>
+            Recent Attack Alerts ({filteredAlerts.length} / {alerts.length})
+          </h2>
+          <div className="btn-row">
+            <select
+              aria-label="Filter alerts by severity"
+              value={alertSeverityFilter}
+              onChange={(e) => setAlertSeverityFilter(e.target.value as "all" | "high" | "medium")}
+              style={{
+                minHeight: 30,
+                padding: "2px 8px",
+                background: "var(--color-surface-elevated)",
+                color: "var(--color-text-primary)",
+                border: "1px solid var(--color-border-strong)",
+                borderRadius: "var(--radius-sm)",
+                fontSize: 12,
+              }}
+            >
+              <option value="all">All Severities</option>
+              <option value="high">High Only</option>
+              <option value="medium">Medium Only</option>
+            </select>
+            <input
+              type="search"
+              aria-label="Search alerts"
+              placeholder="Filter ID / index..."
+              value={alertSearch}
+              onChange={(e) => setAlertSearch(e.target.value)}
+              style={{
+                minHeight: 30,
+                padding: "2px 8px",
+                background: "var(--color-surface-elevated)",
+                color: "var(--color-text-primary)",
+                border: "1px solid var(--color-border-strong)",
+                borderRadius: "var(--radius-sm)",
+                fontSize: 12,
+              }}
+            />
           </div>
-        ) : (
-          <p className="muted-text">N/A (no evaluation summary recorded yet)</p>
-        )}
-      </section>
-
-      <section className="card">
-        <h2 className="section-title">Recent Attack Alerts ({alerts.length})</h2>
-        {alerts.length === 0 ? (
-          <p className="muted-text">No attack alerts generated in the current replay buffer.</p>
+        </div>
+        {filteredAlerts.length === 0 ? (
+          <p className="muted-text">No matching attack alerts in the current replay buffer.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -440,12 +565,12 @@ export function ReplayPage() {
                   <th scope="col">Index</th>
                   <th scope="col">Severity</th>
                   <th scope="col">Attack Prob</th>
-                  <th scope="col">Timestamp (Batch / App Clock)</th>
-                  <th scope="col">Latency (Batch Amortized)</th>
+                  <th scope="col">Timestamp (App Clock)</th>
+                  <th scope="col">Latency</th>
                 </tr>
               </thead>
               <tbody>
-                {alerts.map((a) => (
+                {filteredAlerts.map((a) => (
                   <tr key={a.alert_id}>
                     <td className="mono">{a.alert_id.slice(0, 8)}</td>
                     <td className="mono">{a.batch_id.slice(0, 8)}</td>
@@ -468,10 +593,51 @@ export function ReplayPage() {
         )}
       </section>
 
+      {/* Filterable Recent Prediction Events Table */}
       <section className="card">
-        <h2 className="section-title">Recent Prediction Events ({events.length})</h2>
-        {events.length === 0 ? (
-          <p className="muted-text">No prediction events buffered yet.</p>
+        <div className="card-header-row">
+          <h2 className="section-title" style={{ margin: 0 }}>
+            Recent Prediction Events ({filteredEvents.length} / {events.length})
+          </h2>
+          <div className="btn-row">
+            <select
+              aria-label="Filter events by predicted class"
+              value={eventClassFilter}
+              onChange={(e) => setEventClassFilter(e.target.value as "all" | "Attack" | "Normal")}
+              style={{
+                minHeight: 30,
+                padding: "2px 8px",
+                background: "var(--color-surface-elevated)",
+                color: "var(--color-text-primary)",
+                border: "1px solid var(--color-border-strong)",
+                borderRadius: "var(--radius-sm)",
+                fontSize: 12,
+              }}
+            >
+              <option value="all">All Classes</option>
+              <option value="Attack">Attack Only</option>
+              <option value="Normal">Normal Only</option>
+            </select>
+            <input
+              type="search"
+              aria-label="Search events"
+              placeholder="Filter ID / index..."
+              value={eventSearch}
+              onChange={(e) => setEventSearch(e.target.value)}
+              style={{
+                minHeight: 30,
+                padding: "2px 8px",
+                background: "var(--color-surface-elevated)",
+                color: "var(--color-text-primary)",
+                border: "1px solid var(--color-border-strong)",
+                borderRadius: "var(--radius-sm)",
+                fontSize: 12,
+              }}
+            />
+          </div>
+        </div>
+        {filteredEvents.length === 0 ? (
+          <p className="muted-text">No matching prediction events buffered yet.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -482,12 +648,12 @@ export function ReplayPage() {
                   <th scope="col">Index</th>
                   <th scope="col">Prediction</th>
                   <th scope="col">Attack Prob</th>
-                  <th scope="col">Timestamp (Batch / App Clock)</th>
-                  <th scope="col">Latency (Batch Amortized)</th>
+                  <th scope="col">Timestamp (App Clock)</th>
+                  <th scope="col">Latency</th>
                 </tr>
               </thead>
               <tbody>
-                {events.map((ev) => (
+                {filteredEvents.map((ev) => (
                   <tr key={ev.event_id}>
                     <td className="mono">{ev.event_id.slice(0, 8)}</td>
                     <td className="mono">{ev.batch_id.slice(0, 8)}</td>

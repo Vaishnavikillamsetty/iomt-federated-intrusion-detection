@@ -64,31 +64,31 @@ export function ConfusionMatrixHeatmap({
             <tr>
               <th scope="row">Actual Normal (0)</th>
               <td style={cellStyle(matrix.true_negative, "34, 197, 94")}>
-                <span className="mono" style={{ fontWeight: 700, color: "#f8fafc" }}>
+                <span className="mono" style={{ fontWeight: 700, color: "#fafafa" }}>
                   TN: {matrix.true_negative}
                 </span>{" "}
-                <span className="mono" style={{ color: "#e2e8f0" }}>({pct(matrix.true_negative)})</span>
+                <span className="mono" style={{ color: "#e4e4e7" }}>({pct(matrix.true_negative)})</span>
               </td>
               <td style={cellStyle(matrix.false_positive, "245, 158, 11")}>
-                <span className="mono" style={{ fontWeight: 700, color: "#f8fafc" }}>
+                <span className="mono" style={{ fontWeight: 700, color: "#fafafa" }}>
                   FP: {matrix.false_positive}
                 </span>{" "}
-                <span className="mono" style={{ color: "#e2e8f0" }}>({pct(matrix.false_positive)})</span>
+                <span className="mono" style={{ color: "#e4e4e7" }}>({pct(matrix.false_positive)})</span>
               </td>
             </tr>
             <tr>
               <th scope="row">Actual Attack (1)</th>
               <td style={cellStyle(matrix.false_negative, "239, 68, 68")}>
-                <span className="mono" style={{ fontWeight: 700, color: "#f8fafc" }}>
+                <span className="mono" style={{ fontWeight: 700, color: "#fafafa" }}>
                   FN: {matrix.false_negative}
                 </span>{" "}
-                <span className="mono" style={{ color: "#e2e8f0" }}>({pct(matrix.false_negative)})</span>
+                <span className="mono" style={{ color: "#e4e4e7" }}>({pct(matrix.false_negative)})</span>
               </td>
               <td style={cellStyle(matrix.true_positive, "34, 211, 238")}>
-                <span className="mono" style={{ fontWeight: 700, color: "#f8fafc" }}>
+                <span className="mono" style={{ fontWeight: 700, color: "#fafafa" }}>
                   TP: {matrix.true_positive}
                 </span>{" "}
-                <span className="mono" style={{ color: "#e2e8f0" }}>({pct(matrix.true_positive)})</span>
+                <span className="mono" style={{ color: "#e4e4e7" }}>({pct(matrix.true_positive)})</span>
               </td>
             </tr>
           </tbody>

@@ -50,19 +50,19 @@ export function MetricComparisonChart({
                 <text
                   x={0}
                   y={15}
-                  fill="#cbd5e1"
+                  fill="#fafafa"
                   fontSize="12"
                   fontWeight="600"
                   fontFamily="Inter, sans-serif"
                 >
                   {item.label}
                 </text>
-                <rect x={210} y={2} width={250} height={barHeight} rx={4} fill="#1e293b" />
-                <rect x={210} y={2} width={barWidth} height={barHeight} rx={4} fill={item.color} />
+                <rect x={210} y={2} width={250} height={barHeight} rx={3} fill="#18181b" />
+                <rect x={210} y={2} width={barWidth} height={barHeight} rx={3} fill={item.color} />
                 <text
                   x={472}
                   y={16}
-                  fill="#f8fafc"
+                  fill="#fafafa"
                   fontSize="12"
                   fontWeight="600"
                   fontFamily="JetBrains Mono, monospace"

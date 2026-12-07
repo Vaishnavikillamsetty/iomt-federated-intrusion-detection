@@ -61,7 +61,7 @@ export function DonutChart({
             style={{ flexShrink: 0 }}
           >
             <title>{title}</title>
-            <circle cx="75" cy="75" r={radius} fill="none" stroke="#1e293b" strokeWidth="22" />
+            <circle cx="75" cy="75" r={radius} fill="none" stroke="#18181b" strokeWidth="22" />
             {slices.map((s, idx) => {
               const val = Math.max(0, s.value);
               const frac = val / total;
@@ -81,9 +81,13 @@ export function DonutChart({
                   strokeDasharray={`${dash} ${circumference}`}
                   strokeDashoffset={offset}
                   transform="rotate(-90 75 75)"
+                  tabIndex={0}
+                  aria-label={`${s.label}: ${val} (${(frac * 100).toFixed(1)}%)`}
                   style={{ cursor: "pointer", transition: "stroke-width 120ms ease" }}
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx(null)}
                 >
                   <title>{`${s.label}: ${val} (${(frac * 100).toFixed(1)}%)`}</title>
                 </circle>
@@ -93,7 +97,7 @@ export function DonutChart({
               x="75"
               y="72"
               textAnchor="middle"
-              fill="#f8fafc"
+              fill="#fafafa"
               fontSize="16"
               fontWeight="700"
               fontFamily="JetBrains Mono, monospace"
@@ -108,7 +112,7 @@ export function DonutChart({
               x="75"
               y="90"
               textAnchor="middle"
-              fill="#94a3b8"
+              fill="#a1a1aa"
               fontSize="10"
               fontWeight="600"
               fontFamily="Inter, sans-serif"
@@ -123,17 +127,20 @@ export function DonutChart({
               return (
                 <div
                   key={s.label}
+                  tabIndex={0}
                   style={{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 8,
                     padding: "4px 8px",
-                    borderRadius: 6,
-                    background: hoveredIdx === idx ? "#1e293b" : "transparent",
+                    borderRadius: 4,
+                    background: hoveredIdx === idx ? "#18181b" : "transparent",
                   }}
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
+                  onFocus={() => setHoveredIdx(idx)}
+                  onBlur={() => setHoveredIdx(null)}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
                     <span

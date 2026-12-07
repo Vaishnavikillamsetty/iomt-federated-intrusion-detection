@@ -1,6 +1,6 @@
 """Single and batch intrusion prediction routes (Phase 6, Step 2)."""
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from starlette.concurrency import run_in_threadpool
 from backend.schemas.prediction import (
     BatchPredictionItem,
@@ -10,6 +10,7 @@ from backend.schemas.prediction import (
     SinglePredictionResponse,
 )
 from backend.schemas.responses import ErrorResponse
+from backend.services.auth import require_roles
 
 router = APIRouter(tags=["Predictions"])
 
@@ -28,8 +29,11 @@ def _require_coordinator(request: Request):
 @router.post(
     "/predict",
     response_model=SinglePredictionResponse,
+    dependencies=[Depends(require_roles("admin", "analyst"))],
     responses={
         400: {"model": ErrorResponse, "description": "Invalid feature values or schema mismatch"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Admin or Analyst role required"},
         422: {"model": ErrorResponse, "description": "Request validation error"},
         503: {"model": ErrorResponse, "description": "Model service unavailable"},
     },
@@ -67,8 +71,11 @@ async def predict_single(payload: SinglePredictionRequest, request: Request):
 @router.post(
     "/predict/batch",
     response_model=BatchPredictionResponse,
+    dependencies=[Depends(require_roles("admin", "analyst"))],
     responses={
         400: {"model": ErrorResponse, "description": "Invalid feature values or schema mismatch"},
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Admin or Analyst role required"},
         422: {"model": ErrorResponse, "description": "Request validation error or batch > 500"},
         503: {"model": ErrorResponse, "description": "Model service unavailable"},
     },

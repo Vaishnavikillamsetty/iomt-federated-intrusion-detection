@@ -1,8 +1,9 @@
 """Host/application-machine system monitoring route (Phase 6, Step 2)."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
-from backend.schemas.responses import SystemMonitoringResponse
+from backend.schemas.responses import ErrorResponse, SystemMonitoringResponse
+from backend.services.auth import require_roles
 
 router = APIRouter(tags=["Monitoring"])
 
@@ -10,6 +11,12 @@ router = APIRouter(tags=["Monitoring"])
 @router.get(
     "/monitoring/system",
     response_model=SystemMonitoringResponse,
+    dependencies=[Depends(require_roles("admin"))],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Admin role required"},
+        503: {"model": ErrorResponse, "description": "Authentication service unavailable"},
+    },
     summary="Host/application-machine CPU, RAM, and backend uptime",
 )
 async def get_system_monitoring(request: Request):

@@ -5,11 +5,11 @@ interface ScopeBannerProps {
 }
 
 export function ScopeBanner({
-  text = "Local Academic Research Demo (Loopback HTTP Only): Traffic replay uses recorded WUSTL-EHMS-2020 CSV files with replay application-clock timestamps, NOT live clinical IoMT traffic. Phase 5 noisy models are excluded; no Differential Privacy guarantee is claimed.",
+  text = "Local Academic Research Demo (Loopback HTTP Only): Recorded WUSTL-EHMS-2020 CSV replay with application-clock timestamps; Phase 5 noisy DP models are excluded.",
 }: ScopeBannerProps) {
   return (
-    <div className="banner banner-info" role="note">
-      <Info size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+    <div className="scope-strip" role="note">
+      <Info size={15} className="brand-accent" aria-hidden="true" style={{ flexShrink: 0 }} />
       <span>{text}</span>
     </div>
   );

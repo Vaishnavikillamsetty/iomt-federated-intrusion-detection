@@ -1,8 +1,12 @@
 import type {
+  AuthMeResponse,
+  AuthModeResponse,
   BatchPredictionRequest,
   BatchPredictionResponse,
   HealthResponse,
   InputMode,
+  LoginRequest,
+  LoginResponse,
   MetricsOverviewResponse,
   ModelsListResponse,
   ReplayAlertsResponse,
@@ -85,15 +89,32 @@ function formatErrorDetail(detail: unknown): string {
   return "Request failed.";
 }
 
+let authTokenAccessor: (() => string | null) | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setAuthTokenAccessor(accessor: (() => string | null) | null): void {
+  authTokenAccessor = accessor;
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
-  baseUrl: string = getApiBaseUrl()
+  baseUrl: string = getApiBaseUrl(),
+  authRequired = true
 ): Promise<T> {
+  const token = authRequired && authTokenAccessor ? authTokenAccessor() : null;
+  const authHeader: Record<string, string> =
+    token && token.length > 0 ? { Authorization: `Bearer ${token}` } : {};
+
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...authHeader,
       ...(options.headers || {}),
     },
   });
@@ -105,6 +126,9 @@ async function requestJson<T>(
       parsed = JSON.parse(text);
     } catch {
       if (!response.ok) {
+        if (response.status === 401 && authRequired && unauthorizedHandler) {
+          unauthorizedHandler();
+        }
         throw new ApiError(response.status, "http_error", text);
       }
       throw new ApiError(response.status, "invalid_json", "Backend returned non-JSON response.");
@@ -112,6 +136,9 @@ async function requestJson<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401 && authRequired && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
     if (parsed && typeof parsed === "object") {
       const errObj = parsed as {
         error?: unknown;
@@ -220,7 +247,21 @@ export function parseFeaturePayload(
 
 export const apiClient = {
   getHealth: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<HealthResponse>("/health", { method: "GET", signal }, baseUrl),
+    requestJson<HealthResponse>("/health", { method: "GET", signal }, baseUrl, false),
+
+  getAuthMode: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<AuthModeResponse>("/auth/mode", { method: "GET", signal }, baseUrl, false),
+
+  login: (payload: LoginRequest, signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<LoginResponse>(
+      "/auth/login",
+      { method: "POST", body: JSON.stringify(payload), signal },
+      baseUrl,
+      false
+    ),
+
+  getAuthMe: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<AuthMeResponse>("/auth/me", { method: "GET", signal }, baseUrl, true),
 
   getModels: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<ModelsListResponse>("/models", { method: "GET", signal }, baseUrl),

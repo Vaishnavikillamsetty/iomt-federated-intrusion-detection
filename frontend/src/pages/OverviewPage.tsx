@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Cpu, Layers, ShieldAlert } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, ArrowUpDown, Cpu, Layers, ShieldAlert } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
 import type { HealthResponse, MetricsOverviewResponse, ModelsListResponse } from "../api/types";
 import { ConfusionMatrixHeatmap } from "../components/charts/ConfusionMatrixHeatmap";
@@ -15,6 +15,19 @@ interface OverviewPageProps {
   healthChecking?: boolean;
   onRetryHealth?: () => void;
 }
+
+type ModelSortKey =
+  | "label"
+  | "accuracy"
+  | "precision"
+  | "recall"
+  | "f1_score"
+  | "roc_auc"
+  | "fpr"
+  | "fnr"
+  | "communication_kb";
+
+type ExpSortKey = "name" | "num_features" | "accuracy" | "f1_score" | "roc_auc" | "fpr";
 
 function fmtPct(val: number | undefined | null): string {
   if (typeof val !== "number" || !Number.isFinite(val)) return "N/A";
@@ -37,6 +50,15 @@ export function OverviewPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const overviewCtrlRef = useRef<AbortController | null>(null);
+
+  const [modelSort, setModelSort] = useState<{ key: ModelSortKey; asc: boolean }>({
+    key: "accuracy",
+    asc: false,
+  });
+  const [expSort, setExpSort] = useState<{ key: ExpSortKey; asc: boolean }>({
+    key: "f1_score",
+    asc: false,
+  });
 
   const loadOverview = useCallback(() => {
     if (overviewCtrlRef.current) {
@@ -80,6 +102,57 @@ export function OverviewPage({
     }
   }, [health?.models_loaded, error, loading, loadOverview]);
 
+  const comparison = metricsData?.federated_evaluation?.comparison ?? {};
+  const cent = comparison.Centralized_Baseline;
+  const iid = comparison.Federated_IID_Ensemble;
+  const nonIid = comparison.Federated_Non_IID_Ensemble;
+
+  const modelRows = useMemo(() => {
+    const defs = [
+      {
+        key: "Centralized_Baseline",
+        label: "Centralized Baseline (Phase 3)",
+        badge: "badge-info",
+        shortLabel: "Cent",
+      },
+      {
+        key: "Federated_IID_Ensemble",
+        label: "Federated IID (Phase 4)",
+        badge: "badge-normal",
+        shortLabel: "IID",
+      },
+      {
+        key: "Federated_Non_IID_Ensemble",
+        label: "Federated Non-IID (Phase 4)",
+        badge: "badge-warn",
+        shortLabel: "Non-IID",
+      },
+    ];
+    const populated = defs.map((d) => ({ ...d, metric: comparison[d.key] }));
+    const { key, asc } = modelSort;
+    return [...populated].sort((a, b) => {
+      if (key === "label") {
+        return asc ? a.label.localeCompare(b.label) : b.label.localeCompare(a.label);
+      }
+      const va = a.metric?.[key] ?? -Infinity;
+      const vb = b.metric?.[key] ?? -Infinity;
+      return asc ? va - vb : vb - va;
+    });
+  }, [comparison, modelSort]);
+
+  const sortedExps = useMemo(() => {
+    const entries = Object.entries(metricsData?.comparative_experiments ?? {});
+    const { key, asc } = expSort;
+    return [...entries].sort(([nameA, valA], [nameB, valB]) => {
+      if (key === "name") {
+        return asc ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      }
+      const va = (valA[key] as number | undefined) ?? -Infinity;
+      const vb = (valB[key] as number | undefined) ?? -Infinity;
+      return asc ? va - vb : vb - va;
+    });
+  }, [metricsData?.comparative_experiments, expSort]);
+
   if (loading) {
     return (
       <div className="card" role="status" aria-live="polite">
@@ -109,36 +182,37 @@ export function OverviewPage({
     );
   }
 
-  const comparison = metricsData?.federated_evaluation?.comparison ?? {};
-  const cent = comparison.Centralized_Baseline;
-  const iid = comparison.Federated_IID_Ensemble;
-  const nonIid = comparison.Federated_Non_IID_Ensemble;
-
   const groupedSeries = [
     ...(cent
       ? [{ name: "Centralized", color: "#22d3ee", values: [cent.accuracy, cent.precision, cent.recall, cent.f1_score] }]
       : []),
     ...(iid
-      ? [{ name: "Federated IID", color: "#4ade80", values: [iid.accuracy, iid.precision, iid.recall, iid.f1_score] }]
+      ? [{ name: "Federated IID", color: "#22c55e", values: [iid.accuracy, iid.precision, iid.recall, iid.f1_score] }]
       : []),
     ...(nonIid
-      ? [{ name: "Federated Non-IID", color: "#fbbf24", values: [nonIid.accuracy, nonIid.precision, nonIid.recall, nonIid.f1_score] }]
+      ? [{ name: "Federated Non-IID", color: "#f59e0b", values: [nonIid.accuracy, nonIid.precision, nonIid.recall, nonIid.f1_score] }]
       : []),
   ];
 
   const baseline = metricsData?.baseline_evaluation;
-  const normalSupport = baseline?.classification_report?.Normal?.support ?? baseline?.confusion_matrix?.true_negative;
-  const attackSupport =
-    baseline?.classification_report?.Attack?.support ??
-    (baseline?.confusion_matrix
+  const hasNormalReportSupport = typeof baseline?.classification_report?.Normal?.support === "number";
+  const hasAttackReportSupport = typeof baseline?.classification_report?.Attack?.support === "number";
+  const normalSupport = hasNormalReportSupport
+    ? baseline!.classification_report!.Normal.support!
+    : baseline?.confusion_matrix
+      ? baseline.confusion_matrix.true_negative + baseline.confusion_matrix.false_positive
+      : undefined;
+  const attackSupport = hasAttackReportSupport
+    ? baseline!.classification_report!.Attack.support!
+    : baseline?.confusion_matrix
       ? baseline.confusion_matrix.true_positive + baseline.confusion_matrix.false_negative
-      : undefined);
+      : undefined;
 
   const testDistSlices =
     typeof normalSupport === "number" && typeof attackSupport === "number"
       ? [
-          { label: "Normal", value: normalSupport + (baseline?.classification_report ? 0 : baseline?.confusion_matrix?.false_positive ?? 0), color: "#4ade80" },
-          { label: "Attack (Combined)", value: attackSupport, color: "#f87171" },
+          { label: "Normal", value: normalSupport, color: "#22c55e" },
+          { label: "Attack (Combined)", value: attackSupport, color: "#ef4444" },
         ]
       : [];
 
@@ -165,7 +239,7 @@ export function OverviewPage({
         .filter((cid) => nonIidClients[cid])
         .map((cid, idx) => ({
           name: `Non-IID Client ${cid}`,
-          color: ["#fbbf24", "#f87171", "#22d3ee"][idx] ?? "#fbbf24",
+          color: ["#f59e0b", "#ef4444", "#22d3ee"][idx] ?? "#f59e0b",
           values: [
             nonIidClients[cid].accuracy,
             nonIidClients[cid].precision,
@@ -186,27 +260,35 @@ export function OverviewPage({
 
   const stage1b = metricsData?.privacy_feasibility_stage1b;
   const optionC = metricsData?.privacy_option_c_summary;
-  const compExps = metricsData?.comparative_experiments ?? {};
+
+  const toggleModelSort = (key: ModelSortKey) => {
+    setModelSort((prev) => ({ key, asc: prev.key === key ? !prev.asc : false }));
+  };
+
+  const toggleExpSort = (key: ExpSortKey) => {
+    setExpSort((prev) => ({ key, asc: prev.key === key ? !prev.asc : false }));
+  };
 
   return (
     <>
       <ScopeBanner />
 
+      {/* 4-Column Enterprise KPI Strip */}
       <div className="grid-kpi">
         <div className="card">
           <div className="card-header-row">
             <p className="kpi-label">Backend Status</p>
-            <Activity size={16} className="brand-accent" aria-hidden="true" />
+            <Activity size={14} className="brand-accent" aria-hidden="true" />
           </div>
           <div>
             {healthError ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div className="btn-row">
                 <span className="badge badge-attack">Disconnected</span>
                 {onRetryHealth && (
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    style={{ padding: "4px 10px", fontSize: 12 }}
+                    style={{ minHeight: 24, padding: "2px 8px", fontSize: 11 }}
                     disabled={healthChecking}
                     onClick={onRetryHealth}
                   >
@@ -221,7 +303,7 @@ export function OverviewPage({
             )}
           </div>
           {healthError ? (
-            <p className="muted-text" style={{ color: "var(--color-attack-fg)", fontSize: 12 }}>
+            <p className="muted-text" style={{ color: "var(--color-attack-fg)" }}>
               {healthError}
             </p>
           ) : (
@@ -234,10 +316,10 @@ export function OverviewPage({
         <div className="card">
           <div className="card-header-row">
             <p className="kpi-label">Model Availability</p>
-            <Layers size={16} className="brand-accent" aria-hidden="true" />
+            <Layers size={14} className="brand-accent" aria-hidden="true" />
           </div>
           <p className="kpi-value mono">{modelsData?.models?.length ?? "N/A"} / 3</p>
-          <p className="muted-text">
+          <p className="muted-text mono">
             Features: {modelsData?.feature_count ?? "N/A"} | Max Batch:{" "}
             {modelsData?.max_batch_size ?? "N/A"}
           </p>
@@ -245,77 +327,120 @@ export function OverviewPage({
 
         <div className="card">
           <div className="card-header-row">
-            <p className="kpi-label">Test Dataset Size</p>
-            <Cpu size={16} className="brand-accent" aria-hidden="true" />
+            <p className="kpi-label">Evaluation Sample Count</p>
+            <Cpu size={14} className="brand-accent" aria-hidden="true" />
           </div>
           <p className="kpi-value mono">{baseline?.test_samples ?? "N/A"}</p>
-          <p className="muted-text">WUSTL-EHMS-2020 held-out test split (20%)</p>
+          <p className="muted-text">Held-out test split (20% stratified)</p>
         </div>
 
         <div className="card">
           <div className="card-header-row">
-            <p className="kpi-label">Experimental Privacy</p>
-            <ShieldAlert size={16} style={{ color: "var(--color-warn-fg)" }} aria-hidden="true" />
+            <p className="kpi-label">Baseline PR-AUC / Acc</p>
+            <ShieldAlert size={14} style={{ color: "var(--color-warn-fg)" }} aria-hidden="true" />
           </div>
-          <div>
-            <span className="badge badge-warn">Phase 5 Excluded</span>
-          </div>
-          <p className="muted-text">No DP or SecAgg claims</p>
+          <p className="kpi-value mono">
+            {fmtNum(baseline?.pr_auc)} <span style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>/ {fmtPct(baseline?.accuracy)}</span>
+          </p>
+          <p className="muted-text">Phase 5 noisy models excluded (No DP claim)</p>
         </div>
       </div>
 
-      {/* Three Model Comparison Cards */}
-      <section aria-label="Three model comparison cards">
-        <h2 className="section-title">Authoritative Detector Comparison (Held-Out Test Split)</h2>
-        <div className="grid-3">
-          {[
-            { key: "Centralized_Baseline", title: "Centralized Baseline (Phase 3)", badge: "badge-info" },
-            { key: "Federated_IID_Ensemble", title: "Federated IID (Phase 4)", badge: "badge-normal" },
-            { key: "Federated_Non_IID_Ensemble", title: "Federated Non-IID (Phase 4)", badge: "badge-warn" },
-          ].map(({ key, title, badge }) => {
-            const m = comparison[key];
-            return (
-              <div className="card" key={key}>
-                <div className="card-header-row">
-                  <strong style={{ fontSize: 14 }}>{title}</strong>
-                  <span className={`badge ${badge}`}>{fmtPct(m?.accuracy)} Acc</span>
-                </div>
-                <div className="grid-2" style={{ gap: 8 }}>
-                  <div>
-                    <p className="kpi-label">Precision</p>
-                    <p className="mono" style={{ margin: 0, fontWeight: 600 }}>{fmtPct(m?.precision)}</p>
-                  </div>
-                  <div>
-                    <p className="kpi-label">Recall</p>
-                    <p className="mono" style={{ margin: 0, fontWeight: 600 }}>{fmtPct(m?.recall)}</p>
-                  </div>
-                  <div>
-                    <p className="kpi-label">Attack F1</p>
-                    <p className="mono" style={{ margin: 0, fontWeight: 600 }}>{fmtPct(m?.f1_score)}</p>
-                  </div>
-                  <div>
-                    <p className="kpi-label">ROC-AUC</p>
-                    <p className="mono" style={{ margin: 0, fontWeight: 600 }}>{fmtNum(m?.roc_auc)}</p>
-                  </div>
-                </div>
-                <p className="muted-text mono" style={{ fontSize: 12 }}>
-                  FPR: {fmtPct(m?.fpr)} | FNR: {fmtPct(m?.fnr)} | Comm: {m ? `${m.communication_kb.toFixed(1)} KB` : "N/A"}
-                  {key === "Centralized_Baseline" ? ` | PR-AUC: ${fmtNum(baseline?.pr_auc)}` : ""}
-                </p>
-              </div>
-            );
-          })}
+      {/* Sortable Model Comparison Matrix */}
+      <section className="card" aria-label="Authoritative detector comparison matrix">
+        <div className="card-header-row">
+          <h2 className="section-title" style={{ margin: 0 }}>
+            Authoritative Model Comparison Matrix (Held-Out Test Split)
+          </h2>
+          <span className="muted-text mono">Phase 3 Baseline vs. Phase 4 Flower Ensembles</span>
         </div>
-        <div className="banner banner-info" role="note" style={{ marginTop: 12 }}>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("label")}>
+                    Architecture <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("accuracy")}>
+                    Accuracy <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("precision")}>
+                    Precision <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("recall")}>
+                    Recall <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("f1_score")}>
+                    Attack F1 <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("roc_auc")}>
+                    ROC-AUC <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("fpr")}>
+                    FPR <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("fnr")}>
+                    FNR <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" className="sort-btn" onClick={() => toggleModelSort("communication_kb")}>
+                    Comm <ArrowUpDown size={11} aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col">PR-AUC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {modelRows.map((row) => {
+                const m = row.metric;
+                return (
+                  <tr key={row.key}>
+                    <td>
+                      <span className={`badge ${row.badge}`}>{row.label}</span>
+                    </td>
+                    <td className="mono">{fmtPct(m?.accuracy)}</td>
+                    <td className="mono">{fmtPct(m?.precision)}</td>
+                    <td className="mono">{fmtPct(m?.recall)}</td>
+                    <td className="mono">{fmtPct(m?.f1_score)}</td>
+                    <td className="mono">{fmtNum(m?.roc_auc)}</td>
+                    <td className="mono">{fmtPct(m?.fpr)}</td>
+                    <td className="mono">{fmtPct(m?.fnr)}</td>
+                    <td className="mono">{m ? `${m.communication_kb.toFixed(1)} KB` : "N/A"}</td>
+                    <td className="mono">
+                      {row.key === "Centralized_Baseline" ? fmtNum(baseline?.pr_auc) : "N/A"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="scope-strip" role="note">
           <span>
-            ROC and Precision–Recall curve plots are not displayed because the archived evaluation
-            artifacts export scalar <span className="mono">roc_auc</span> and{" "}
-            <span className="mono">pr_auc</span> metrics without curve coordinate arrays.
+            ROC and Precision–Recall curve plots are unavailable because archived evaluation
+            artifacts export scalar <span className="mono">roc_auc</span> and baseline{" "}
+            <span className="mono">pr_auc</span> metrics without threshold coordinate arrays.
           </span>
         </div>
       </section>
 
-      {/* Grouped Performance Chart & Traffic Distribution Donut */}
+      {/* Precision/Recall/F1 Grouped Bar Chart & Test-Set Class Distribution */}
       <div className="grid-2">
         <GroupedBarChart
           title="Centralized vs. Federated Performance"
@@ -324,16 +449,16 @@ export function OverviewPage({
           series={groupedSeries}
         />
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <DonutChart
             title="Test-Set Binary Class Distribution"
             subtitle="Source: baseline_evaluation.json (N=3,264 test split)"
             slices={testDistSlices}
             centerLabel="Test Flows"
           />
-          <div className="banner banner-warn" role="note">
+          <div className="scope-strip" role="note">
             <span>
-              Note: 3-class breakdown (Normal vs. Spoofing vs. Data Alteration) is not exposed by{" "}
+              3-class breakdown (Normal vs. Spoofing vs. Data Alteration) is not exposed by{" "}
               <span className="mono">GET /metrics/overview</span>; binary Normal vs. Combined Attack
               test-split counts are shown above.
             </span>
@@ -363,11 +488,11 @@ export function OverviewPage({
         </div>
       </section>
 
-      {/* Top 10 Feature Importance (Baseline Only) & Federated Client Comparisons */}
+      {/* Feature Importance (Baseline Only) & Per-Client Comparisons */}
       <div className="grid-2">
         <MetricComparisonChart
           title="Top 10 Features — Baseline Only (Importance Gain)"
-          subtitle="Centralized LightGBM baseline only (baseline_evaluation.json); IID/Non-IID ensemble importance not exported"
+          subtitle="Centralized LightGBM baseline only (baseline_evaluation.json); IID/Non-IID importance not exported"
           items={featureItems}
           maxValue={maxGain}
         />
@@ -389,89 +514,104 @@ export function OverviewPage({
         />
       )}
 
-      {/* Section C: Federated Learning Convergence Explanatory Note */}
-      <section className="card" aria-label="Federated learning convergence scope">
-        <h2 className="section-title">Federated Learning Convergence History</h2>
-        <div className="banner banner-info" role="note">
-          <span>
-            No multi-round convergence curve is displayed: the current Flower workflow uses{" "}
-            <strong className="mono">server_round = 1</strong> single-round soft-voting ensemble
-            aggregation (<span className="mono">FedSoftVotingStrategy</span>) over locally trained
-            LightGBM boosters and does not record multi-round training loss or accuracy history.
-          </span>
-        </div>
-      </section>
-
-      {/* Loaded Authoritative Models & Comparative Experiments */}
-      <section className="card">
-        <h2 className="section-title">Loaded Authoritative Models (GET /models)</h2>
-        <p className="muted-text">{modelsData?.excluded_experimental_note ?? "N/A"}</p>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Model ID</th>
-                <th scope="col">Architecture</th>
-                <th scope="col">Features</th>
-                <th scope="col">Threshold</th>
-                <th scope="col">Client Weights</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(modelsData?.models ?? []).map((m) => (
-                <tr key={m.model_id}>
-                  <td className="mono">{m.model_id}</td>
-                  <td>{m.model_type}</td>
-                  <td className="mono">{m.num_features}</td>
-                  <td className="mono">
-                    {typeof m.decision_threshold === "number" ? m.decision_threshold : "N/A"}
-                  </td>
-                  <td className="mono">
-                    {m.client_weights
-                      ? Object.entries(m.client_weights)
-                          .map(([cid, w]) => `C${cid}:${w.toFixed(4)}`)
-                          .join(" | ")
-                      : "N/A (single centralized model)"}
-                  </td>
+      {/* Sortable Comparative Experiments & Loaded Model Catalog */}
+      <div className="grid-2">
+        <section className="card">
+          <h2 className="section-title">Comparative Experiments &amp; Robustness Summary</h2>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <button type="button" className="sort-btn" onClick={() => toggleExpSort("name")}>
+                      Experiment <ArrowUpDown size={11} aria-hidden="true" />
+                    </button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" className="sort-btn" onClick={() => toggleExpSort("num_features")}>
+                      Features <ArrowUpDown size={11} aria-hidden="true" />
+                    </button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" className="sort-btn" onClick={() => toggleExpSort("accuracy")}>
+                      Accuracy <ArrowUpDown size={11} aria-hidden="true" />
+                    </button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" className="sort-btn" onClick={() => toggleExpSort("f1_score")}>
+                      Attack F1 <ArrowUpDown size={11} aria-hidden="true" />
+                    </button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" className="sort-btn" onClick={() => toggleExpSort("roc_auc")}>
+                      ROC-AUC <ArrowUpDown size={11} aria-hidden="true" />
+                    </button>
+                  </th>
+                  <th scope="col">FPR / FNR</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {sortedExps.map(([name, entry]) => (
+                  <tr key={name}>
+                    <td>{name}</td>
+                    <td className="mono">{entry.num_features ?? "N/A"}</td>
+                    <td className="mono">{fmtPct(entry.accuracy)}</td>
+                    <td className="mono">{fmtPct(entry.f1_score)}</td>
+                    <td className="mono">{fmtNum(entry.roc_auc)}</td>
+                    <td className="mono">
+                      {fmtPct(entry.fpr)} / {fmtPct(entry.fnr)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      <section className="card">
-        <h2 className="section-title">Comparative Experiments &amp; Robustness Summary</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Experiment</th>
-                <th scope="col">Features</th>
-                <th scope="col">Accuracy</th>
-                <th scope="col">Attack F1</th>
-                <th scope="col">ROC-AUC</th>
-                <th scope="col">FPR / FNR</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(compExps).map(([name, entry]) => (
-                <tr key={name}>
-                  <td>{name}</td>
-                  <td className="mono">{entry.num_features ?? "N/A"}</td>
-                  <td className="mono">{fmtPct(entry.accuracy)}</td>
-                  <td className="mono">{fmtPct(entry.f1_score)}</td>
-                  <td className="mono">{fmtNum(entry.roc_auc)}</td>
-                  <td className="mono">
-                    {fmtPct(entry.fpr)} / {fmtPct(entry.fnr)}
-                  </td>
+        <section className="card">
+          <h2 className="section-title">Loaded Authoritative Models (GET /models)</h2>
+          <p className="muted-text">{modelsData?.excluded_experimental_note ?? "N/A"}</p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Model ID</th>
+                  <th scope="col">Architecture</th>
+                  <th scope="col">Threshold</th>
+                  <th scope="col">Client Weights</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {(modelsData?.models ?? []).map((m) => (
+                  <tr key={m.model_id}>
+                    <td className="mono">{m.model_id}</td>
+                    <td>{m.model_type}</td>
+                    <td className="mono">
+                      {typeof m.decision_threshold === "number" ? m.decision_threshold : "0.50 (default)"}
+                    </td>
+                    <td className="mono">
+                      {m.client_weights
+                        ? Object.entries(m.client_weights)
+                            .map(([cid, w]) => `C${cid}:${w.toFixed(4)}`)
+                            .join(" | ")
+                        : "Centralized"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="scope-strip" role="note">
+            <span>
+              Federated training uses <strong className="mono">server_round = 1</strong> soft-voting
+              ensemble aggregation (<span className="mono">FedSoftVotingStrategy</span>); no multi-round
+              loss/accuracy convergence history exists.
+            </span>
+          </div>
+        </section>
+      </div>
 
+      {/* Phase 5 Privacy Methodology & Option C Discontinuation */}
       <section className="card">
         <h2 className="section-title">
           Phase 5 Privacy Feasibility (Stage 1b) &amp; Option C Discontinuation
@@ -482,7 +622,7 @@ export function OverviewPage({
               Stage 1b Fixed-Topology Noise Experiment (IID Client 0, Nominal Epsilon{" "}
               {stage1b?.experiment_scope?.nominal_epsilon ?? "N/A"}, 5 Seeds)
             </p>
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5 }}>
               <li>
                 Mean Accuracy:{" "}
                 <span className="mono">{fmtPct(stage1b?.statistical_summary?.accuracy?.mean)}</span>{" "}

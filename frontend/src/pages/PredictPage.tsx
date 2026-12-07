@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Send } from "lucide-react";
+import { Braces, FileCheck2, Send, ShieldAlert, Terminal } from "lucide-react";
 import { apiClient, ApiError, parseFeaturePayload } from "../api/client";
 import type {
   BatchPredictionResponse,
@@ -12,6 +12,157 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { MetricComparisonChart } from "../components/MetricComparisonChart";
 import { ScopeBanner } from "../components/ScopeBanner";
 
+type FeatureObject = Record<string, string | number>;
+
+// Authentic feature vectors taken verbatim from dataset/processed/test.csv (31 features)
+// and dataset/raw WUSTL-EHMS-2020 (excluding Dir/Label/Attack Category metadata columns).
+const SAMPLE_PRESCALED_NORMAL: FeatureObject = {
+  Flgs: 0.2228296532484159,
+  Sport: 1.384543748657444,
+  SrcBytes: -0.0204489018844798,
+  DstBytes: -0.0563093026259323,
+  SrcLoad: -0.6452221797027815,
+  DstLoad: -0.3601196656337455,
+  SIntPkt: -0.0446952766254291,
+  DIntPkt: -0.0548072018047459,
+  SIntPktAct: -0.0195747534793249,
+  SrcJitter: -0.0205394358234802,
+  DstJitter: -0.0594574535357332,
+  sMaxPktSz: -0.0195747573227828,
+  dMaxPktSz: 0.0087527561846182,
+  sMinPktSz: -0.0151613799869202,
+  Dur: -0.0822702975728388,
+  TotPkts: -0.0518984598366253,
+  TotBytes: -0.0404780490201451,
+  Load: -0.6112639976585764,
+  Loss: -0.026914631268523,
+  pLoss: -0.0293690166893478,
+  pSrcLoss: -0.0289376054687953,
+  pDstLoss: -0.0239567814540818,
+  Rate: -0.4637633692930863,
+  Temp: -0.2178002054894716,
+  SpO2: 0.8901461330512384,
+  Pulse_Rate: -0.6436872077948669,
+  SYS: -0.1001688069370427,
+  DIA: -1.3306831016288372,
+  Heart_rate: -0.6811722458131374,
+  Resp_Rate: 0.8642388284009546,
+  ST: 0.9870175815732662,
+};
+
+const SAMPLE_PRESCALED_ATTACK: FeatureObject = {
+  Flgs: 0.2228296532484159,
+  Sport: 0.913557795590084,
+  SrcBytes: -0.0204489018844798,
+  DstBytes: -0.0563093026259323,
+  SrcLoad: 0.4059548966810014,
+  DstLoad: 0.2095012686976284,
+  SIntPkt: -0.0642419414644829,
+  DIntPkt: -0.101500718254728,
+  SIntPktAct: -0.0195747534793249,
+  SrcJitter: -0.0224740651389822,
+  DstJitter: -0.1090473655540754,
+  sMaxPktSz: -0.0195747573227828,
+  dMaxPktSz: 0.0087527561846182,
+  sMinPktSz: -0.0151613799869202,
+  Dur: -0.1085060526038962,
+  TotPkts: -0.0518984598366253,
+  TotBytes: -0.0404780490201451,
+  Load: 0.3771904877512985,
+  Loss: -0.026914631268523,
+  pLoss: -0.0293690166893478,
+  pSrcLoss: -0.0289376054687953,
+  pDstLoss: -0.0239567814540818,
+  Rate: 0.2772652728459905,
+  Temp: 1.5192123615941433,
+  SpO2: 0.1440328916970008,
+  Pulse_Rate: 0.3032322601985555,
+  SYS: 0.4942505065260761,
+  DIA: 0.8046862881946829,
+  Heart_rate: 0.2284045235040372,
+  Resp_Rate: -2.677662679937985,
+  ST: -1.1344319844731887,
+};
+
+const SAMPLE_RAW_NORMAL: FeatureObject = {
+  Flgs: "e",
+  Sport: "58059",
+  SrcBytes: 496,
+  DstBytes: 186,
+  SrcLoad: 276914.0,
+  DstLoad: 92305.0,
+  SIntPkt: 3.582333,
+  DIntPkt: 1.9015,
+  SIntPktAct: 0.0,
+  SrcJitter: 2.946239,
+  DstJitter: 1.6235,
+  sMaxPktSz: 310,
+  dMaxPktSz: 66,
+  sMinPktSz: 60,
+  Dur: 0.010747,
+  TotPkts: 7,
+  TotBytes: 682,
+  Load: 369219.0,
+  Loss: 0,
+  pLoss: 0.0,
+  pSrcLoss: 0.0,
+  pDstLoss: 0.0,
+  Rate: 558.295,
+  Temp: 28.9,
+  SpO2: 0,
+  Pulse_Rate: 0,
+  SYS: 0,
+  DIA: 0,
+  Heart_rate: 0,
+  Resp_Rate: 0,
+  ST: 0.0,
+};
+
+const SAMPLE_RAW_ATTACK: FeatureObject = {
+  Flgs: "M",
+  Sport: "58388",
+  SrcBytes: 496,
+  DstBytes: 186,
+  SrcLoad: 21394.0,
+  DstLoad: 7131.0,
+  SIntPkt: 46.368,
+  DIntPkt: 41.8805,
+  SIntPktAct: 0.0,
+  SrcJitter: 6.425858,
+  DstJitter: 41.7855,
+  sMaxPktSz: 310,
+  dMaxPktSz: 66,
+  sMinPktSz: 60,
+  Dur: 0.139104,
+  TotPkts: 7,
+  TotBytes: 682,
+  Load: 28525.0,
+  Loss: 0,
+  pLoss: 0.0,
+  pSrcLoss: 0.0,
+  pDstLoss: 0.0,
+  Rate: 43.133,
+  Temp: 28.9,
+  SpO2: 97,
+  Pulse_Rate: 83,
+  SYS: 138,
+  DIA: 78,
+  Heart_rate: 90,
+  Resp_Rate: 13,
+  ST: 0.44,
+};
+
+function getSamplePayload(mode: InputMode, kind: "normal" | "attack"): FeatureObject {
+  if (mode === "raw_wustl") {
+    return kind === "attack" ? SAMPLE_RAW_ATTACK : SAMPLE_RAW_NORMAL;
+  }
+  return kind === "attack" ? SAMPLE_PRESCALED_ATTACK : SAMPLE_PRESCALED_NORMAL;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function PredictPage() {
   const [modelId, setModelId] = useState<ModelId>("federated_iid");
   const [inputMode, setInputMode] = useState<InputMode>("prescaled_processed");
@@ -21,6 +172,74 @@ export function PredictPage() {
   const [error, setError] = useState<string | null>(null);
   const [singleResult, setSingleResult] = useState<SinglePredictionResponse | null>(null);
   const [batchResult, setBatchResult] = useState<BatchPredictionResponse | null>(null);
+
+  const loadSample = (kind: "normal" | "attack", targetMode: InputMode = inputMode) => {
+    const sample = getSamplePayload(targetMode, kind);
+    setError(null);
+    setRawJson(JSON.stringify(isBatch ? [sample] : sample, null, 2));
+  };
+
+  const handleInputModeChange = (nextMode: InputMode) => {
+    setError(null);
+    const trimmed = rawJson.trim();
+    if (trimmed) {
+      try {
+        const current = JSON.parse(trimmed) as unknown;
+        const prevNormal = getSamplePayload(inputMode, "normal");
+        const prevAttack = getSamplePayload(inputMode, "attack");
+        const matchKind = (obj: unknown): "normal" | "attack" | null => {
+          const serialized = JSON.stringify(obj);
+          if (serialized === JSON.stringify(prevNormal)) return "normal";
+          if (serialized === JSON.stringify(prevAttack)) return "attack";
+          return null;
+        };
+
+        if (isBatch && Array.isArray(current) && current.length > 0) {
+          const kinds = current.map(matchKind);
+          if (kinds.every((k) => k !== null)) {
+            const converted = kinds.map((k) => getSamplePayload(nextMode, k!));
+            setRawJson(JSON.stringify(converted, null, 2));
+          }
+        } else if (!isBatch) {
+          const detected = matchKind(current);
+          if (detected) {
+            setRawJson(JSON.stringify(getSamplePayload(nextMode, detected), null, 2));
+          }
+        }
+      } catch {
+        // Preserve custom or incomplete JSON text as-is.
+      }
+    }
+    setInputMode(nextMode);
+  };
+
+  const handleRequestModeChange = (nextBatch: boolean) => {
+    setError(null);
+    setIsBatch(nextBatch);
+    const trimmed = rawJson.trim();
+    if (!trimmed) return;
+    try {
+      const current = JSON.parse(trimmed) as unknown;
+      if (nextBatch && isPlainObject(current)) {
+        setRawJson(JSON.stringify([current], null, 2));
+      } else if (!nextBatch && Array.isArray(current) && current.length > 0 && isPlainObject(current[0])) {
+        setRawJson(JSON.stringify(current[0], null, 2));
+      }
+    } catch {
+      // Preserve custom or incomplete JSON text as-is.
+    }
+  };
+
+  const handleFormatJson = () => {
+    if (!rawJson.trim()) return;
+    try {
+      const parsed = JSON.parse(rawJson) as unknown;
+      setRawJson(JSON.stringify(parsed, null, 2));
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? `Invalid JSON syntax: ${err.message}` : "Invalid JSON syntax.");
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,8 +284,8 @@ export function PredictPage() {
 
   const singleDonutSlices = singleResult
     ? [
-        { label: "Normal", value: normalProb, color: "#4ade80" },
-        { label: "Attack", value: singleResult.attack_probability, color: "#f87171" },
+        { label: "Normal", value: normalProb, color: "#22c55e" },
+        { label: "Attack", value: singleResult.attack_probability, color: "#ef4444" },
       ]
     : [];
 
@@ -76,13 +295,13 @@ export function PredictPage() {
           label: "Normal (1 - P)",
           value: normalProb,
           displayValue: `${(normalProb * 100).toFixed(2)}%`,
-          color: "#4ade80",
+          color: "#22c55e",
         },
         {
           label: "Attack (P)",
           value: singleResult.attack_probability,
           displayValue: `${(singleResult.attack_probability * 100).toFixed(2)}%`,
-          color: "#f87171",
+          color: "#ef4444",
         },
       ]
     : [];
@@ -95,91 +314,137 @@ export function PredictPage() {
     : 0;
   const batchSlices = batchResult
     ? [
-        { label: "Predicted Normal", value: batchNormalCount, color: "#4ade80" },
-        { label: "Predicted Attack", value: batchAttackCount, color: "#f87171" },
+        { label: "Predicted Normal", value: batchNormalCount, color: "#22c55e" },
+        { label: "Predicted Attack", value: batchAttackCount, color: "#ef4444" },
       ]
     : [];
 
   return (
     <>
-      <ScopeBanner text="Prediction Lab sends explicit single or batch WUSTL-EHMS-2020 feature payloads (31 features) to the FastAPI backend. Client-side checks are for usability only; backend Pydantic and PreprocessingService validation is authoritative." />
+      <ScopeBanner text="Prediction Lab sends explicit single or batch WUSTL-EHMS-2020 feature payloads (31 features) to the FastAPI backend. Backend Pydantic and PreprocessingService validation is authoritative." />
 
       {error && <ErrorBanner title="Prediction Validation / API Error" message={error} />}
 
-      <section className="card">
-        <h2 className="section-title">Run Inference (POST /predict or POST /predict/batch)</h2>
-        <form onSubmit={handleSubmit}>
-          <div className="form-grid" style={{ marginBottom: 12 }}>
-            <div className="field">
-              <label htmlFor="pred-model">Authoritative Model</label>
-              <select
-                id="pred-model"
-                value={modelId}
-                onChange={(e) => setModelId(e.target.value as ModelId)}
-              >
-                <option value="centralized_baseline">centralized_baseline</option>
-                <option value="federated_iid">federated_iid</option>
-                <option value="federated_non_iid">federated_non_iid</option>
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="pred-mode">Explicit Input Mode</label>
-              <select
-                id="pred-mode"
-                value={inputMode}
-                onChange={(e) => setInputMode(e.target.value as InputMode)}
-              >
-                <option value="prescaled_processed">prescaled_processed</option>
-                <option value="raw_wustl">raw_wustl</option>
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="pred-type">Request Mode</label>
-              <select
-                id="pred-type"
-                value={isBatch ? "batch" : "single"}
-                onChange={(e) => setIsBatch(e.target.value === "batch")}
-              >
-                <option value="single">Single Record (POST /predict)</option>
-                <option value="batch">Batch (POST /predict/batch, max 500)</option>
-              </select>
-            </div>
+      <div className="split-ide">
+        {/* Left Pane: IDE Request Editor */}
+        <section className="card" aria-label="Prediction request editor">
+          <div className="card-header-row">
+            <h2 className="section-title" style={{ margin: 0 }}>
+              <Terminal size={16} aria-hidden="true" />
+              Run Inference (POST /predict or POST /predict/batch)
+            </h2>
+            <span className="muted-text mono">31 WUSTL-EHMS features</span>
           </div>
 
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label htmlFor="pred-json">
-              {isBatch
-                ? "JSON Array of Feature Objects (1–500 records)"
-                : "JSON Object of 31 WUSTL Features"}
-            </label>
-            <textarea
-              id="pred-json"
-              placeholder={
-                isBatch
-                  ? '[{"Flgs": 0.0, "Sport": 0.1, ...}]'
-                  : '{"Flgs": 0.0, "Sport": 0.1, ...}'
-              }
-              value={rawJson}
-              onChange={(e) => setRawJson(e.target.value)}
-            />
+          <div className="btn-row" aria-label="Authentic sample records">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => loadSample("normal")}
+              disabled={loading}
+            >
+              <FileCheck2 size={14} aria-hidden="true" />
+              Load Sample Normal Record
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => loadSample("attack")}
+              disabled={loading}
+            >
+              <ShieldAlert size={14} aria-hidden="true" />
+              Load Sample Attack Record
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleFormatJson}
+              disabled={loading || !rawJson.trim()}
+            >
+              <Braces size={14} aria-hidden="true" />
+              Format JSON
+            </button>
           </div>
 
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            <Send size={16} aria-hidden="true" />
-            {loading ? "Scoring..." : "Submit Prediction"}
-          </button>
-        </form>
-      </section>
+          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="pred-model">Authoritative Model</label>
+                <select
+                  id="pred-model"
+                  value={modelId}
+                  onChange={(e) => setModelId(e.target.value as ModelId)}
+                >
+                  <option value="centralized_baseline">centralized_baseline</option>
+                  <option value="federated_iid">federated_iid</option>
+                  <option value="federated_non_iid">federated_non_iid</option>
+                </select>
+              </div>
 
-      {singleResult && (
-        <>
-          <section className="card" aria-live="polite">
-            <div className="card-header-row">
-              <h2 className="section-title" style={{ margin: 0 }}>
-                Single Prediction Result
-              </h2>
+              <div className="field">
+                <label htmlFor="pred-mode">Explicit Input Mode</label>
+                <select
+                  id="pred-mode"
+                  value={inputMode}
+                  onChange={(e) => handleInputModeChange(e.target.value as InputMode)}
+                >
+                  <option value="prescaled_processed">prescaled_processed</option>
+                  <option value="raw_wustl">raw_wustl</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="pred-type">Request Mode</label>
+                <select
+                  id="pred-type"
+                  value={isBatch ? "batch" : "single"}
+                  onChange={(e) => handleRequestModeChange(e.target.value === "batch")}
+                >
+                  <option value="single">Single Record (POST /predict)</option>
+                  <option value="batch">Batch (POST /predict/batch, max 500)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="pred-json">
+                {isBatch
+                  ? "JSON Array of Feature Objects (1–500 records)"
+                  : "JSON Object of 31 WUSTL Features"}
+              </label>
+              <textarea
+                id="pred-json"
+                spellCheck={false}
+                placeholder={
+                  isBatch
+                    ? '[{"Flgs": 0.0, "Sport": 0.1, ...}]'
+                    : '{"Flgs": 0.0, "Sport": 0.1, ...}'
+                }
+                value={rawJson}
+                onChange={(e) => setRawJson(e.target.value)}
+              />
+            </div>
+
+            <div className="btn-row">
+              <button type="submit" className="btn btn-primary" disabled={loading}>
+                <Send size={15} aria-hidden="true" />
+                {loading ? "Scoring..." : "Submit Prediction"}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Right Pane: Response & Diagnostic Inspector */}
+        <section className="card" aria-label="Prediction output inspector" aria-live="polite">
+          <div className="card-header-row">
+            <h2 className="section-title" style={{ margin: 0 }}>
+              {singleResult
+                ? "Single Prediction Result"
+                : batchResult
+                ? "Batch Inference Inspector"
+                : "Response Inspector"}
+            </h2>
+            {singleResult && (
               <span
                 className={`badge ${
                   singleResult.predicted_label === 1 ? "badge-attack" : "badge-normal"
@@ -187,120 +452,189 @@ export function PredictPage() {
               >
                 {singleResult.prediction} (label={singleResult.predicted_label})
               </span>
-            </div>
+            )}
+            {batchResult && (
+              <span className="badge badge-info mono">
+                {batchResult.total_records} records | {batchAttackCount} attack
+              </span>
+            )}
+          </div>
 
-            <div className="grid-kpi">
-              <div>
-                <p className="kpi-label">Model Used</p>
-                <p className="mono" style={{ margin: "4px 0 0", fontWeight: 600 }}>
-                  {singleResult.model_id}
-                </p>
-              </div>
-              <div>
-                <p className="kpi-label">Attack Probability</p>
-                <p className="kpi-value mono">{singleResult.attack_probability.toFixed(6)}</p>
-              </div>
-              <div>
-                <p className="kpi-label">Inference Latency</p>
-                <p className="kpi-value mono">{singleResult.inference_latency_ms.toFixed(3)} ms</p>
-              </div>
-              <div>
-                <p className="kpi-label">Decision Threshold</p>
-                <p className="kpi-value mono">0.50</p>
-              </div>
+          {!singleResult && !batchResult && (
+            <div className="banner banner-info" role="status">
+              <span>
+                Load a sample telemetry vector or paste a 31-feature JSON payload and submit to inspect
+                detector probabilities, federated client soft-votes, and raw response JSON.
+              </span>
             </div>
+          )}
 
-            <div>
-              <div className="card-header-row" style={{ marginBottom: 6 }}>
-                <span className="kpi-label">Attack Probability Meter</span>
-                <span className="mono" style={{ fontSize: 12 }}>
-                  {singleProbPct.toFixed(2)}%
-                </span>
-              </div>
-              <div
-                className="meter-track"
-                role="progressbar"
-                aria-label="Attack probability meter"
-                aria-valuenow={Math.round(singleProbPct)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div
-                  className="meter-fill"
-                  style={{
-                    width: `${singleProbPct}%`,
-                    background:
-                      singleResult.predicted_label === 1
-                        ? "var(--color-danger)"
-                        : "var(--color-normal-fg)",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <p className="kpi-label" style={{ marginBottom: 8 }}>
-                Federated Client Probability Breakdown
-              </p>
-              {singleResult.client_probabilities ? (
-                <div className="grid-3">
-                  {Object.entries(singleResult.client_probabilities).map(([cid, prob]) => {
-                    const pct = Math.max(0, Math.min(100, prob * 100));
-                    return (
-                      <div
-                        key={cid}
-                        style={{
-                          padding: 10,
-                          borderRadius: 6,
-                          border: "1px solid var(--color-border)",
-                          background: "var(--color-surface-elevated)",
-                        }}
-                      >
-                        <div className="card-header-row" style={{ marginBottom: 6 }}>
-                          <span style={{ fontSize: 12, fontWeight: 600 }}>Client {cid}</span>
-                          <span className="mono" style={{ fontSize: 12 }}>
-                            {prob.toFixed(4)}
-                          </span>
-                        </div>
-                        <div className="meter-track">
-                          <div
-                            className="meter-fill"
-                            style={{ width: `${pct}%`, background: "var(--color-cyan)" }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+          {singleResult && (
+            <>
+              <div className="grid-2">
+                <div>
+                  <p className="kpi-label">Model Used</p>
+                  <p className="mono" style={{ margin: "4px 0 0", fontWeight: 600 }}>
+                    {singleResult.model_id}
+                  </p>
                 </div>
-              ) : (
-                <p className="muted-text">N/A (centralized single-model detector)</p>
-              )}
-            </div>
-          </section>
-
-          <div className="grid-2">
-            <DonutChart
-              title="Predicted Class Probability Distribution"
-              subtitle="Binary Normal (1 - P) vs. Attack (P) probability"
-              slices={singleDonutSlices}
-              centerLabel="Probability"
-            />
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <MetricComparisonChart
-                title="Class Probability Bars"
-                subtitle="Binary detector output probabilities"
-                items={singleBarItems}
-                maxValue={1}
-              />
-              <div className="banner banner-info" role="note">
-                <span>
-                  Per-category probabilities (Spoofing vs. Data Alteration) are unavailable because
-                  the deployed LightGBM detectors perform binary classification (Normal vs. Attack).
-                </span>
+                <div>
+                  <p className="kpi-label">Attack Probability</p>
+                  <p className="kpi-value mono">{singleResult.attack_probability.toFixed(6)}</p>
+                </div>
+                <div>
+                  <p className="kpi-label">Inference Latency</p>
+                  <p className="kpi-value mono">
+                    {singleResult.inference_latency_ms.toFixed(3)} ms
+                  </p>
+                </div>
+                <div>
+                  <p className="kpi-label">Decision Threshold</p>
+                  <p className="kpi-value mono">0.50</p>
+                </div>
               </div>
+
+              <div>
+                <div className="card-header-row" style={{ marginBottom: 6 }}>
+                  <span className="kpi-label">Attack Probability Meter</span>
+                  <span className="mono" style={{ fontSize: 12 }}>
+                    {singleProbPct.toFixed(2)}%
+                  </span>
+                </div>
+                <div
+                  className="meter-track"
+                  role="progressbar"
+                  aria-label="Attack probability meter"
+                  aria-valuenow={Math.round(singleProbPct)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="meter-fill"
+                    style={{
+                      width: `${singleProbPct}%`,
+                      background:
+                        singleResult.predicted_label === 1
+                          ? "var(--color-danger)"
+                          : "var(--color-normal-fg)",
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <p className="kpi-label" style={{ marginBottom: 8 }}>
+                  Federated Client Probability Breakdown
+                </p>
+                {singleResult.client_probabilities ? (
+                  <div className="grid-3">
+                    {Object.entries(singleResult.client_probabilities).map(([cid, prob]) => {
+                      const pct = Math.max(0, Math.min(100, prob * 100));
+                      return (
+                        <div
+                          key={cid}
+                          style={{
+                            padding: 10,
+                            borderRadius: 6,
+                            border: "1px solid var(--color-border)",
+                            background: "var(--color-surface-elevated)",
+                          }}
+                        >
+                          <div className="card-header-row" style={{ marginBottom: 6 }}>
+                            <span style={{ fontSize: 12, fontWeight: 600 }}>Client {cid}</span>
+                            <span className="mono" style={{ fontSize: 12 }}>
+                              {prob.toFixed(4)}
+                            </span>
+                          </div>
+                          <div className="meter-track">
+                            <div
+                              className="meter-fill"
+                              style={{ width: `${pct}%`, background: "var(--color-cyan)" }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="muted-text">N/A (centralized single-model detector)</p>
+                )}
+              </div>
+
+              <div>
+                <p className="kpi-label" style={{ marginBottom: 6 }}>
+                  Raw Response JSON
+                </p>
+                <pre className="json-preview mono" aria-label="Raw JSON response">
+                  {JSON.stringify(singleResult, null, 2)}
+                </pre>
+              </div>
+            </>
+          )}
+
+          {batchResult && (
+            <>
+              <div className="grid-2">
+                <div>
+                  <p className="kpi-label">Model Used</p>
+                  <p className="mono" style={{ margin: "4px 0 0", fontWeight: 600 }}>
+                    {batchResult.model_id}
+                  </p>
+                </div>
+                <div>
+                  <p className="kpi-label">Scored Records</p>
+                  <p className="kpi-value mono">{batchResult.total_records}</p>
+                </div>
+                <div>
+                  <p className="kpi-label">Total Batch Latency</p>
+                  <p className="kpi-value mono">
+                    {batchResult.inference_latency_ms.toFixed(2)} ms
+                  </p>
+                </div>
+                <div>
+                  <p className="kpi-label">Per-Sample Latency</p>
+                  <p className="kpi-value mono">
+                    {batchResult.latency_ms_per_sample.toFixed(3)} ms
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="kpi-label" style={{ marginBottom: 6 }}>
+                  Raw Response JSON
+                </p>
+                <pre className="json-preview mono" aria-label="Raw JSON response">
+                  {JSON.stringify(batchResult, null, 2)}
+                </pre>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      {singleResult && (
+        <div className="grid-2">
+          <DonutChart
+            title="Predicted Class Probability Distribution"
+            subtitle="Binary Normal (1 - P) vs. Attack (P) probability"
+            slices={singleDonutSlices}
+            centerLabel="Probability"
+          />
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <MetricComparisonChart
+              title="Class Probability Bars"
+              subtitle="Binary detector output probabilities"
+              items={singleBarItems}
+              maxValue={1}
+            />
+            <div className="banner banner-info" role="note">
+              <span>
+                Per-category probabilities (Spoofing vs. Data Alteration) are unavailable because the
+                deployed LightGBM detectors perform binary classification (Normal vs. Attack).
+              </span>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {batchResult && (

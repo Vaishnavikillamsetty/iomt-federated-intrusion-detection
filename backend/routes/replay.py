@@ -1,6 +1,6 @@
 """Replay control and alert retrieval routes (Phase 6, Step 3)."""
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from starlette.concurrency import run_in_threadpool
 
 from backend.schemas.replay import (
@@ -10,6 +10,7 @@ from backend.schemas.replay import (
     ReplayStatusResponse,
 )
 from backend.schemas.responses import ErrorResponse
+from backend.services.auth import require_roles
 from backend.services.replay_service import ReplayConflictError
 
 router = APIRouter(prefix="/replay", tags=["Replay & Alerts"])
@@ -33,7 +34,12 @@ def _require_replay_service(request: Request):
 @router.get(
     "/status",
     response_model=ReplayStatusResponse,
-    responses={503: {"model": ErrorResponse}},
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
     summary="Get recorded WUSTL replay status and counters",
 )
 async def get_replay_status(request: Request):
@@ -45,8 +51,11 @@ async def get_replay_status(request: Request):
 @router.post(
     "/start",
     response_model=ReplayStatusResponse,
+    dependencies=[Depends(require_roles("admin"))],
     responses={
         400: {"model": ErrorResponse},
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse, "description": "Admin role required"},
         409: {"model": ErrorResponse, "description": "Replay already running or stopping"},
         422: {"model": ErrorResponse},
         503: {"model": ErrorResponse},
@@ -82,7 +91,12 @@ async def start_replay(payload: ReplayStartRequest, request: Request):
 @router.post(
     "/stop",
     response_model=ReplayStatusResponse,
-    responses={503: {"model": ErrorResponse}},
+    dependencies=[Depends(require_roles("admin"))],
+    responses={
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse, "description": "Admin role required"},
+        503: {"model": ErrorResponse},
+    },
     summary="Stop the active replay session deterministically",
 )
 async def stop_replay(request: Request):
@@ -98,7 +112,12 @@ async def stop_replay(request: Request):
 @router.get(
     "/events",
     response_model=ReplayEventsResponse,
-    responses={503: {"model": ErrorResponse}},
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
     summary="Retrieve recent bounded prediction events",
 )
 async def get_replay_events(
@@ -113,7 +132,12 @@ async def get_replay_events(
 @router.get(
     "/alerts",
     response_model=ReplayAlertsResponse,
-    responses={503: {"model": ErrorResponse}},
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
     summary="Retrieve recent bounded attack alerts",
 )
 async def get_replay_alerts(

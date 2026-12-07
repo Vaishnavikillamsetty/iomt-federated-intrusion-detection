@@ -1,21 +1,235 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiClient,
+  ApiError,
   DEFAULT_API_BASE_URL,
   parseFeaturePayload,
   resolveSafeApiBaseUrl,
   validateReplayStartInput,
 } from "../api/client";
+import type { UserRole } from "../api/types";
 import { App } from "../App";
 import { ConfusionMatrixHeatmap } from "../components/charts/ConfusionMatrixHeatmap";
 import { DonutChart } from "../components/charts/DonutChart";
 import { LineChart } from "../components/charts/LineChart";
+import { AuthProvider } from "../context/AuthContext";
+import { RouterProvider } from "../context/RouterContext";
 import { PredictPage } from "../pages/PredictPage";
 import { ReplayPage } from "../pages/ReplayPage";
 import { SystemPage } from "../pages/SystemPage";
 
+const SESSION_TOKEN_KEY = "iomt_soc_access_token";
+
+function mockHealthyStartup() {
+  vi.spyOn(apiClient, "getHealth").mockResolvedValue({
+    success: true,
+    status: "healthy",
+    models_loaded: true,
+    loaded_models: ["centralized_baseline", "federated_iid", "federated_non_iid"],
+    model_load_error: null,
+    uptime_seconds: 12.3,
+  });
+}
+
+function mockAuthenticatedSession(role: UserRole = "admin") {
+  window.sessionStorage.setItem(SESSION_TOKEN_KEY, `jwt-${role}-token`);
+  vi.spyOn(apiClient, "getAuthMe").mockResolvedValue({
+    success: true,
+    user: {
+      email: `${role}@iomt.local`,
+      role,
+      name: `Test ${role.toUpperCase()}`,
+    },
+  });
+}
+
+function mockOverviewApis() {
+  mockHealthyStartup();
+  vi.spyOn(apiClient, "getModels").mockResolvedValue({
+    success: true,
+    models: [
+      {
+        model_id: "centralized_baseline",
+        model_type: "Centralized LightGBM Classifier (Phase 3)",
+        num_features: 31,
+        artifact_paths: ["models/baseline/lightgbm_baseline.joblib"],
+        decision_threshold: null,
+        client_weights: null,
+      },
+    ],
+    supported_input_modes: ["raw_wustl", "prescaled_processed"],
+    feature_count: 31,
+    feature_names: ["Flgs", "Sport"],
+    max_batch_size: 500,
+    excluded_experimental_note: "Phase 5 noisy models excluded.",
+  });
+  vi.spyOn(apiClient, "getMetricsOverview").mockResolvedValue({
+    success: true,
+    source_files: {},
+    baseline_evaluation: {
+      model_name: "baseline",
+      test_samples: 3264,
+      accuracy: 0.97150735,
+      precision: 0.87,
+      recall: 0.9,
+      f1_score: 0.888,
+      macro_f1: 0.936,
+      roc_auc: 0.988,
+      pr_auc: 0.957,
+      false_positive_rate: 0.018,
+      false_negative_rate: 0.095,
+      latency_ms_per_sample: 0.005,
+      confusion_matrix: {
+        true_negative: 2801,
+        false_positive: 54,
+        false_negative: 39,
+        true_positive: 370,
+      },
+      top_10_features: [],
+    },
+    federated_evaluation: {
+      comparison: {
+        Centralized_Baseline: {
+          accuracy: 0.9715,
+          precision: 0.87,
+          recall: 0.9,
+          f1_score: 0.888,
+          macro_f1: 0.936,
+          roc_auc: 0.988,
+          fpr: 0.018,
+          fnr: 0.095,
+          training_time_sec: 4.3,
+          communication_kb: 0,
+        },
+        Federated_IID: {
+          accuracy: 0.968,
+          precision: 0.85,
+          recall: 0.89,
+          f1_score: 0.87,
+          macro_f1: 0.92,
+          roc_auc: 0.981,
+          fpr: 0.021,
+          fnr: 0.11,
+          training_time_sec: 5.1,
+          communication_kb: 120,
+        },
+      },
+    },
+    comparative_experiments: {},
+    privacy_feasibility_stage1b: {
+      stage: "stage1b_feasibility",
+      status: "completed_awaiting_review",
+      experiment_scope: {
+        partition_type: "iid",
+        client_id: 0,
+        nominal_epsilon: 50,
+        delta: 1e-5,
+        clipping_threshold: 2,
+        seeds: [42],
+        test_samples: 3264,
+      },
+      source_client_metrics_reference: { accuracy: 0.9455, attack_f1: 0.7835, roc_auc: 0.962 },
+      statistical_summary: {
+        accuracy: {
+          n: 5,
+          mean: 0.5029,
+          sample_std_ddof1: 0.1,
+          ci_95_lower: 0.37,
+          ci_95_upper: 0.63,
+          min: 0.38,
+          max: 0.62,
+        },
+        attack_f1: {
+          n: 5,
+          mean: 0.1246,
+          sample_std_ddof1: 0.05,
+          ci_95_lower: 0.05,
+          ci_95_upper: 0.19,
+          min: 0.07,
+          max: 0.22,
+        },
+        roc_auc: {
+          n: 5,
+          mean: 0.3328,
+          sample_std_ddof1: 0.1,
+          ci_95_lower: 0.19,
+          ci_95_upper: 0.46,
+          min: 0.27,
+          max: 0.52,
+        },
+      },
+      scientific_disclaimer: "No formal end-to-end DP guarantee is claimed.",
+    },
+    privacy_option_c_summary: {
+      phase: "phase5_option_c_bounded_completion",
+      status: "completed",
+      authorized_tiers: ["tier1_untouched", "tier2_clipped_zero_noise"],
+      tier3_sweep_executed: false,
+      discontinuation_rationale: "Tier 3 sweeps discontinued due to severe utility loss.",
+      scientific_disclaimer: "Tier 1 and Tier 2 provide no DP guarantee.",
+    },
+    scientific_disclaimers: [],
+  });
+}
+
+function mockIdleReplayApis() {
+  vi.spyOn(apiClient, "getReplayStatus").mockResolvedValue({
+    success: true,
+    status: "stopped",
+    is_running: false,
+    termination_pending: false,
+    status_detail: null,
+    model_id: "federated_iid",
+    source_dataset: "wustl_processed_test",
+    input_mode: "prescaled_processed",
+    batch_size: 25,
+    interval_ms: 200,
+    max_records: null,
+    processed_count: 0,
+    normal_count: 0,
+    attack_alert_count: 0,
+    error_count: 0,
+    last_error: null,
+    started_at: null,
+    stopped_at: null,
+    timestamp_source: "replay_application_clock",
+    simulation_note: "Simulated replay of recorded WUSTL-EHMS-2020 dataset traffic.",
+    evaluation_summary: null,
+  });
+  vi.spyOn(apiClient, "getReplayEvents").mockResolvedValue({
+    success: true,
+    total_buffered: 0,
+    returned_count: 0,
+    max_buffer_size: 500,
+    timestamp_source: "replay_application_clock",
+    timestamp_scope: "batch",
+    inference_latency_scope: "batch_amortized_per_sample",
+    events: [],
+  });
+  vi.spyOn(apiClient, "getReplayAlerts").mockResolvedValue({
+    success: true,
+    total_buffered: 0,
+    returned_count: 0,
+    max_buffer_size: 200,
+    timestamp_source: "replay_application_clock",
+    timestamp_scope: "batch",
+    inference_latency_scope: "batch_amortized_per_sample",
+    alerts: [],
+  });
+}
+
 describe("API Client Validation", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    window.sessionStorage.clear();
+  });
+
   it("rejects mismatched source_dataset and input_mode", () => {
     const err = validateReplayStartInput({
       model_id: "federated_iid",
@@ -44,125 +258,52 @@ describe("API Client Validation", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
-      text: async () => JSON.stringify({ success: true, total_buffered: 0, returned_count: 0, max_buffer_size: 200, alerts: [] }),
+      text: async () =>
+        JSON.stringify({
+          success: true,
+          total_buffered: 0,
+          returned_count: 0,
+          max_buffer_size: 200,
+          alerts: [],
+        }),
     } as Response);
     await apiClient.getReplayAlerts(9999);
-    expect(fetchSpy).toHaveBeenCalledWith(`${DEFAULT_API_BASE_URL}/replay/alerts?limit=200`, expect.any(Object));
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${DEFAULT_API_BASE_URL}/replay/alerts?limit=200`,
+      expect.any(Object)
+    );
   });
 });
 
 describe("Dashboard UI & Replay Lifecycle", () => {
   beforeEach(() => {
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    window.sessionStorage.clear();
   });
 
   it("renders Overview metrics from backend and handles missing values as N/A", async () => {
-    vi.spyOn(apiClient, "getHealth").mockResolvedValue({
-      success: true,
-      status: "healthy",
-      models_loaded: true,
-      loaded_models: ["centralized_baseline", "federated_iid", "federated_non_iid"],
-      model_load_error: null,
-      uptime_seconds: 12.3,
-    });
-    vi.spyOn(apiClient, "getModels").mockResolvedValue({
-      success: true,
-      models: [
-        {
-          model_id: "centralized_baseline",
-          model_type: "Centralized LightGBM Classifier (Phase 3)",
-          num_features: 31,
-          artifact_paths: ["models/baseline/lightgbm_baseline.joblib"],
-          decision_threshold: null,
-          client_weights: null,
-        },
-      ],
-      supported_input_modes: ["raw_wustl", "prescaled_processed"],
-      feature_count: 31,
-      feature_names: ["Flgs", "Sport"],
-      max_batch_size: 500,
-      excluded_experimental_note: "Phase 5 noisy models excluded.",
-    });
-    vi.spyOn(apiClient, "getMetricsOverview").mockResolvedValue({
-      success: true,
-      source_files: {},
-      baseline_evaluation: {
-        model_name: "baseline",
-        test_samples: 3264,
-        accuracy: 0.97150735,
-        precision: 0.87,
-        recall: 0.9,
-        f1_score: 0.888,
-        macro_f1: 0.936,
-        roc_auc: 0.988,
-        pr_auc: 0.957,
-        false_positive_rate: 0.018,
-        false_negative_rate: 0.095,
-        latency_ms_per_sample: 0.005,
-        confusion_matrix: { true_negative: 2801, false_positive: 54, false_negative: 39, true_positive: 370 },
-        top_10_features: [],
-      },
-      federated_evaluation: {
-        comparison: {
-          Centralized_Baseline: {
-            accuracy: 0.9715,
-            precision: 0.87,
-            recall: 0.9,
-            f1_score: 0.888,
-            macro_f1: 0.936,
-            roc_auc: 0.988,
-            fpr: 0.018,
-            fnr: 0.095,
-            training_time_sec: 4.3,
-            communication_kb: 0,
-          },
-        },
-      },
-      comparative_experiments: {},
-      privacy_feasibility_stage1b: {
-        stage: "stage1b_feasibility",
-        status: "completed_awaiting_review",
-        experiment_scope: {
-          partition_type: "iid",
-          client_id: 0,
-          nominal_epsilon: 50,
-          delta: 1e-5,
-          clipping_threshold: 2,
-          seeds: [42],
-          test_samples: 3264,
-        },
-        source_client_metrics_reference: { accuracy: 0.9455, attack_f1: 0.7835, roc_auc: 0.962 },
-        statistical_summary: {
-          accuracy: { n: 5, mean: 0.5029, sample_std_ddof1: 0.1, ci_95_lower: 0.37, ci_95_upper: 0.63, min: 0.38, max: 0.62 },
-          attack_f1: { n: 5, mean: 0.1246, sample_std_ddof1: 0.05, ci_95_lower: 0.05, ci_95_upper: 0.19, min: 0.07, max: 0.22 },
-          roc_auc: { n: 5, mean: 0.3328, sample_std_ddof1: 0.1, ci_95_lower: 0.19, ci_95_upper: 0.46, min: 0.27, max: 0.52 },
-        },
-        scientific_disclaimer: "No formal end-to-end DP guarantee is claimed.",
-      },
-      privacy_option_c_summary: {
-        phase: "phase5_option_c_bounded_completion",
-        status: "completed",
-        authorized_tiers: ["tier1_untouched", "tier2_clipped_zero_noise"],
-        tier3_sweep_executed: false,
-        discontinuation_rationale: "Tier 3 sweeps discontinued due to severe utility loss.",
-        scientific_disclaimer: "Tier 1 and Tier 2 provide no DP guarantee.",
-      },
-      scientific_disclaimers: [],
-    });
+    mockAuthenticatedSession("admin");
+    mockOverviewApis();
 
-    render(<App />);
+    render(<App initialPath="/overview" />);
     await waitFor(() => expect(screen.getAllByText(/97\.15%/).length).toBeGreaterThanOrEqual(1));
-    expect(screen.getByText("N/A (single centralized model)")).toBeTruthy();
-    expect(screen.getByText(/No formal end-to-end DP guarantee is claimed/i)).toBeTruthy();
-    expect(screen.getAllByText(/Top 10 Features — Baseline Only/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/No multi-round convergence curve is displayed/i)).toBeTruthy();
+    expect(screen.getAllByText("Centralized").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("N/A").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/no formal end-to-end DP guarantee is claimed/i)).toBeTruthy();
+    expect(screen.getAllByText(/Top 10 Features — Baseline Only/i).length).toBeGreaterThanOrEqual(
+      1
+    );
+    expect(screen.getByText(/no multi-round loss\/accuracy convergence history exists/i)).toBeTruthy();
   });
 
   it("resumes polling on initial load when replay is running, escapes XSS payloads, and separates counters", async () => {
+    mockAuthenticatedSession("admin");
     const runningState = {
       success: true,
       status: "running" as const,
@@ -258,26 +399,26 @@ describe("Dashboard UI & Replay Lifecycle", () => {
       ],
     });
 
-    const { container } = render(<ReplayPage />);
+    const { container } = render(
+      <RouterProvider initialPath="/replay">
+        <AuthProvider>
+          <ReplayPage />
+        </AuthProvider>
+      </RouterProvider>
+    );
     await waitFor(() => expect(screen.getByText("Status: running")).toBeTruthy());
-    // XSS string rendered safely as text, never injected as a <script> element
     expect(container.querySelector("script")).toBeNull();
     expect(screen.getByText(/<script>alert\("xss"\)<\/script>/)).toBeTruthy();
 
-    await waitFor(() => expect(screen.getByText("Status: completed")).toBeTruthy(), { timeout: 2500 });
+    await waitFor(() => expect(screen.getByText("Status: completed")).toBeTruthy(), {
+      timeout: 2500,
+    });
     expect(statusSpy).toHaveBeenCalled();
     expect(screen.getByText("2 / 0")).toBeTruthy();
   });
 
   it("renders host-machine monitoring disclaimer and handles API errors cleanly", async () => {
-    vi.spyOn(apiClient, "getHealth").mockResolvedValue({
-      success: true,
-      status: "healthy",
-      models_loaded: true,
-      loaded_models: ["centralized_baseline", "federated_iid", "federated_non_iid"],
-      model_load_error: null,
-      uptime_seconds: 55.2,
-    });
+    mockHealthyStartup();
     vi.spyOn(apiClient, "getSystemMonitoring").mockRejectedValueOnce(new Error("down"));
     render(<SystemPage />);
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
@@ -300,12 +441,19 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     expect(screen.getByText(/Measures host machine only/i)).toBeTruthy();
   });
 
-  it("validates invalid JSON in PredictPage and renders valid single prediction", async () => {
+  it("validates invalid JSON, loads authentic samples, and renders single prediction + Raw JSON in PredictPage", async () => {
     render(<PredictPage />);
-    const textarea = screen.getByLabelText(/JSON Object of 31 WUSTL Features/i);
+    const textarea = screen.getByLabelText(/JSON Object of 31 WUSTL Features/i) as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "{bad json" } });
     fireEvent.click(screen.getByRole("button", { name: /Submit Prediction/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+
+    // Sample Loader populates authentic 31-feature JSON
+    fireEvent.click(screen.getByRole("button", { name: /Load Sample Attack Record/i }));
+    const parsedSample = JSON.parse(textarea.value) as Record<string, unknown>;
+    expect(Object.keys(parsedSample)).toHaveLength(31);
+    expect(parsedSample).toHaveProperty("Flgs");
+    expect(parsedSample).toHaveProperty("ST");
 
     vi.spyOn(apiClient, "predictSingle").mockResolvedValueOnce({
       success: true,
@@ -318,10 +466,10 @@ describe("Dashboard UI & Replay Lifecycle", () => {
       inference_latency_ms: 2.5,
       client_probabilities: { "0": 0.9, "1": 0.85, "2": 0.875 },
     });
-    fireEvent.change(textarea, { target: { value: '{"Temp": 0.5}' } });
     fireEvent.click(screen.getByRole("button", { name: /Submit Prediction/i }));
     await waitFor(() => expect(screen.getByText("0.875000")).toBeTruthy());
     expect(screen.getByText(/Attack \(label=1\)/)).toBeTruthy();
+    expect(screen.getByLabelText(/Raw JSON response/i).textContent).toContain('"attack_probability": 0.875');
     expect(
       screen.getAllByText("Predicted Class Probability Distribution").length
     ).toBeGreaterThanOrEqual(1);
@@ -352,14 +500,10 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     );
   });
 
-  it("handles empty, unavailable, and populated chart states honestly", () => {
-    render(
+  it("handles empty, unavailable, and keyboard-focusable chart states honestly", () => {
+    const { container } = render(
       <>
-        <DonutChart
-          title="Empty Donut"
-          subtitle="No data"
-          slices={[]}
-        />
+        <DonutChart title="Empty Donut" subtitle="No data" slices={[]} />
         <DonutChart
           title="Unavailable Donut"
           subtitle="Missing backend field"
@@ -374,11 +518,356 @@ describe("Dashboard UI & Replay Lifecycle", () => {
           color="#22d3ee"
           emptyMessage="Waiting for samples..."
         />
+        <DonutChart
+          title="Interactive Donut"
+          subtitle="Keyboard focusable"
+          slices={[
+            { label: "Normal", value: 90, color: "#22c55e" },
+            { label: "Attack", value: 10, color: "#ef4444" },
+          ]}
+        />
+        <LineChart
+          title="Interactive Line"
+          subtitle="Keyboard focusable"
+          points={[
+            { xLabel: "#1", yValue: 12 },
+            { xLabel: "#2", yValue: 88 },
+          ]}
+          color="#22d3ee"
+        />
       </>
     );
     expect(screen.getByText("No data available yet.")).toBeTruthy();
     expect(screen.getByText("3-class breakdown unavailable.")).toBeTruthy();
     expect(screen.getByText("N/A")).toBeTruthy();
     expect(screen.getByText("Waiting for samples...")).toBeTruthy();
+    expect(container.querySelectorAll('[tabindex="0"]').length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("Authentication, RBAC & Protected Routing", () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    window.sessionStorage.clear();
+  });
+
+  it("redirects unauthenticated user from protected route to LoginPage without calling protected APIs", async () => {
+    mockHealthyStartup();
+    vi.spyOn(apiClient, "getAuthMode").mockResolvedValue({
+      success: true,
+      demo_auth_enabled: false,
+      environment: "development",
+    });
+    const metricsSpy = vi.spyOn(apiClient, "getMetricsOverview");
+
+    render(<App initialPath="/overview" />);
+    await waitFor(() => expect(screen.getByText("Sign in to SOC Workspace")).toBeTruthy());
+    expect(metricsSpy).not.toHaveBeenCalled();
+  });
+
+  it("authenticates via LoginPage form, attaches Bearer Authorization header, and navigates to Overview", async () => {
+    mockHealthyStartup();
+    vi.spyOn(apiClient, "getAuthMode").mockResolvedValue({
+      success: true,
+      demo_auth_enabled: false,
+      environment: "development",
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              success: true,
+              access_token: "live-jwt-abc",
+              token_type: "bearer",
+              user: { email: "admin@iomt.local", role: "admin", name: "SOC Admin" },
+            }),
+        } as Response;
+      }
+      if (url.endsWith("/models")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              success: true,
+              models: [],
+              supported_input_modes: ["raw_wustl", "prescaled_processed"],
+              feature_count: 31,
+              feature_names: ["Flgs"],
+              max_batch_size: 500,
+              excluded_experimental_note: "excluded",
+            }),
+        } as Response;
+      }
+      if (url.endsWith("/metrics/overview")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              success: true,
+              source_files: {},
+              baseline_evaluation: null,
+              federated_evaluation: null,
+              comparative_experiments: null,
+              privacy_feasibility_stage1b: null,
+              privacy_option_c_summary: null,
+              scientific_disclaimers: [],
+            }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ success: true }),
+      } as Response;
+    });
+
+    render(<App initialPath="/login" />);
+    await waitFor(() => expect(screen.getByLabelText(/Email Address/i)).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: "admin@iomt.local" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
+      target: { value: "TestPass123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/i }));
+
+    await waitFor(() => expect(screen.getByText("SOC Admin")).toBeTruthy());
+    expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBe("live-jwt-abc");
+
+    const protectedCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith("/models"));
+    expect(protectedCall).toBeTruthy();
+    const requestInit = protectedCall?.[1] as RequestInit | undefined;
+    const headers = new Headers(requestInit?.headers);
+    expect(headers.get("Authorization")).toBe("Bearer live-jwt-abc");
+  });
+
+  it("displays readable ErrorBanner on invalid login credentials", async () => {
+    mockHealthyStartup();
+    vi.spyOn(apiClient, "getAuthMode").mockResolvedValue({
+      success: true,
+      demo_auth_enabled: false,
+      environment: "development",
+    });
+    vi.spyOn(apiClient, "login").mockRejectedValueOnce(
+      new ApiError(401, "INVALID_CREDENTIALS", "Invalid email or password.")
+    );
+
+    render(<App initialPath="/login" />);
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: "admin@iomt.local" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
+      target: { value: "wrongpass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/i }));
+
+    await waitFor(() => expect(screen.getByText(/Invalid email or password\./i)).toBeTruthy());
+    expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBeNull();
+  });
+
+  it("renders demo quick-fill buttons only when demo auth is enabled on backend & env, and authenticates on click", async () => {
+    mockHealthyStartup();
+    vi.stubEnv("VITE_DEMO_AUTH_ENABLED", "true");
+    vi.stubEnv("VITE_DEMO_ADMIN_EMAIL", "admin@iomt.local");
+    vi.stubEnv("VITE_DEMO_ADMIN_PASSWORD", "env-demo-secret");
+
+    vi.spyOn(apiClient, "getAuthMode").mockResolvedValueOnce({
+      success: true,
+      demo_auth_enabled: true,
+      environment: "development",
+    });
+    const loginSpy = vi.spyOn(apiClient, "login").mockResolvedValueOnce({
+      success: true,
+      access_token: "demo-jwt-admin",
+      token_type: "bearer",
+      expires_in: 3600,
+      user: { email: "admin@iomt.local", role: "admin", name: "SOC Admin" },
+    });
+    mockOverviewApis();
+
+    const { unmount } = render(<App initialPath="/login" />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Demo as SOC Admin/i })).toBeTruthy()
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Demo as SOC Admin/i }));
+    await waitFor(() =>
+      expect(loginSpy).toHaveBeenCalledWith({
+        email: "admin@iomt.local",
+        password: "env-demo-secret",
+      })
+    );
+    await waitFor(() => expect(screen.getByText("SOC Admin")).toBeTruthy());
+    unmount();
+
+    // Now verify demo buttons disappear when backend reports demo_auth_enabled=false
+    window.sessionStorage.clear();
+    vi.spyOn(apiClient, "getAuthMode").mockResolvedValueOnce({
+      success: true,
+      demo_auth_enabled: false,
+      environment: "production",
+    });
+    render(<App initialPath="/login" />);
+    await waitFor(() =>
+      expect(screen.getByText(/Demo credentials are disabled in this environment/i)).toBeTruthy()
+    );
+    expect(screen.queryByRole("button", { name: /Demo as SOC Admin/i })).toBeNull();
+  });
+
+  it("clears sessionStorage and redirects to Login on explicit Logout", async () => {
+    mockAuthenticatedSession("admin");
+    mockOverviewApis();
+    vi.spyOn(apiClient, "getAuthMode").mockResolvedValue({
+      success: true,
+      demo_auth_enabled: false,
+      environment: "development",
+    });
+
+    render(<App initialPath="/overview" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Logout/i })).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: /Logout/i }));
+    await waitFor(() => expect(screen.getByText("Sign in to SOC Workspace")).toBeTruthy());
+    expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBeNull();
+  });
+
+  it("logs out on HTTP 401 session expiry, whereas Analyst on /system receives 403 Access Denied without logout", async () => {
+    window.sessionStorage.setItem(SESSION_TOKEN_KEY, "expiring-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/me")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              success: true,
+              user: { email: "admin@iomt.local", role: "admin", name: "SOC Admin" },
+            }),
+        } as Response;
+      }
+      if (url.endsWith("/health")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              success: true,
+              status: "healthy",
+              models_loaded: true,
+              loaded_models: ["federated_iid"],
+              model_load_error: null,
+              uptime_seconds: 10,
+            }),
+        } as Response;
+      }
+      if (url.endsWith("/auth/mode")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ success: true, demo_auth_enabled: false, environment: "development" }),
+        } as Response;
+      }
+      return {
+        ok: false,
+        status: 401,
+        text: async () =>
+          JSON.stringify({ error: "UNAUTHORIZED", detail: "Signature has expired." }),
+      } as Response;
+    });
+
+    const { unmount } = render(<App initialPath="/overview" />);
+    await waitFor(() =>
+      expect(screen.getByText(/Session expired or invalid token\. Please sign in again\./i)).toBeTruthy()
+    );
+    expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBeNull();
+    unmount();
+
+    // Analyst visiting /system stays authenticated and sees 403 Access Denied
+    vi.restoreAllMocks();
+    mockAuthenticatedSession("analyst");
+    mockHealthyStartup();
+    const sysSpy = vi.spyOn(apiClient, "getSystemMonitoring");
+    render(<App initialPath="/system" />);
+    await waitFor(() => expect(screen.getAllByText(/403 — Access Denied/i).length).toBeGreaterThanOrEqual(1));
+    expect(sysSpy).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBe("jwt-analyst-token");
+  });
+
+  it("enforces role-specific navigation visibility, disabled Analyst replay controls, and read-only Viewer mode", async () => {
+    // 1. Analyst role: sees Overview, Replay, Prediction Lab; hides System Monitoring; /replay has disabled controls with tooltip
+    mockAuthenticatedSession("analyst");
+    mockHealthyStartup();
+    mockIdleReplayApis();
+
+    const analystRender = render(<App initialPath="/replay" />);
+    await waitFor(() => expect(screen.getByText("Status: stopped")).toBeTruthy());
+    expect(screen.getByRole("button", { name: /^Overview$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Prediction Lab$/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^System Monitoring$/i })).toBeNull();
+
+    const startBtn = screen.getByRole("button", { name: /Start Replay/i }) as HTMLButtonElement;
+    expect(startBtn.disabled).toBe(true);
+    expect(startBtn.title).toBe("Requires Admin role");
+    expect(screen.getAllByText("Requires Admin role").length).toBeGreaterThanOrEqual(1);
+    analystRender.unmount();
+
+    // 2. Viewer role: hides Prediction Lab & System Monitoring; hides Start/Stop; blocks /predict with 403
+    window.sessionStorage.clear();
+    mockAuthenticatedSession("viewer");
+    mockHealthyStartup();
+    mockIdleReplayApis();
+
+    const viewerReplay = render(<App initialPath="/replay" />);
+    await waitFor(() => expect(screen.getByText("Read-Only Auditor Mode")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: /^Prediction Lab$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^System Monitoring$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Start Replay/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Stop Replay/i })).toBeNull();
+    viewerReplay.unmount();
+
+    window.sessionStorage.clear();
+    mockAuthenticatedSession("viewer");
+    mockHealthyStartup();
+    render(<App initialPath="/predict" />);
+    await waitFor(() => expect(screen.getAllByText(/403 — Access Denied/i).length).toBeGreaterThanOrEqual(1));
+  });
+
+  it("supports sortable Overview tables and responsive mobile navigation drawer", async () => {
+    mockAuthenticatedSession("admin");
+    mockOverviewApis();
+
+    const { container } = render(<App initialPath="/overview" />);
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Accuracy$/i }).length).toBeGreaterThanOrEqual(1)
+    );
+
+    const accuracySortBtn = screen.getAllByRole("button", { name: /^Accuracy$/i })[0];
+    const getRowOrder = () =>
+      Array.from(container.querySelectorAll("tbody tr")).map((tr) => tr.textContent ?? "");
+    fireEvent.click(accuracySortBtn);
+    const afterDescSort = getRowOrder();
+    fireEvent.click(accuracySortBtn);
+    const afterAscSort = getRowOrder();
+    expect(afterAscSort[0]).not.toBe(afterDescSort[0]);
+
+    const openMenuBtn = screen.getByRole("button", { name: /Open navigation menu/i });
+    fireEvent.click(openMenuBtn);
+    expect(openMenuBtn.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(openMenuBtn.getAttribute("aria-expanded")).toBe("false");
   });
 });

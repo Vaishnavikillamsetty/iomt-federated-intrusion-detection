@@ -1,8 +1,9 @@
 """Model catalog route (Phase 6, Step 2)."""
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from backend.schemas.prediction import MAX_BATCH_SIZE
 from backend.schemas.responses import ErrorResponse, ModelMetadata, ModelsListResponse
+from backend.services.auth import require_roles
 from backend.services.preprocessing_service import VALID_INPUT_MODES
 from backend.services.security_utils import to_relative_artifact_path
 
@@ -12,7 +13,12 @@ router = APIRouter(tags=["Models"])
 @router.get(
     "/models",
     response_model=ModelsListResponse,
-    responses={503: {"model": ErrorResponse, "description": "Model service unavailable"}},
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
+        503: {"model": ErrorResponse, "description": "Model service unavailable"},
+    },
     summary="List available authoritative intrusion detection models",
 )
 async def list_models(request: Request):

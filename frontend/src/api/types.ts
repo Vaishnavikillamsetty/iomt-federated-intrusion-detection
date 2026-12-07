@@ -2,6 +2,37 @@ export type ModelId = "centralized_baseline" | "federated_iid" | "federated_non_
 export type InputMode = "raw_wustl" | "prescaled_processed";
 export type SourceDataset = "wustl_processed_test" | "wustl_raw";
 export type ReplayState = "stopped" | "running" | "stopping" | "completed" | "error";
+export type UserRole = "admin" | "analyst" | "viewer";
+
+export interface AuthenticatedUser {
+  email: string;
+  name: string;
+  role: UserRole;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  success: boolean;
+  access_token: string;
+  token_type: "bearer";
+  expires_in: number;
+  user: AuthenticatedUser;
+}
+
+export interface AuthMeResponse {
+  success: boolean;
+  user: AuthenticatedUser;
+}
+
+export interface AuthModeResponse {
+  success: boolean;
+  environment: "development" | "production";
+  demo_auth_enabled: boolean;
+}
 
 export interface ErrorResponsePayload {
   success: false;

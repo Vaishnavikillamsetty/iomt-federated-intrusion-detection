@@ -19,14 +19,17 @@ async def get_health(request: Request):
     uptime = system_service.get_uptime_seconds() if system_service else 0.0
     model_service = getattr(request.app.state, "model_service", None)
     model_load_error = getattr(request.app.state, "model_load_error", None)
+    auth_service = getattr(request.app.state, "auth_service", None)
+    auth_load_error = getattr(request.app.state, "auth_load_error", None)
 
-    if model_service is None:
+    if model_service is None or auth_service is None:
+        loaded = list(model_service.list_models().keys()) if model_service is not None else []
         payload = HealthResponse(
             success=False,
             status="unhealthy",
-            models_loaded=False,
-            loaded_models=[],
-            model_load_error=model_load_error or "UnifiedModelService failed to initialize.",
+            models_loaded=model_service is not None,
+            loaded_models=loaded,
+            model_load_error=model_load_error or auth_load_error or "Service initialization failed.",
             uptime_seconds=round(uptime, 3),
         )
         return JSONResponse(

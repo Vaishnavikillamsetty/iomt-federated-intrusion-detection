@@ -451,8 +451,18 @@ def run_r01_to_r16():
     try:
         _wait_for_server(base_url, proc)
 
+        # Authenticate as SOC Admin to test replay/prediction endpoints under JWT RBAC
+        r_login = requests.post(
+            f"{base_url}/auth/login",
+            json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+            timeout=5.0,
+        )
+        assert r_login.status_code == 200, r_login.text
+        http = requests.Session()
+        http.headers.update({"Authorization": f"Bearer {r_login.json()['access_token']}"})
+
         # Invalid HTTP replay config: arbitrary csv_path rejected (422) & mismatched input_mode rejected (422)
-        r_bad_path = requests.post(
+        r_bad_path = http.post(
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_IID,
@@ -464,7 +474,7 @@ def run_r01_to_r16():
         )
         assert r_bad_path.status_code == 422, r_bad_path.text
 
-        r_bad_mode = requests.post(
+        r_bad_mode = http.post(
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_IID,
@@ -476,7 +486,7 @@ def run_r01_to_r16():
         assert r_bad_mode.status_code == 422, r_bad_mode.text
 
         # Start bounded small replay (max_records=20) on production test.csv
-        r_start = requests.post(
+        r_start = http.post(
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_IID,
@@ -496,14 +506,14 @@ def run_r01_to_r16():
             "input_mode": INPUT_MODE_PRESCALED,
             "features": {k: float(v) for k, v in test_df[model_svc.feature_columns].iloc[0].to_dict().items()},
         }
-        r_pred = requests.post(f"{base_url}/predict", json=rec_payload, timeout=5.0)
+        r_pred = http.post(f"{base_url}/predict", json=rec_payload, timeout=5.0)
         assert r_pred.status_code == 200, r_pred.text
 
         # Wait briefly for completion
         deadline = time.monotonic() + 10.0
         st_http = None
         while time.monotonic() < deadline:
-            r_st = requests.get(f"{base_url}/replay/status", timeout=5.0)
+            r_st = http.get(f"{base_url}/replay/status", timeout=5.0)
             assert r_st.status_code == 200
             st_http = r_st.json()
             if st_http["status"] == "completed":
@@ -512,9 +522,9 @@ def run_r01_to_r16():
         assert st_http is not None and st_http["status"] == "completed"
         assert st_http["processed_count"] == 20
 
-        r_ev = requests.get(f"{base_url}/replay/events?limit=10", timeout=5.0)
-        r_al = requests.get(f"{base_url}/replay/alerts?limit=10", timeout=5.0)
-        r_stop = requests.post(f"{base_url}/replay/stop", timeout=5.0)
+        r_ev = http.get(f"{base_url}/replay/events?limit=10", timeout=5.0)
+        r_al = http.get(f"{base_url}/replay/alerts?limit=10", timeout=5.0)
+        r_stop = http.post(f"{base_url}/replay/stop", timeout=5.0)
         ev_json = r_ev.json()
         al_json = r_al.json()
         assert r_ev.status_code == 200 and ev_json["returned_count"] == 10
@@ -526,7 +536,7 @@ def run_r01_to_r16():
         assert r_stop.status_code == 200 and r_stop.json()["status"] == "completed"
 
         # R16: Start another bounded replay and immediately issue concurrent /predict + /replay/stop
-        r_s2 = requests.post(
+        r_s2 = http.post(
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_NON_IID,
@@ -540,9 +550,9 @@ def run_r01_to_r16():
         )
         assert r_s2.status_code == 200
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-            f_p = ex.submit(requests.post, f"{base_url}/predict", json=rec_payload, timeout=5.0)
-            f_st = ex.submit(requests.get, f"{base_url}/replay/status", timeout=5.0)
-            f_sp = ex.submit(requests.post, f"{base_url}/replay/stop", timeout=5.0)
+            f_p = ex.submit(http.post, f"{base_url}/predict", json=rec_payload, timeout=5.0)
+            f_st = ex.submit(http.get, f"{base_url}/replay/status", timeout=5.0)
+            f_sp = ex.submit(http.post, f"{base_url}/replay/stop", timeout=5.0)
             assert f_p.result(timeout=8.0).status_code == 200
             assert f_st.result(timeout=8.0).status_code == 200
             assert f_sp.result(timeout=8.0).status_code == 200

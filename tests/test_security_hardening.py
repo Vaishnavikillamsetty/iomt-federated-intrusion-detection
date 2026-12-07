@@ -154,8 +154,17 @@ def test_http_hardening_and_startup_redaction():
         assert r_health.headers.get("permissions-policy") == "camera=(), microphone=(), geolocation=()"
         assert r_health.headers.get("cache-control") == "no-store"
 
+        # Authenticate as demo admin before checking protected GET /models
+        r_login = requests.post(
+            f"{base_url}/auth/login",
+            json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+            timeout=5.0,
+        )
+        assert r_login.status_code == 200, r_login.text
+        auth_headers = {"Authorization": f"Bearer {r_login.json()['access_token']}"}
+
         # GET /models exposes relative paths only (no host filesystem prefix)
-        r_models = requests.get(f"{base_url}/models", timeout=5.0)
+        r_models = requests.get(f"{base_url}/models", headers=auth_headers, timeout=5.0)
         assert r_models.status_code == 200
         for item in r_models.json()["models"]:
             for p in item["artifact_paths"]:

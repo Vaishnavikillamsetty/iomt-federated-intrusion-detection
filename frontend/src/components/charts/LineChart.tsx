@@ -74,29 +74,29 @@ export function LineChart({
           style={{ width: "100%", height: "auto", display: "block" }}
         >
           <title>{title}</title>
-          {[0, 0.5, 1].map((frac) => {
-            const val = minY + spanY * frac;
-            const y = padT + plotH * (1 - frac);
-            return (
-              <g key={frac}>
-                <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#1e293b" strokeWidth="1" />
-                <text
-                  x={padL - 6}
-                  y={y + 4}
-                  textAnchor="end"
-                  fill="#94a3b8"
-                  fontSize="11"
-                  fontFamily="JetBrains Mono, monospace"
-                >
-                  {val.toFixed(maxY <= 1 ? 2 : 0)}
-                  {unit}
-                </text>
-              </g>
-            );
-          })}
+            {[0, 0.5, 1].map((frac) => {
+              const val = minY + spanY * frac;
+              const y = padT + plotH * (1 - frac);
+              return (
+                <g key={frac}>
+                  <line x1={padL} y1={y} x2={width - padR} y2={y} stroke="#27272a" strokeWidth="1" />
+                  <text
+                    x={padL - 6}
+                    y={y + 4}
+                    textAnchor="end"
+                    fill="#a1a1aa"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {val.toFixed(maxY <= 1 ? 2 : 0)}
+                    {unit}
+                  </text>
+                </g>
+              );
+            })}
 
           {coords.length >= 2 && (
-            <polyline fill="none" stroke={color} strokeWidth="2.5" points={polylinePts} />
+            <polyline fill="none" stroke={color} strokeWidth="2" points={polylinePts} />
           )}
 
           {coords.map((c, idx) => (
@@ -104,13 +104,17 @@ export function LineChart({
               key={`${c.xLabel}-${idx}`}
               cx={c.x}
               cy={c.y}
-              r={hoveredIdx === idx ? 5.5 : 4}
+              r={hoveredIdx === idx ? 5.5 : 3.5}
               fill={color}
-              stroke="#0f172a"
+              stroke="#111114"
               strokeWidth="1.5"
+              tabIndex={0}
+              aria-label={`${c.xLabel}: ${c.yValue.toFixed(2)}${unit}`}
               style={{ cursor: "pointer" }}
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(idx)}
+              onBlur={() => setHoveredIdx(null)}
             >
               <title>{`${c.xLabel}: ${c.yValue.toFixed(2)}${unit}`}</title>
             </circle>
@@ -121,7 +125,7 @@ export function LineChart({
               <text
                 x={padL}
                 y={height - 6}
-                fill="#94a3b8"
+                fill="#a1a1aa"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -132,7 +136,7 @@ export function LineChart({
                   x={width - padR}
                   y={height - 6}
                   textAnchor="end"
-                  fill="#94a3b8"
+                  fill="#a1a1aa"
                   fontSize="10"
                   fontFamily="JetBrains Mono, monospace"
                 >

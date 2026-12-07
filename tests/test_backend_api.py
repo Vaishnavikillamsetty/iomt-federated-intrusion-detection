@@ -156,8 +156,18 @@ def run_all_http_tests():
         assert "/predict" in r_openapi.json()["paths"]
         print("[PASS] H01b: Swagger /docs and /openapi.json verified")
 
+        # Authenticate as SOC Admin to obtain Bearer JWT for protected endpoints
+        r_login = requests.post(
+            f"{base_url}/auth/login",
+            json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+            timeout=5.0,
+        )
+        assert r_login.status_code == 200, r_login.text
+        http = requests.Session()
+        http.headers.update({"Authorization": f"Bearer {r_login.json()['access_token']}"})
+
         # 2. Model listing
-        r_models = requests.get(f"{base_url}/models", timeout=5.0)
+        r_models = http.get(f"{base_url}/models", timeout=5.0)
         assert r_models.status_code == 200, r_models.text
         m = r_models.json()
         assert m["success"] is True
@@ -169,7 +179,7 @@ def run_all_http_tests():
         print("[PASS] H02: GET /models listed all 3 authoritative models and 31 WUSTL features")
 
         # 3. Historical metrics endpoint
-        r_metrics = requests.get(f"{base_url}/metrics/overview", timeout=5.0)
+        r_metrics = http.get(f"{base_url}/metrics/overview", timeout=5.0)
         assert r_metrics.status_code == 200, r_metrics.text
         met = r_metrics.json()
         assert met["success"] is True
@@ -186,7 +196,7 @@ def run_all_http_tests():
                 "input_mode": INPUT_MODE_PRESCALED,
                 "features": prescaled_rows[0],
             }
-            r_pred = requests.post(f"{base_url}/predict", json=payload, timeout=5.0)
+            r_pred = http.post(f"{base_url}/predict", json=payload, timeout=5.0)
             assert r_pred.status_code == 200, f"{mid}: {r_pred.text}"
             body = r_pred.json()
             ref = step1_service.predict_record(prescaled_rows[0], model_id=mid, input_mode=INPUT_MODE_PRESCALED)
@@ -205,7 +215,7 @@ def run_all_http_tests():
                 "input_mode": INPUT_MODE_PRESCALED,
                 "features": prescaled_rows,
             }
-            r_batch = requests.post(f"{base_url}/predict/batch", json=payload, timeout=5.0)
+            r_batch = http.post(f"{base_url}/predict/batch", json=payload, timeout=5.0)
             assert r_batch.status_code == 200, f"{mid}: {r_batch.text}"
             body = r_batch.json()
             ref = step1_service.predict_batch(prescaled_rows, model_id=mid, input_mode=INPUT_MODE_PRESCALED)
@@ -223,7 +233,7 @@ def run_all_http_tests():
         for mid in SUPPORTED_MODEL_IDS:
             # Single record with 'fido' alias (index -1)
             raw_fido_rec = raw_rows[-1]
-            r_raw_single = requests.post(
+            r_raw_single = http.post(
                 f"{base_url}/predict",
                 json={"model_id": mid, "input_mode": INPUT_MODE_RAW, "features": raw_fido_rec},
                 timeout=5.0,
@@ -235,7 +245,7 @@ def run_all_http_tests():
             assert abs(b_single["attack_probability"] - ref_single["attack_probability"]) <= 1e-12
 
             # Batch raw records
-            r_raw_batch = requests.post(
+            r_raw_batch = http.post(
                 f"{base_url}/predict/batch",
                 json={"model_id": mid, "input_mode": INPUT_MODE_RAW, "features": raw_rows},
                 timeout=5.0,
@@ -251,7 +261,7 @@ def run_all_http_tests():
 
         # 8. Invalid model ID (including Phase 5 experimental rejection)
         for bad_mid in ("unknown_model", "privacy_eps50", ""):
-            r_bad = requests.post(
+            r_bad = http.post(
                 f"{base_url}/predict",
                 json={"model_id": bad_mid, "input_mode": INPUT_MODE_PRESCALED, "features": prescaled_rows[0]},
                 timeout=5.0,
@@ -262,7 +272,7 @@ def run_all_http_tests():
         print("[PASS] H08: Invalid model identifiers rejected with HTTP 422")
 
         # 9. Invalid input mode
-        r_bad_mode = requests.post(
+        r_bad_mode = http.post(
             f"{base_url}/predict",
             json={"model_id": MODEL_CENTRALIZED, "input_mode": "auto_guess", "features": prescaled_rows[0]},
             timeout=5.0,
@@ -273,7 +283,7 @@ def run_all_http_tests():
 
         # 10. Missing features
         missing_rec = {k: v for k, v in prescaled_rows[0].items() if k != "Temp"}
-        r_miss = requests.post(
+        r_miss = http.post(
             f"{base_url}/predict",
             json={"model_id": MODEL_FEDERATED_IID, "input_mode": INPUT_MODE_PRESCALED, "features": missing_rec},
             timeout=5.0,
@@ -285,7 +295,7 @@ def run_all_http_tests():
 
         # 11. Invalid categorical values (Flgs & Sport)
         bad_flgs = dict(raw_rows[0], Flgs="BAD_FLAG")
-        r_flgs = requests.post(
+        r_flgs = http.post(
             f"{base_url}/predict",
             json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": bad_flgs},
             timeout=5.0,
@@ -294,7 +304,7 @@ def run_all_http_tests():
         assert r_flgs.json()["success"] is False
 
         bad_sport = dict(raw_rows[0], Sport="invalid_port_name")
-        r_sport = requests.post(
+        r_sport = http.post(
             f"{base_url}/predict",
             json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": bad_sport},
             timeout=5.0,
@@ -307,7 +317,7 @@ def run_all_http_tests():
         nan_json_str = json.dumps({"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": dict(prescaled_rows[0], Temp=999999)}).replace("999999", "NaN")
         inf_json_str = json.dumps({"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": dict(prescaled_rows[0], Temp=999999)}).replace("999999", "Infinity")
         for raw_json_body in (nan_json_str, inf_json_str):
-            r_nf = requests.post(
+            r_nf = http.post(
                 f"{base_url}/predict",
                 data=raw_json_body,
                 headers={"Content-Type": "application/json"},
@@ -316,7 +326,7 @@ def run_all_http_tests():
             assert r_nf.status_code == 422, r_nf.text
             assert r_nf.json()["success"] is False
 
-        r_str_nan = requests.post(
+        r_str_nan = http.post(
             f"{base_url}/predict",
             json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": dict(prescaled_rows[0], Temp="NaN")},
             timeout=5.0,
@@ -327,7 +337,7 @@ def run_all_http_tests():
 
         # 13. Batch size > 500 rejection (and boundary 500 accepted)
         oversized_batch = [prescaled_rows[0]] * 501
-        r_over = requests.post(
+        r_over = http.post(
             f"{base_url}/predict/batch",
             json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": oversized_batch},
             timeout=5.0,
@@ -336,7 +346,7 @@ def run_all_http_tests():
         assert r_over.json()["success"] is False
 
         max_batch = [prescaled_rows[0]] * 500
-        r_max = requests.post(
+        r_max = http.post(
             f"{base_url}/predict/batch",
             json={"model_id": MODEL_FEDERATED_NON_IID, "input_mode": INPUT_MODE_PRESCALED, "features": max_batch},
             timeout=10.0,
@@ -346,7 +356,7 @@ def run_all_http_tests():
         print("[PASS] H13: Batch size 501 rejected (HTTP 422) and boundary 500 succeeded (HTTP 200)")
 
         # 15. System monitoring endpoint
-        r_sys = requests.get(f"{base_url}/monitoring/system", timeout=5.0)
+        r_sys = http.get(f"{base_url}/monitoring/system", timeout=5.0)
         assert r_sys.status_code == 200, r_sys.text
         sys_data = r_sys.json()
         assert sys_data["success"] is True
@@ -404,12 +414,21 @@ def run_all_http_tests():
             assert fh["loaded_models"] == []
             assert fh["model_load_error"]
 
-            r_fail_models = requests.get(f"{fail_url}/models", timeout=5.0)
+            r_fail_login = requests.post(
+                f"{fail_url}/auth/login",
+                json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+                timeout=5.0,
+            )
+            assert r_fail_login.status_code == 200, r_fail_login.text
+            fail_hdrs = {"Authorization": f"Bearer {r_fail_login.json()['access_token']}"}
+
+            r_fail_models = requests.get(f"{fail_url}/models", headers=fail_hdrs, timeout=5.0)
             assert r_fail_models.status_code == 503
             assert r_fail_models.json()["success"] is False
 
             r_fail_pred = requests.post(
                 f"{fail_url}/predict",
+                headers=fail_hdrs,
                 json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": prescaled_rows[0]},
                 timeout=5.0,
             )

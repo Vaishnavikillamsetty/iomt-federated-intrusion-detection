@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from backend.routes.auth import router as auth_router
 from backend.routes.health import router as health_router
 from backend.routes.metrics import router as metrics_router
 from backend.routes.models import router as models_router
@@ -27,6 +28,7 @@ from backend.routes.monitoring import router as monitoring_router
 from backend.routes.predictions import router as predictions_router
 from backend.routes.replay import router as replay_router
 from backend.schemas.responses import ErrorResponse
+from backend.services.auth import AuthService
 from backend.services.inference_coordinator import InferenceCoordinator
 from backend.services.metrics_service import MetricsService
 from backend.services.model_service import UnifiedModelService
@@ -194,6 +196,24 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
         app_instance.state.replay_service = None
         app_instance.state.metrics_service = None
         app_instance.state.metrics_load_error = None
+        app_instance.state.auth_service = None
+        app_instance.state.auth_load_error = None
+
+        try:
+            raw_env = os.environ.get("IOMT_ENV", "development").strip().lower()
+            raw_demo_env = os.environ.get("IOMT_ENABLE_DEMO_AUTH")
+            raw_users_json = os.environ.get("IOMT_USERS_JSON", "").strip()
+            # In local dev without custom IOMT_USERS_JSON or explicit false override, enable dev demo accounts.
+            demo_opt = (
+                True
+                if raw_env == "development" and raw_demo_env is None and not raw_users_json
+                else None
+            )
+            app_instance.state.auth_service = AuthService(enable_demo_auth=demo_opt)
+        except Exception as exc:
+            logger.error("Failed to initialize AuthService (%s): %s", type(exc).__name__, exc)
+            app_instance.state.auth_service = None
+            app_instance.state.auth_load_error = sanitize_error_message(exc, [resolved_root])
 
         try:
             model_svc = UnifiedModelService(project_root=resolved_root)
@@ -230,6 +250,7 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
         app_instance.state.inference_coordinator = None
         app_instance.state.model_service = None
         app_instance.state.metrics_service = None
+        app_instance.state.auth_service = None
 
     app_instance = FastAPI(
         title="IoMT Intrusion Detection API",
@@ -273,12 +294,14 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
     @app_instance.exception_handler(StarletteHTTPException)
     async def http_exception_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
         err_map = {
-            503: "service_unavailable",
-            409: "conflict",
+            401: "unauthorized",
+            403: "forbidden",
             404: "not_found",
             405: "method_not_allowed",
+            409: "conflict",
             413: "payload_too_large",
             429: "rate_limited",
+            503: "service_unavailable",
         }
         err_code = err_map.get(exc.status_code, "bad_request")
         body = ErrorResponse(
@@ -286,7 +309,11 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
             error=err_code,
             detail=exc.detail,
         )
-        return JSONResponse(status_code=exc.status_code, content=body.model_dump())
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=body.model_dump(),
+            headers=getattr(exc, "headers", None),
+        )
 
     @app_instance.exception_handler(RequestValidationError)
     async def validation_exception_handler(
@@ -324,6 +351,7 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
         )
 
     app_instance.include_router(health_router)
+    app_instance.include_router(auth_router)
     app_instance.include_router(models_router)
     app_instance.include_router(metrics_router)
     app_instance.include_router(predictions_router)
