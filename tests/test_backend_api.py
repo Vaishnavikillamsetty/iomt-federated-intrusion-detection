@@ -189,6 +189,26 @@ def run_all_http_tests():
         assert len(met["scientific_disclaimers"]) >= 1
         print("[PASS] H03: GET /metrics/overview returned verified read-only JSON metrics")
 
+        # 3b. Step 1 efficiency benchmark endpoint (requires auth, 200 when authorized)
+        assert requests.get(f"{base_url}/metrics/efficiency", timeout=5.0).status_code == 401
+        r_eff = http.get(f"{base_url}/metrics/efficiency", timeout=5.0)
+        assert r_eff.status_code == 200, r_eff.text
+        eff = r_eff.json()
+        assert eff["success"] is True
+        assert eff["dataset"] == "WUSTL-EHMS-2020"
+        assert {item["model"] for item in eff["models"]} == {
+            "LightGBM",
+            "XGBoost",
+            "RandomForest",
+            "ExtraTrees",
+            "DecisionTree",
+        }
+        for item in eff["models"]:
+            assert item["num_seeds"] == 5
+            assert set(item["seeds"]) == {42, 43, 44, 45, 46}
+        assert len(eff["honesty_observations"]) >= 1
+        print("[PASS] H03b: GET /metrics/efficiency returned 5-model x 5-seed benchmark results")
+
         # 4 & 7 & 17a. Single prediction for each model (prescaled_processed) + Step 1 parity
         for mid in SUPPORTED_MODEL_IDS:
             payload = {

@@ -7,6 +7,7 @@ import type {
   InputMode,
   LoginRequest,
   LoginResponse,
+  MetricsEfficiencyResponse,
   MetricsOverviewResponse,
   ModelsListResponse,
   ReplayAlertsResponse,
@@ -268,6 +269,9 @@ export const apiClient = {
 
   getMetricsOverview: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<MetricsOverviewResponse>("/metrics/overview", { method: "GET", signal }, baseUrl),
+
+  getMetricsEfficiency: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<MetricsEfficiencyResponse>("/metrics/efficiency", { method: "GET", signal }, baseUrl),
 
   getSystemMonitoring: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<SystemMonitoringResponse>("/monitoring/system", { method: "GET", signal }, baseUrl),

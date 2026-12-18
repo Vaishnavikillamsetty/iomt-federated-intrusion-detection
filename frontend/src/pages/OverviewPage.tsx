@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowUpDown, Cpu, Layers, ShieldAlert } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
-import type { HealthResponse, MetricsOverviewResponse, ModelsListResponse } from "../api/types";
+import type {
+  HealthResponse,
+  MetricsEfficiencyResponse,
+  MetricsOverviewResponse,
+  ModelsListResponse,
+} from "../api/types";
 import { ConfusionMatrixHeatmap } from "../components/charts/ConfusionMatrixHeatmap";
 import { DonutChart } from "../components/charts/DonutChart";
 import { GroupedBarChart } from "../components/charts/GroupedBarChart";
@@ -28,6 +33,41 @@ type ModelSortKey =
   | "communication_kb";
 
 type ExpSortKey = "name" | "num_features" | "accuracy" | "f1_score" | "roc_auc" | "fpr";
+type EffSortKey =
+  | "model"
+  | "serialized_model_size_kb"
+  | "peak_rss_mb"
+  | "training_time_sec"
+  | "inference_single_p50_ms"
+  | "inference_batch500_p50_ms"
+  | "accuracy"
+  | "attack_f1"
+  | "roc_auc"
+  | "pr_auc";
+
+type EffChartMetric =
+  | "serialized_model_size_kb"
+  | "peak_rss_mb"
+  | "training_time_sec"
+  | "inference_single_p50_ms"
+  | "inference_batch500_p50_ms"
+  | "attack_f1";
+
+const EFF_METRIC_META: Record<EffChartMetric, { label: string; unit: string; digits: number; pct?: boolean }> = {
+  serialized_model_size_kb: { label: "Serialized Model Size (KB)", unit: "KB", digits: 1 },
+  peak_rss_mb: { label: "Peak Process RSS RAM (MB)", unit: "MB", digits: 1 },
+  training_time_sec: { label: "Training Time (s)", unit: "s", digits: 3 },
+  inference_single_p50_ms: { label: "Single-Record p50 Latency (ms)", unit: "ms", digits: 4 },
+  inference_batch500_p50_ms: { label: "Batch-500 p50 Latency (ms)", unit: "ms", digits: 3 },
+  attack_f1: { label: "Attack F1-Score (%)", unit: "%", digits: 2, pct: true },
+};
+
+function fmtMeanStd(meanVal: number | undefined, stdVal: number | undefined, digits = 2, isPct = false): string {
+  if (typeof meanVal !== "number" || !Number.isFinite(meanVal)) return "N/A";
+  const mult = isPct ? 100 : 1;
+  const s = typeof stdVal === "number" && Number.isFinite(stdVal) ? stdVal * mult : 0;
+  return `${(meanVal * mult).toFixed(digits)} ± ${s.toFixed(digits)}`;
+}
 
 function fmtPct(val: number | undefined | null): string {
   if (typeof val !== "number" || !Number.isFinite(val)) return "N/A";
@@ -47,6 +87,8 @@ export function OverviewPage({
 }: OverviewPageProps) {
   const [modelsData, setModelsData] = useState<ModelsListResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MetricsOverviewResponse | null>(null);
+  const [efficiencyData, setEfficiencyData] = useState<MetricsEfficiencyResponse | null>(null);
+  const [effError, setEffError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const overviewCtrlRef = useRef<AbortController | null>(null);
@@ -59,6 +101,11 @@ export function OverviewPage({
     key: "f1_score",
     asc: false,
   });
+  const [effSort, setEffSort] = useState<{ key: EffSortKey; asc: boolean }>({
+    key: "attack_f1",
+    asc: false,
+  });
+  const [effChartMetric, setEffChartMetric] = useState<EffChartMetric>("serialized_model_size_kb");
 
   const loadOverview = useCallback(() => {
     if (overviewCtrlRef.current) {
@@ -68,15 +115,31 @@ export function OverviewPage({
     overviewCtrlRef.current = controller;
     setLoading(true);
     setError(null);
+    setEffError(null);
 
     Promise.all([
       apiClient.getModels(controller.signal),
       apiClient.getMetricsOverview(controller.signal),
+      apiClient
+        .getMetricsEfficiency(controller.signal)
+        .then((res) => ({ ok: true as const, data: res }))
+        .catch((err: unknown) => ({ ok: false as const, err })),
     ])
-      .then(([modelsRes, metricsRes]) => {
+      .then(([modelsRes, metricsRes, effRes]) => {
         if (controller.signal.aborted) return;
         setModelsData(modelsRes);
         setMetricsData(metricsRes);
+        if (effRes.ok) {
+          setEfficiencyData(effRes.data);
+          setEffError(null);
+        } else {
+          setEfficiencyData(null);
+          setEffError(
+            effRes.err instanceof ApiError
+              ? effRes.err.detailText
+              : "Efficiency benchmark metrics not available."
+          );
+        }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -152,6 +215,19 @@ export function OverviewPage({
       return asc ? va - vb : vb - va;
     });
   }, [metricsData?.comparative_experiments, expSort]);
+
+  const sortedEffModels = useMemo(() => {
+    const rows = efficiencyData?.models ?? [];
+    const { key, asc } = effSort;
+    return [...rows].sort((a, b) => {
+      if (key === "model") {
+        return asc ? a.model.localeCompare(b.model) : b.model.localeCompare(a.model);
+      }
+      const va = a.metrics?.[key]?.mean ?? -Infinity;
+      const vb = b.metrics?.[key]?.mean ?? -Infinity;
+      return asc ? va - vb : vb - va;
+    });
+  }, [efficiencyData?.models, effSort]);
 
   if (loading) {
     return (
@@ -268,6 +344,35 @@ export function OverviewPage({
   const toggleExpSort = (key: ExpSortKey) => {
     setExpSort((prev) => ({ key, asc: prev.key === key ? !prev.asc : false }));
   };
+
+  const toggleEffSort = (key: EffSortKey) => {
+    setEffSort((prev) => ({ key, asc: prev.key === key ? !prev.asc : false }));
+  };
+
+  const effMeta = EFF_METRIC_META[effChartMetric];
+  const effBarItems = (efficiencyData?.models ?? []).map((entry) => {
+    const rawMean = entry.metrics?.[effChartMetric]?.mean ?? 0;
+    const val = effMeta.pct ? rawMean * 100 : rawMean;
+    const color =
+      entry.model === "LightGBM"
+        ? "#22d3ee"
+        : entry.model === "XGBoost"
+          ? "#22c55e"
+          : entry.model === "RandomForest"
+            ? "#f59e0b"
+            : entry.model === "ExtraTrees"
+              ? "#a855f7"
+              : "#94a3b8";
+    return {
+      label: entry.model,
+      value: val,
+      displayValue: `${val.toFixed(effMeta.digits)} ${effMeta.unit}`,
+      color,
+    };
+  });
+  const effMaxVal = effMeta.pct
+    ? 100
+    : effBarItems.reduce((m, item) => Math.max(m, item.value || 0), 0.0001);
 
   return (
     <>
@@ -655,6 +760,181 @@ export function OverviewPage({
               "No formal end-to-end Differential Privacy guarantee is claimed."}
           </span>
         </div>
+      </section>
+
+      {/* Step 1: Comparative Model Efficiency Benchmark */}
+      <section className="card" aria-label="Efficiency Benchmark">
+        <div className="card-header-row">
+          <h2 className="section-title" style={{ margin: 0 }}>
+            Efficiency Benchmark (WUSTL-EHMS-2020, 5 Seeds, Mean ± Std)
+          </h2>
+          <div className="btn-row">
+            <label htmlFor="eff-chart-metric" className="muted-text" style={{ fontSize: 11.5 }}>
+              Bar Chart Metric:
+            </label>
+            <select
+              id="eff-chart-metric"
+              value={effChartMetric}
+              onChange={(e) => setEffChartMetric(e.target.value as EffChartMetric)}
+              style={{
+                minHeight: 28,
+                padding: "2px 8px",
+                background: "var(--color-surface-elevated)",
+                color: "var(--color-text-primary)",
+                border: "1px solid var(--color-border-strong)",
+                borderRadius: "var(--radius-sm)",
+                fontSize: 12,
+              }}
+            >
+              {Object.entries(EFF_METRIC_META).map(([k, info]) => (
+                <option key={k} value={k}>
+                  {info.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {!efficiencyData ? (
+          <p className="muted-text">
+            {effError ?? "Run benchmarks/model_efficiency.py to populate GET /metrics/efficiency."}
+          </p>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("model")}>
+                        Model <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className="sort-btn"
+                        onClick={() => toggleEffSort("serialized_model_size_kb")}
+                      >
+                        Size (KB) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("peak_rss_mb")}>
+                        Peak RSS (MB) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("training_time_sec")}>
+                        Fit Time (s) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className="sort-btn"
+                        onClick={() => toggleEffSort("inference_single_p50_ms")}
+                      >
+                        1-Rec p50 / p95 (ms) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button
+                        type="button"
+                        className="sort-btn"
+                        onClick={() => toggleEffSort("inference_batch500_p50_ms")}
+                      >
+                        Batch-500 p50 / p95 (ms) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("accuracy")}>
+                        Accuracy (%) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("attack_f1")}>
+                        Attack F1 (%) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("roc_auc")}>
+                        ROC-AUC <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
+                      <button type="button" className="sort-btn" onClick={() => toggleEffSort("pr_auc")}>
+                        PR-AUC <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedEffModels.map((entry) => {
+                    const m = entry.metrics;
+                    return (
+                      <tr key={entry.model}>
+                        <td className="mono" style={{ fontWeight: 600 }}>
+                          {entry.model}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(
+                            m.serialized_model_size_kb?.mean,
+                            m.serialized_model_size_kb?.std,
+                            1
+                          )}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(m.peak_rss_mb?.mean, m.peak_rss_mb?.std, 1)}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(m.training_time_sec?.mean, m.training_time_sec?.std, 3)}
+                        </td>
+                        <td className="mono">
+                          {fmtNum(m.inference_single_p50_ms?.mean, 4)} /{" "}
+                          {fmtNum(m.inference_single_p95_ms?.mean, 4)}
+                        </td>
+                        <td className="mono">
+                          {fmtNum(m.inference_batch500_p50_ms?.mean, 3)} /{" "}
+                          {fmtNum(m.inference_batch500_p95_ms?.mean, 3)}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(m.accuracy?.mean, m.accuracy?.std, 2, true)}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(m.attack_f1?.mean, m.attack_f1?.std, 2, true)}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(m.roc_auc?.mean, m.roc_auc?.std, 4)}
+                        </td>
+                        <td className="mono">
+                          {fmtMeanStd(m.pr_auc?.mean, m.pr_auc?.std, 4)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <MetricComparisonChart
+              title={`Efficiency Benchmark Bar Chart — ${effMeta.label}`}
+              subtitle={`Source: ${efficiencyData.source_file} (${efficiencyData.measurement_methodology?.n_jobs === 1 ? "single-thread CPU n_jobs=1" : "measured subprocesses"})`}
+              items={effBarItems}
+              maxValue={effMaxVal}
+            />
+
+            {efficiencyData.honesty_observations?.length > 0 && (
+              <div className="scope-strip" role="note">
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {efficiencyData.honesty_observations.map((obs, idx) => (
+                    <li key={idx}>{obs}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
       </section>
     </>
   );

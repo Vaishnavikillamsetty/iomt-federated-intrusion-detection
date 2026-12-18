@@ -18,6 +18,7 @@ METRICS_FILES: Dict[str, str] = {
     "stage1b_feasibility": "results/metrics/stage1b_feasibility_results.json",
     "privacy_utility_tradeoff": "results/metrics/privacy_utility_tradeoff.json",
 }
+EFFICIENCY_METRICS_FILE = "results/model_efficiency.json"
 
 
 class MetricsService:
@@ -26,6 +27,7 @@ class MetricsService:
     def __init__(self, project_root: Optional[Path] = None):
         self.project_root = Path(project_root) if project_root else PROJECT_ROOT
         self._raw_cache: Dict[str, Dict[str, Any]] = {}
+        self._efficiency_cache: Optional[Dict[str, Any]] = None
         self._load_all_read_only()
 
     def _load_all_read_only(self) -> None:
@@ -38,6 +40,27 @@ class MetricsService:
             with open(full_path, "r", encoding="utf-8") as f:
                 loaded[key] = json.load(f)
         self._raw_cache = loaded
+
+        eff_path = self.project_root / EFFICIENCY_METRICS_FILE
+        if eff_path.exists():
+            with open(eff_path, "r", encoding="utf-8") as f:
+                self._efficiency_cache = json.load(f)
+        else:
+            self._efficiency_cache = None
+
+    def get_efficiency(self) -> Dict[str, Any]:
+        """Returns cached comparative efficiency benchmark metrics from results/model_efficiency.json."""
+        if self._efficiency_cache is None:
+            eff_path = self.project_root / EFFICIENCY_METRICS_FILE
+            if not eff_path.exists():
+                raise FileNotFoundError(
+                    f"Model efficiency benchmark artifact not found at {EFFICIENCY_METRICS_FILE}."
+                )
+            with open(eff_path, "r", encoding="utf-8") as f:
+                self._efficiency_cache = json.load(f)
+        payload = deepcopy(self._efficiency_cache)
+        payload["source_file"] = EFFICIENCY_METRICS_FILE
+        return payload
 
     def get_overview(self) -> Dict[str, Any]:
         """Returns consolidated read-only metrics overview across Phases 3, 4, and 5."""

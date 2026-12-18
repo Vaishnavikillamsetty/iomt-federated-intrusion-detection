@@ -202,6 +202,31 @@ export interface MetricsOverviewResponse {
   scientific_disclaimers: string[];
 }
 
+export interface EfficiencyStatEntry {
+  mean: number;
+  std: number;
+  values?: number[];
+}
+
+export interface EfficiencyModelEntry {
+  model: string;
+  num_seeds: number;
+  seeds: number[];
+  native_model_size_kb?: EfficiencyStatEntry | null;
+  metrics: Record<string, EfficiencyStatEntry>;
+}
+
+export interface MetricsEfficiencyResponse {
+  success: boolean;
+  source_file: string;
+  benchmark_name: string;
+  dataset: string;
+  split_protocol: Record<string, unknown>;
+  measurement_methodology: Record<string, unknown>;
+  models: EfficiencyModelEntry[];
+  honesty_observations: string[];
+}
+
 export interface SinglePredictionRequest {
   model_id: ModelId;
   input_mode: InputMode;

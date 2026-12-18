@@ -62,6 +62,37 @@ class MetricsOverviewResponse(BaseModel):
     scientific_disclaimers: List[str]
 
 
+class EfficiencyStatEntry(BaseModel):
+    """Mean, standard deviation, and per-seed measurements for a benchmark metric."""
+
+    mean: float
+    std: float
+    values: Optional[List[float]] = None
+
+
+class EfficiencyModelEntry(BaseModel):
+    """Aggregated 5-seed benchmark entry for one tree classifier."""
+
+    model: str
+    num_seeds: int
+    seeds: List[int]
+    native_model_size_kb: Optional[EfficiencyStatEntry] = None
+    metrics: Dict[str, EfficiencyStatEntry]
+
+
+class MetricsEfficiencyResponse(BaseModel):
+    """Read-only comparative tree-model efficiency and accuracy benchmark response."""
+
+    success: bool = True
+    source_file: str
+    benchmark_name: str
+    dataset: str
+    split_protocol: Dict[str, Any]
+    measurement_methodology: Dict[str, Any]
+    models: List[EfficiencyModelEntry]
+    honesty_observations: List[str]
+
+
 class SystemMonitoringResponse(BaseModel):
     """Host/application-machine CPU, memory, and uptime measurements via psutil."""
 

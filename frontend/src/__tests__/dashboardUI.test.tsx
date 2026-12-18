@@ -171,6 +171,53 @@ function mockOverviewApis() {
     },
     scientific_disclaimers: [],
   });
+  vi.spyOn(apiClient, "getMetricsEfficiency").mockResolvedValue({
+    success: true,
+    source_file: "results/model_efficiency.json",
+    benchmark_name: "WUSTL-EHMS-2020 Tree Model Efficiency & Accuracy Benchmark",
+    dataset: "WUSTL-EHMS-2020",
+    split_protocol: { num_features: 31 },
+    measurement_methodology: { n_jobs: 1 },
+    models: [
+      {
+        model: "LightGBM",
+        num_seeds: 5,
+        seeds: [42, 43, 44, 45, 46],
+        metrics: {
+          serialized_model_size_kb: { mean: 420.5, std: 12.1 },
+          peak_rss_mb: { mean: 145.2, std: 2.3 },
+          training_time_sec: { mean: 0.421, std: 0.03 },
+          inference_single_p50_ms: { mean: 0.1812, std: 0.01 },
+          inference_single_p95_ms: { mean: 0.2511, std: 0.02 },
+          inference_batch500_p50_ms: { mean: 1.24, std: 0.05 },
+          inference_batch500_p95_ms: { mean: 1.56, std: 0.08 },
+          accuracy: { mean: 0.9715, std: 0.001 },
+          attack_f1: { mean: 0.888, std: 0.004 },
+          roc_auc: { mean: 0.988, std: 0.002 },
+          pr_auc: { mean: 0.957, std: 0.003 },
+        },
+      },
+      {
+        model: "DecisionTree",
+        num_seeds: 5,
+        seeds: [42, 43, 44, 45, 46],
+        metrics: {
+          serialized_model_size_kb: { mean: 87.3, std: 1.1 },
+          peak_rss_mb: { mean: 139.9, std: 1.0 },
+          training_time_sec: { mean: 0.794, std: 0.02 },
+          inference_single_p50_ms: { mean: 0.5062, std: 0.01 },
+          inference_single_p95_ms: { mean: 0.8816, std: 0.03 },
+          inference_batch500_p50_ms: { mean: 0.807, std: 0.02 },
+          inference_batch500_p95_ms: { mean: 1.178, std: 0.04 },
+          accuracy: { mean: 0.9476, std: 0.002 },
+          attack_f1: { mean: 0.7967, std: 0.005 },
+          roc_auc: { mean: 0.8925, std: 0.003 },
+          pr_auc: { mean: 0.6578, std: 0.004 },
+        },
+      },
+    ],
+    honesty_observations: ["DecisionTree had smaller joblib artifact than LightGBM."],
+  });
 }
 
 function mockIdleReplayApis() {
@@ -300,6 +347,33 @@ describe("Dashboard UI & Replay Lifecycle", () => {
       1
     );
     expect(screen.getByText(/no multi-round loss\/accuracy convergence history exists/i)).toBeTruthy();
+  });
+
+  it("renders Efficiency Benchmark table, switches bar chart metric, and shows honesty notes", async () => {
+    mockAuthenticatedSession("viewer");
+    mockOverviewApis();
+
+    render(<App initialPath="/overview" />);
+    await waitFor(() =>
+      expect(screen.getByText(/Efficiency Benchmark \(WUSTL-EHMS-2020, 5 Seeds, Mean ± Std\)/i)).toBeTruthy()
+    );
+    expect(screen.getAllByText("LightGBM").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("DecisionTree").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/DecisionTree had smaller joblib artifact than LightGBM/i)).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: /Efficiency Benchmark Bar Chart — Serialized Model Size \(KB\)/i,
+      })
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Bar Chart Metric:/i), {
+      target: { value: "peak_rss_mb" },
+    });
+    expect(
+      screen.getByRole("heading", {
+        name: /Efficiency Benchmark Bar Chart — Peak Process RSS RAM \(MB\)/i,
+      })
+    ).toBeTruthy();
   });
 
   it("resumes polling on initial load when replay is running, escapes XSS payloads, and separates counters", async () => {
