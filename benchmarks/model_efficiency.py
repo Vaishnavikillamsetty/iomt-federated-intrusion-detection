@@ -14,6 +14,7 @@ Outputs:
 
 import argparse
 import csv
+import gc
 import json
 import os
 from pathlib import Path
@@ -81,6 +82,58 @@ def load_wustl_benchmark_split(
         random_state=SPLIT_RANDOM_STATE,
     )
     return X_tr, y_tr, X_val, y_val, X_test, y_test, feature_cols
+
+
+def run_load_memory_worker(artifact_path: Path, project_root: Path = PROJECT_ROOT) -> Dict[str, float]:
+    """
+    Measures model-only memory in a clean subprocess with ML runtimes pre-imported:
+    1) model_load_rss_delta_mb: process RSS delta across joblib.load(artifact_path)
+    2) inference_tracemalloc_peak_mb: peak Python allocations during single + batch-500 inference
+    3) model_only_memory_mb: model_load_rss_delta_mb + inference_tracemalloc_peak_mb
+    """
+    # Force-import estimator modules up front so one-time C++/Python library loading
+    # is excluded from the model artifact RSS delta.
+    _ = (
+        lgb.LGBMClassifier,
+        xgb.XGBClassifier,
+        RandomForestClassifier,
+        ExtraTreesClassifier,
+        DecisionTreeClassifier,
+    )
+    fnames_path = project_root / "dataset" / "processed" / "feature_names.json"
+    with open(fnames_path, "r", encoding="utf-8") as f:
+        feature_cols = list(json.load(f)["features"])
+    test_df = pd.read_csv(project_root / "dataset" / "processed" / "test.csv")
+    X_batch = np.array(
+        test_df[feature_cols].iloc[:BATCH_LATENCY_SIZE].to_numpy(dtype=np.float64, copy=True),
+        copy=True,
+    )
+    del test_df
+    gc.collect()
+
+    proc = psutil.Process(os.getpid())
+    rss_before_load = int(proc.memory_info().rss)
+    loaded_clf = joblib.load(artifact_path)
+    gc.collect()
+    rss_after_load = int(proc.memory_info().rss)
+    model_load_rss_delta_mb = float(max(0, rss_after_load - rss_before_load) / (1024.0 * 1024.0))
+
+    tracemalloc.start()
+    try:
+        for i in range(50):
+            _ = loaded_clf.predict_proba(X_batch[i : i + 1])
+        for _ in range(10):
+            _ = loaded_clf.predict_proba(X_batch)
+        _, infer_peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    inference_tracemalloc_peak_mb = float(infer_peak_bytes / (1024.0 * 1024.0))
+    return {
+        "model_load_rss_delta_mb": model_load_rss_delta_mb,
+        "inference_tracemalloc_peak_mb": inference_tracemalloc_peak_mb,
+        "model_only_memory_mb": float(model_load_rss_delta_mb + inference_tracemalloc_peak_mb),
+    }
 
 
 def _build_and_fit_model(
@@ -230,6 +283,24 @@ def run_single_trial(model_name: str, seed: int, project_root: Path = PROJECT_RO
             clf.save_model(str(ubj_file))
             native_size_kb = float(ubj_file.stat().st_size / 1024.0)
 
+        load_proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve()),
+                "--load-worker",
+                "--artifact-path",
+                str(joblib_file),
+                "--project-root",
+                str(project_root),
+            ],
+            cwd=str(project_root),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        load_line = [ln for ln in load_proc.stdout.splitlines() if ln.startswith("LOAD_MEM_RESULT:")][-1]
+        load_mem = json.loads(load_line.split("LOAD_MEM_RESULT:", 1)[1])
+
     # Warmup inference paths
     for i in range(20):
         _ = clf.predict_proba(X_test[i : i + 1])
@@ -265,6 +336,9 @@ def run_single_trial(model_name: str, seed: int, project_root: Path = PROJECT_RO
         "seed": int(seed),
         "serialized_model_size_kb": serialized_size_kb,
         "native_model_size_kb": native_size_kb,
+        "model_only_memory_mb": load_mem["model_only_memory_mb"],
+        "model_load_rss_delta_mb": load_mem["model_load_rss_delta_mb"],
+        "inference_tracemalloc_peak_mb": load_mem["inference_tracemalloc_peak_mb"],
         "peak_rss_mb": float(peak_rss / (1024.0 * 1024.0)),
         "peak_training_ram_delta_mb": float(max(0, peak_rss - rss_before) / (1024.0 * 1024.0)),
         "peak_tracemalloc_mb": float(tracemalloc_peak_bytes / (1024.0 * 1024.0)),
@@ -286,6 +360,9 @@ def _aggregate_trials(model_name: str, trials: List[Dict[str, Any]]) -> Dict[str
     """Computes mean and sample std (ddof=1) across 5 seeds for one model."""
     metric_keys = [
         "serialized_model_size_kb",
+        "model_only_memory_mb",
+        "model_load_rss_delta_mb",
+        "inference_tracemalloc_peak_mb",
         "peak_rss_mb",
         "peak_training_ram_delta_mb",
         "peak_tracemalloc_mb",
@@ -359,7 +436,9 @@ def run_benchmark(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]:
             trials.append(trial)
             print(
                 f"  seed={seed} | size={trial['serialized_model_size_kb']:.1f} KB | "
-                f"RSS={trial['peak_rss_mb']:.1f} MB (+{trial['peak_training_ram_delta_mb']:.1f} MB) | "
+                f"model_mem={trial['model_only_memory_mb']:.2f} MB "
+                f"(load_dRSS={trial['model_load_rss_delta_mb']:.2f}, infer_tm={trial['inference_tracemalloc_peak_mb']:.2f}) | "
+                f"RSS={trial['peak_rss_mb']:.1f} MB | "
                 f"fit={trial['training_time_sec']:.3f}s | "
                 f"1rec_p50={trial['inference_single_p50_ms']:.3f}ms | "
                 f"b500_p50={trial['inference_batch500_p50_ms']:.3f}ms | "
@@ -378,14 +457,22 @@ def run_benchmark(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]:
         f"({lgb_entry['serialized_model_size_kb']['mean']:.2f} KB)."
     )
 
+    min_model_mem = min(all_summaries, key=lambda m: m["metrics"]["model_only_memory_mb"]["mean"])
+    observations.append(
+        f"Lowest model-only memory (load RSS delta + inference tracemalloc peak): {min_model_mem['model']} "
+        f"({min_model_mem['metrics']['model_only_memory_mb']['mean']:.3f} MB: load_delta="
+        f"{min_model_mem['metrics']['model_load_rss_delta_mb']['mean']:.3f} MB + infer_tm="
+        f"{min_model_mem['metrics']['inference_tracemalloc_peak_mb']['mean']:.3f} MB) vs. LightGBM "
+        f"({lgb_entry['model_only_memory_mb']['mean']:.3f} MB: load_delta="
+        f"{lgb_entry['model_load_rss_delta_mb']['mean']:.3f} MB + infer_tm="
+        f"{lgb_entry['inference_tracemalloc_peak_mb']['mean']:.3f} MB)."
+    )
+
     min_rss = min(all_summaries, key=lambda m: m["metrics"]["peak_rss_mb"]["mean"])
     observations.append(
-        f"Lowest peak process RSS during training: {min_rss['model']} "
+        f"Lowest total peak process RSS during training (includes ~140 MB Python/runtime baseline): {min_rss['model']} "
         f"({min_rss['metrics']['peak_rss_mb']['mean']:.2f} MB) vs. LightGBM "
-        f"({lgb_entry['peak_rss_mb']['mean']:.2f} MB); lowest Python tracemalloc peak: "
-        f"{min(all_summaries, key=lambda m: m['metrics']['peak_tracemalloc_mb']['mean'])['model']} "
-        f"({min(m['metrics']['peak_tracemalloc_mb']['mean'] for m in all_summaries):.3f} MB vs. "
-        f"LightGBM {lgb_entry['peak_tracemalloc_mb']['mean']:.3f} MB)."
+        f"({lgb_entry['peak_rss_mb']['mean']:.2f} MB)."
     )
 
     min_single = min(all_summaries, key=lambda m: m["metrics"]["inference_single_p50_ms"]["mean"])
@@ -426,8 +513,9 @@ def run_benchmark(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]:
             "n_jobs": 1,
             "serialized_format": "joblib (uncompressed compress=0)",
             "memory_note": (
-                "peak_rss_mb and peak_training_ram_delta_mb track OS process RSS via psutil (captures C/C++ heap); "
-                "peak_tracemalloc_mb tracks Python allocations only."
+                "model_only_memory_mb = model_load_rss_delta_mb (RSS delta across joblib.load in a clean subprocess "
+                "with libraries pre-imported) + inference_tracemalloc_peak_mb (tracemalloc peak during single + batch-500 inference). "
+                "peak_rss_mb tracks full OS process RSS during training (includes ~140 MB Python/runtime baseline)."
             ),
             "single_record_runs": N_SINGLE_LATENCY_RUNS,
             "batch500_runs": N_BATCH500_LATENCY_RUNS,
@@ -449,6 +537,12 @@ def run_benchmark(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]:
         "num_seeds",
         "serialized_model_size_kb_mean",
         "serialized_model_size_kb_std",
+        "model_only_memory_mb_mean",
+        "model_only_memory_mb_std",
+        "model_load_rss_delta_mb_mean",
+        "model_load_rss_delta_mb_std",
+        "inference_tracemalloc_peak_mb_mean",
+        "inference_tracemalloc_peak_mb_std",
         "peak_rss_mb_mean",
         "peak_rss_mb_std",
         "peak_training_ram_delta_mb_mean",
@@ -501,10 +595,19 @@ def run_benchmark(project_root: Path = PROJECT_ROOT) -> Dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark LightGBM vs standard tree models on WUSTL-EHMS-2020.")
     parser.add_argument("--worker", action="store_true", help="Internal flag to run a single isolated trial.")
+    parser.add_argument("--load-worker", action="store_true", help="Internal flag to measure clean model-load RSS + inference tracemalloc.")
+    parser.add_argument("--artifact-path", type=str, help="Serialized joblib artifact path for --load-worker.")
     parser.add_argument("--model", type=str, help="Model name when --worker is specified.")
     parser.add_argument("--seed", type=int, help="Random seed when --worker is specified.")
     parser.add_argument("--project-root", type=str, default=str(PROJECT_ROOT))
     args = parser.parse_args()
+
+    if args.load_worker:
+        if not args.artifact_path:
+            parser.error("--load-worker requires --artifact-path")
+        mem_res = run_load_memory_worker(Path(args.artifact_path), Path(args.project_root))
+        print("LOAD_MEM_RESULT:" + json.dumps(mem_res))
+        return
 
     if args.worker:
         if not args.model or args.seed is None:

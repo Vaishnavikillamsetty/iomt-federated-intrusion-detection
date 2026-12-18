@@ -185,6 +185,9 @@ function mockOverviewApis() {
         seeds: [42, 43, 44, 45, 46],
         metrics: {
           serialized_model_size_kb: { mean: 420.5, std: 12.1 },
+          model_only_memory_mb: { mean: 5.43, std: 0.12 },
+          model_load_rss_delta_mb: { mean: 3.53, std: 0.10 },
+          inference_tracemalloc_peak_mb: { mean: 1.90, std: 0.02 },
           peak_rss_mb: { mean: 145.2, std: 2.3 },
           training_time_sec: { mean: 0.421, std: 0.03 },
           inference_single_p50_ms: { mean: 0.1812, std: 0.01 },
@@ -203,6 +206,9 @@ function mockOverviewApis() {
         seeds: [42, 43, 44, 45, 46],
         metrics: {
           serialized_model_size_kb: { mean: 87.3, std: 1.1 },
+          model_only_memory_mb: { mean: 0.42, std: 0.05 },
+          model_load_rss_delta_mb: { mean: 0.21, std: 0.04 },
+          inference_tracemalloc_peak_mb: { mean: 0.21, std: 0.01 },
           peak_rss_mb: { mean: 139.9, std: 1.0 },
           training_time_sec: { mean: 0.794, std: 0.02 },
           inference_single_p50_ms: { mean: 0.5062, std: 0.01 },
@@ -360,9 +366,11 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     expect(screen.getAllByText("LightGBM").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("DecisionTree").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/DecisionTree had smaller joblib artifact than LightGBM/i)).toBeTruthy();
+    expect(screen.getByText(/Model-Only Mem \(MB\)/i)).toBeTruthy();
+    expect(screen.getByText(/ΔRSS 3\.53 \+ TM 1\.90/i)).toBeTruthy();
     expect(
       screen.getByRole("heading", {
-        name: /Efficiency Benchmark Bar Chart — Serialized Model Size \(KB\)/i,
+        name: /Efficiency Benchmark Bar Chart — Model-Only Memory \(Load ΔRSS \+ Infer Tracemalloc MB\)/i,
       })
     ).toBeTruthy();
 
@@ -371,7 +379,7 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     });
     expect(
       screen.getByRole("heading", {
-        name: /Efficiency Benchmark Bar Chart — Peak Process RSS RAM \(MB\)/i,
+        name: /Efficiency Benchmark Bar Chart — Peak Process RSS RAM \(MB, incl\. runtime\)/i,
       })
     ).toBeTruthy();
   });

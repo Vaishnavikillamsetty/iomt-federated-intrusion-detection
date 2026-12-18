@@ -36,6 +36,7 @@ type ExpSortKey = "name" | "num_features" | "accuracy" | "f1_score" | "roc_auc" 
 type EffSortKey =
   | "model"
   | "serialized_model_size_kb"
+  | "model_only_memory_mb"
   | "peak_rss_mb"
   | "training_time_sec"
   | "inference_single_p50_ms"
@@ -46,6 +47,9 @@ type EffSortKey =
   | "pr_auc";
 
 type EffChartMetric =
+  | "model_only_memory_mb"
+  | "model_load_rss_delta_mb"
+  | "inference_tracemalloc_peak_mb"
   | "serialized_model_size_kb"
   | "peak_rss_mb"
   | "training_time_sec"
@@ -54,8 +58,11 @@ type EffChartMetric =
   | "attack_f1";
 
 const EFF_METRIC_META: Record<EffChartMetric, { label: string; unit: string; digits: number; pct?: boolean }> = {
+  model_only_memory_mb: { label: "Model-Only Memory (Load ΔRSS + Infer Tracemalloc MB)", unit: "MB", digits: 3 },
+  model_load_rss_delta_mb: { label: "Model Load RSS Delta (MB)", unit: "MB", digits: 3 },
+  inference_tracemalloc_peak_mb: { label: "Inference Tracemalloc Peak (MB)", unit: "MB", digits: 3 },
   serialized_model_size_kb: { label: "Serialized Model Size (KB)", unit: "KB", digits: 1 },
-  peak_rss_mb: { label: "Peak Process RSS RAM (MB)", unit: "MB", digits: 1 },
+  peak_rss_mb: { label: "Peak Process RSS RAM (MB, incl. runtime)", unit: "MB", digits: 1 },
   training_time_sec: { label: "Training Time (s)", unit: "s", digits: 3 },
   inference_single_p50_ms: { label: "Single-Record p50 Latency (ms)", unit: "ms", digits: 4 },
   inference_batch500_p50_ms: { label: "Batch-500 p50 Latency (ms)", unit: "ms", digits: 3 },
@@ -105,7 +112,7 @@ export function OverviewPage({
     key: "attack_f1",
     asc: false,
   });
-  const [effChartMetric, setEffChartMetric] = useState<EffChartMetric>("serialized_model_size_kb");
+  const [effChartMetric, setEffChartMetric] = useState<EffChartMetric>("model_only_memory_mb");
 
   const loadOverview = useCallback(() => {
     if (overviewCtrlRef.current) {
@@ -820,6 +827,15 @@ export function OverviewPage({
                       </button>
                     </th>
                     <th scope="col">
+                      <button
+                        type="button"
+                        className="sort-btn"
+                        onClick={() => toggleEffSort("model_only_memory_mb")}
+                      >
+                        Model-Only Mem (MB) <ArrowUpDown size={11} aria-hidden="true" />
+                      </button>
+                    </th>
+                    <th scope="col">
                       <button type="button" className="sort-btn" onClick={() => toggleEffSort("peak_rss_mb")}>
                         Peak RSS (MB) <ArrowUpDown size={11} aria-hidden="true" />
                       </button>
@@ -883,6 +899,13 @@ export function OverviewPage({
                             m.serialized_model_size_kb?.std,
                             1
                           )}
+                        </td>
+                        <td className="mono">
+                          <div>{fmtMeanStd(m.model_only_memory_mb?.mean, m.model_only_memory_mb?.std, 2)}</div>
+                          <div className="muted-text" style={{ fontSize: 10.5 }}>
+                            ΔRSS {fmtNum(m.model_load_rss_delta_mb?.mean, 2)} + TM{" "}
+                            {fmtNum(m.inference_tracemalloc_peak_mb?.mean, 2)}
+                          </div>
                         </td>
                         <td className="mono">
                           {fmtMeanStd(m.peak_rss_mb?.mean, m.peak_rss_mb?.std, 1)}

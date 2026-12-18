@@ -206,6 +206,13 @@ def run_all_http_tests():
         for item in eff["models"]:
             assert item["num_seeds"] == 5
             assert set(item["seeds"]) == {42, 43, 44, 45, 46}
+            for key in (
+                "model_only_memory_mb",
+                "model_load_rss_delta_mb",
+                "inference_tracemalloc_peak_mb",
+                "peak_rss_mb",
+            ):
+                assert key in item["metrics"], f"Missing {key} in efficiency response"
         assert len(eff["honesty_observations"]) >= 1
         print("[PASS] H03b: GET /metrics/efficiency returned 5-model x 5-seed benchmark results")
 
