@@ -1,7 +1,7 @@
 """
-Pydantic request and response schemas for prediction endpoints (Phase 6, Step 2).
-Enforces explicit model_id, explicit input_mode, bounded batch size (<= 500),
-and rejects non-finite numeric values (NaN / Inf).
+Pydantic request and response schemas for prediction endpoints.
+Supports backward-compatible WUSTL model IDs plus dataset-prefixed binary and
+multi-class model IDs across WUSTL-EHMS-2020, ECU-IoHT, and CICIoMT2024.
 """
 
 import math
@@ -10,12 +10,39 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 ModelIdLiteral = Literal[
+    # Backward-compatible canonical WUSTL-EHMS-2020 identifiers
+    "centralized_baseline",
+    "federated_iid",
+    "federated_non_iid",
+    # Dataset-prefixed binary identifiers (Step 2)
+    "wustl_ehms__centralized_baseline",
+    "wustl_ehms__federated_iid",
+    "wustl_ehms__federated_non_iid",
+    "ecu_ioht__centralized_baseline",
+    "ecu_ioht__federated_iid",
+    "ecu_ioht__federated_non_iid",
+    "ciciomt2024__centralized_baseline",
+    "ciciomt2024__federated_iid",
+    "ciciomt2024__federated_non_iid",
+    # Dataset-prefixed multi-class identifiers (Step 2)
+    "wustl_ehms__multiclass__centralized_baseline",
+    "wustl_ehms__multiclass__federated_iid",
+    "wustl_ehms__multiclass__federated_non_iid",
+    "ecu_ioht__multiclass__centralized_baseline",
+    "ecu_ioht__multiclass__federated_iid",
+    "ecu_ioht__multiclass__federated_non_iid",
+    "ciciomt2024__multiclass__centralized_baseline",
+    "ciciomt2024__multiclass__federated_iid",
+    "ciciomt2024__multiclass__federated_non_iid",
+]
+LegacyWustlModelIdLiteral = Literal[
     "centralized_baseline",
     "federated_iid",
     "federated_non_iid",
 ]
 InputModeLiteral = Literal[
     "raw_wustl",
+    "raw_dataset",
     "prescaled_processed",
 ]
 
@@ -42,7 +69,17 @@ def _reject_non_finite_mapping(mapping: Dict[str, Any]) -> Dict[str, Any]:
                 raise ValueError(
                     f"String value in feature '{key}' exceeds maximum length of {MAX_STRING_VALUE_LEN}."
                 )
-            if val.strip().lower() in {"nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}:
+            if val.strip().lower() in {
+                "nan",
+                "+nan",
+                "-nan",
+                "inf",
+                "+inf",
+                "-inf",
+                "infinity",
+                "+infinity",
+                "-infinity",
+            }:
                 raise ValueError(f"Non-finite string value in feature '{key}': {val!r}")
     return mapping
 
@@ -54,17 +91,17 @@ class SinglePredictionRequest(BaseModel):
 
     model_id: ModelIdLiteral = Field(
         ...,
-        description="Authoritative detector model identifier.",
+        description="Detector model identifier (legacy WUSTL ID or dataset-prefixed ID).",
         examples=["federated_iid"],
     )
     input_mode: InputModeLiteral = Field(
         ...,
-        description="Explicit preprocessing mode ('raw_wustl' or 'prescaled_processed').",
+        description="Explicit preprocessing mode ('raw_wustl', 'raw_dataset', or 'prescaled_processed').",
         examples=["raw_wustl"],
     )
     features: Dict[str, Any] = Field(
         ...,
-        description="Feature dictionary containing all 31 required WUSTL-EHMS-2020 features.",
+        description="Feature dictionary matching the target dataset's exact schema.",
     )
 
     @field_validator("features")
@@ -80,12 +117,12 @@ class BatchPredictionRequest(BaseModel):
 
     model_id: ModelIdLiteral = Field(
         ...,
-        description="Authoritative detector model identifier.",
+        description="Detector model identifier (legacy WUSTL ID or dataset-prefixed ID).",
         examples=["federated_non_iid"],
     )
     input_mode: InputModeLiteral = Field(
         ...,
-        description="Explicit preprocessing mode ('raw_wustl' or 'prescaled_processed').",
+        description="Explicit preprocessing mode ('raw_wustl', 'raw_dataset', or 'prescaled_processed').",
         examples=["prescaled_processed"],
     )
     features: List[Dict[str, Any]] = Field(
@@ -112,22 +149,26 @@ class SinglePredictionResponse(BaseModel):
     success: bool = True
     model_id: ModelIdLiteral
     input_mode: InputModeLiteral
-    prediction: Literal["Normal", "Attack"]
-    predicted_label: Literal[0, 1]
+    dataset_id: str = "wustl_ehms"
+    task_type: Literal["binary", "multiclass"] = "binary"
+    prediction: str
+    predicted_label: int = Field(..., ge=0)
     is_intrusion: bool
     attack_probability: float = Field(..., ge=0.0, le=1.0)
     inference_latency_ms: float = Field(..., ge=0.0)
     client_probabilities: Optional[Dict[str, float]] = None
+    class_probabilities: Optional[Dict[str, float]] = None
 
 
 class BatchPredictionItem(BaseModel):
     """Per-record item inside a batch prediction response."""
 
-    prediction: Literal["Normal", "Attack"]
-    predicted_label: Literal[0, 1]
+    prediction: str
+    predicted_label: int = Field(..., ge=0)
     is_intrusion: bool
     attack_probability: float = Field(..., ge=0.0, le=1.0)
     client_probabilities: Optional[Dict[str, float]] = None
+    class_probabilities: Optional[Dict[str, float]] = None
 
 
 class BatchPredictionResponse(BaseModel):
@@ -136,6 +177,8 @@ class BatchPredictionResponse(BaseModel):
     success: bool = True
     model_id: ModelIdLiteral
     input_mode: InputModeLiteral
+    dataset_id: str = "wustl_ehms"
+    task_type: Literal["binary", "multiclass"] = "binary"
     total_records: int = Field(..., ge=1, le=MAX_BATCH_SIZE)
     inference_latency_ms: float = Field(..., ge=0.0)
     latency_ms_per_sample: float = Field(..., ge=0.0)

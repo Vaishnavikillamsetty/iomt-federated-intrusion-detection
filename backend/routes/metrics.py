@@ -6,6 +6,7 @@ from backend.schemas.responses import (
     ErrorResponse,
     MetricsEfficiencyResponse,
     MetricsOverviewResponse,
+    MultiDatasetMetricsResponse,
 )
 from backend.services.auth import require_roles
 
@@ -67,3 +68,35 @@ async def get_metrics_efficiency(request: Request):
         ) from exc
 
     return MetricsEfficiencyResponse(success=True, **efficiency)
+
+
+@router.get(
+    "/metrics/datasets",
+    response_model=MultiDatasetMetricsResponse,
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
+        503: {"model": ErrorResponse, "description": "Multi-dataset evaluation artifacts unavailable"},
+    },
+    summary="Read-only multi-dataset binary & multi-class evaluation metrics",
+)
+async def get_metrics_datasets(request: Request):
+    """Returns Centralized vs Flower IID/Non-IID metrics for WUSTL, ECU-IoHT, and CICIoMT2024."""
+    metrics_service = getattr(request.app.state, "metrics_service", None)
+    if metrics_service is None:
+        detail = getattr(request.app.state, "metrics_load_error", "Metrics service unavailable.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+        )
+
+    try:
+        ds_metrics = await run_in_threadpool(metrics_service.get_datasets_metrics)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    return MultiDatasetMetricsResponse(success=True, **ds_metrics)

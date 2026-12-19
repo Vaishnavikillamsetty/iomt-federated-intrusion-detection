@@ -19,6 +19,7 @@ METRICS_FILES: Dict[str, str] = {
     "privacy_utility_tradeoff": "results/metrics/privacy_utility_tradeoff.json",
 }
 EFFICIENCY_METRICS_FILE = "results/model_efficiency.json"
+DATASETS_OVERVIEW_FILE = "results/metrics/datasets_overview.json"
 
 
 class MetricsService:
@@ -28,6 +29,7 @@ class MetricsService:
         self.project_root = Path(project_root) if project_root else PROJECT_ROOT
         self._raw_cache: Dict[str, Dict[str, Any]] = {}
         self._efficiency_cache: Optional[Dict[str, Any]] = None
+        self._datasets_cache: Optional[Dict[str, Any]] = None
         self._load_all_read_only()
 
     def _load_all_read_only(self) -> None:
@@ -47,6 +49,44 @@ class MetricsService:
                 self._efficiency_cache = json.load(f)
         else:
             self._efficiency_cache = None
+
+        self._datasets_cache = self._load_datasets_if_present()
+
+    def _load_datasets_if_present(self) -> Optional[Dict[str, Any]]:
+        overview_path = self.project_root / DATASETS_OVERVIEW_FILE
+        if not overview_path.exists():
+            return None
+        with open(overview_path, "r", encoding="utf-8") as f:
+            index_data = json.load(f)
+
+        reports: Dict[str, Dict[str, Any]] = {}
+        for entry in index_data.get("datasets", []):
+            did = str(entry.get("dataset_id", ""))
+            rel = str(entry.get("source_file", ""))
+            if not did or not rel:
+                continue
+            ds_path = self.project_root / rel
+            if ds_path.exists():
+                with open(ds_path, "r", encoding="utf-8") as f:
+                    reports[did] = json.load(f)
+
+        return {
+            "source_file": DATASETS_OVERVIEW_FILE,
+            "datasets": index_data.get("datasets", []),
+            "reports": reports,
+            "honesty_notes": index_data.get("honesty_notes", []),
+        }
+
+    def get_datasets_metrics(self) -> Dict[str, Any]:
+        """Returns multi-dataset binary & multiclass evaluation reports."""
+        if self._datasets_cache is None:
+            loaded = self._load_datasets_if_present()
+            if loaded is None:
+                raise FileNotFoundError(
+                    f"Multi-dataset metrics overview not found at {DATASETS_OVERVIEW_FILE}."
+                )
+            self._datasets_cache = loaded
+        return deepcopy(self._datasets_cache)
 
     def get_efficiency(self) -> Dict[str, Any]:
         """Returns cached comparative efficiency benchmark metrics from results/model_efficiency.json."""

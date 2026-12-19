@@ -1,0 +1,24 @@
+{
+  "partition_type": "iid",
+  "task": "multiclass",
+  "num_clients": 3,
+  "client_weights": {
+    "0": 0.3333762455264039,
+    "1": 0.33331187723679806,
+    "2": 0.33331187723679806
+  },
+  "client_sample_counts": {
+    "0": 25896,
+    "1": 25891,
+    "2": 25891
+  },
+  "decision_threshold": null,
+  "class_names": {
+    "0": "No Attack",
+    "1": "Smurf Attack",
+    "2": "DoS Attack",
+    "3": "ARP Spoofing",
+    "4": "Nmap Port Scan"
+  },
+  "communication_kb": 6979.22
+}

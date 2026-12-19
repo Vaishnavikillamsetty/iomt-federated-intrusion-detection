@@ -1,0 +1,24 @@
+{
+  "partition_type": "iid",
+  "task": "multiclass",
+  "num_clients": 3,
+  "client_weights": {
+    "0": 0.3333354945270471,
+    "1": 0.3333322527364765,
+    "2": 0.3333322527364765
+  },
+  "client_sample_counts": {
+    "0": 205649,
+    "1": 205647,
+    "2": 205647
+  },
+  "decision_threshold": null,
+  "class_names": {
+    "0": "Benign",
+    "1": "DDoS_DoS",
+    "2": "Recon",
+    "3": "MitM_Spoofing",
+    "4": "Data_Alteration_Injection"
+  },
+  "communication_kb": 7669.29
+}

@@ -59,12 +59,15 @@ async def predict_single(payload: SinglePredictionRequest, request: Request):
         success=True,
         model_id=result["model_id"],
         input_mode=result["input_mode"],
+        dataset_id=result.get("dataset_id", "wustl_ehms"),
+        task_type=result.get("task_type", "binary"),
         prediction=result["predicted_class"],
         predicted_label=result["predicted_label"],
         is_intrusion=result["is_intrusion"],
         attack_probability=result["attack_probability"],
         inference_latency_ms=result["inference_latency_ms"],
         client_probabilities=result.get("client_probabilities"),
+        class_probabilities=result.get("class_probabilities"),
     )
 
 
@@ -104,6 +107,7 @@ async def predict_batch(payload: BatchPredictionRequest, request: Request):
             is_intrusion=entry["is_intrusion"],
             attack_probability=entry["attack_probability"],
             client_probabilities=entry.get("client_probabilities"),
+            class_probabilities=entry.get("class_probabilities"),
         )
         for entry in result["predictions"]
     ]
@@ -112,6 +116,8 @@ async def predict_batch(payload: BatchPredictionRequest, request: Request):
         success=True,
         model_id=result["model_id"],
         input_mode=result["input_mode"],
+        dataset_id=result.get("dataset_id", "wustl_ehms"),
+        task_type=result.get("task_type", "binary"),
         total_records=result["num_samples"],
         inference_latency_ms=result["inference_latency_ms"],
         latency_ms_per_sample=result["latency_ms_per_sample"],

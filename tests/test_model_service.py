@@ -27,6 +27,7 @@ from backend.services.model_service import (
     MODEL_CENTRALIZED,
     MODEL_FEDERATED_IID,
     MODEL_FEDERATED_NON_IID,
+    MULTI_DATASET_MODEL_IDS,
     SUPPORTED_MODEL_IDS,
     UnifiedModelService,
 )
@@ -54,10 +55,11 @@ def _load_test_df():
 
 
 def test_01_model_loading_and_caching():
-    """1. Verifies all models load from authoritative paths and remain cached across calls."""
+    """1. Verifies legacy and prefixed multi-dataset models load and remain cached."""
     service = UnifiedModelService()
     models_meta = service.list_models()
-    assert set(models_meta.keys()) == set(SUPPORTED_MODEL_IDS)
+    assert set(models_meta.keys()) >= set(SUPPORTED_MODEL_IDS)
+    assert set(models_meta.keys()) >= set(MULTI_DATASET_MODEL_IDS)
 
     assert models_meta[MODEL_CENTRALIZED]["artifact_paths"] == [
         str(PROJECT_ROOT / "models" / "baseline" / "lightgbm_baseline.joblib")
@@ -320,6 +322,32 @@ def test_11_reproducibility_and_phase3_phase4_prediction_parity():
         assert max_p_diff <= 1e-12, f"Probability mismatch vs Phase 4 for {mid}: {max_p_diff}"
 
 
+def test_12_multi_dataset_validation_and_multiclass_inference():
+    """12. Validates dataset-prefixed binary/multiclass inference and rejects mismatched schemas."""
+    service = UnifiedModelService()
+    ds_ecu = json.loads((PROJECT_ROOT / "results" / "metrics" / "datasets" / "ecu_ioht.json").read_text())
+    ds_cic = json.loads((PROJECT_ROOT / "results" / "metrics" / "datasets" / "ciciomt2024.json").read_text())
+
+    ecu_rec = ds_ecu["sample_records"]["attack"]
+    cic_rec = ds_cic["sample_records"]["attack"]
+
+    res_ecu = service.predict_record(ecu_rec, model_id="ecu_ioht__multiclass__federated_iid", input_mode="raw_dataset")
+    assert res_ecu["dataset_id"] == "ecu_ioht"
+    assert res_ecu["task_type"] == "multiclass"
+    assert isinstance(res_ecu["class_probabilities"], dict)
+    assert abs(sum(res_ecu["class_probabilities"].values()) - 1.0) <= 1e-5
+
+    res_cic = service.predict_record(cic_rec, model_id="ciciomt2024__multiclass__federated_non_iid", input_mode="raw_dataset")
+    assert res_cic["dataset_id"] == "ciciomt2024"
+    assert res_cic["task_type"] == "multiclass"
+    assert isinstance(res_cic["class_probabilities"], dict)
+
+    # Cross-dataset feature mismatch & raw_wustl mode misuse must raise ValueError
+    _assert_raises(ValueError, service.predict_record, ecu_rec, model_id="federated_iid", input_mode=INPUT_MODE_PRESCALED)
+    _assert_raises(ValueError, service.predict_record, cic_rec, model_id="ecu_ioht__centralized_baseline", input_mode="raw_dataset")
+    _assert_raises(ValueError, service.predict_record, ecu_rec, model_id="ecu_ioht__centralized_baseline", input_mode=INPUT_MODE_RAW)
+
+
 if __name__ == "__main__":
     tests = [
         ("T01", test_01_model_loading_and_caching),
@@ -332,6 +360,7 @@ if __name__ == "__main__":
         ("T08", test_08_missing_feature_rejection),
         ("T09_T10", test_09_and_10_raw_preprocessing_and_no_double_scaling),
         ("T11", test_11_reproducibility_and_phase3_phase4_prediction_parity),
+        ("T12", test_12_multi_dataset_validation_and_multiclass_inference),
     ]
     for tid, fn in tests:
         fn()

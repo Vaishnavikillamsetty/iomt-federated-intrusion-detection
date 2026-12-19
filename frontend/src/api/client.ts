@@ -10,6 +10,7 @@ import type {
   MetricsEfficiencyResponse,
   MetricsOverviewResponse,
   ModelsListResponse,
+  MultiDatasetMetricsResponse,
   ReplayAlertsResponse,
   ReplayEventsResponse,
   ReplayStartRequest,
@@ -272,6 +273,9 @@ export const apiClient = {
 
   getMetricsEfficiency: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<MetricsEfficiencyResponse>("/metrics/efficiency", { method: "GET", signal }, baseUrl),
+
+  getMetricsDatasets: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<MultiDatasetMetricsResponse>("/metrics/datasets", { method: "GET", signal }, baseUrl),
 
   getSystemMonitoring: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<SystemMonitoringResponse>("/monitoring/system", { method: "GET", signal }, baseUrl),

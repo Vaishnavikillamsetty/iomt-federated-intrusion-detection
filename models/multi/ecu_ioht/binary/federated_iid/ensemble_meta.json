@@ -1,0 +1,21 @@
+{
+  "partition_type": "iid",
+  "task": "binary",
+  "num_clients": 3,
+  "client_weights": {
+    "0": 0.3333762455264039,
+    "1": 0.33331187723679806,
+    "2": 0.33331187723679806
+  },
+  "client_sample_counts": {
+    "0": 25896,
+    "1": 25891,
+    "2": 25891
+  },
+  "decision_threshold": 0.5,
+  "class_names": {
+    "0": "Normal",
+    "1": "Attack"
+  },
+  "communication_kb": 1436.19
+}

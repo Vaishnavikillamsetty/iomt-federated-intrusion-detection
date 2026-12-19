@@ -1,0 +1,21 @@
+{
+  "partition_type": "non_iid_dirichlet_alpha_0.5",
+  "task": "binary",
+  "num_clients": 3,
+  "client_weights": {
+    "0": 0.16275733738773274,
+    "1": 0.32893476382745246,
+    "2": 0.5083078987848149
+  },
+  "client_sample_counts": {
+    "0": 100412,
+    "1": 202934,
+    "2": 313597
+  },
+  "decision_threshold": 0.5,
+  "class_names": {
+    "0": "Normal",
+    "1": "Attack"
+  },
+  "communication_kb": 1534.08
+}

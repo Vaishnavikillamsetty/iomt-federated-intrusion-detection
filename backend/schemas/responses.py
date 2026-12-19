@@ -31,20 +31,25 @@ class ModelMetadata(BaseModel):
 
     model_id: str
     model_type: str
+    dataset_id: str = "wustl_ehms"
+    task_type: str = "binary"
     num_features: int
+    feature_names: Optional[List[str]] = None
+    class_names: Optional[List[str]] = None
     artifact_paths: List[str]
     decision_threshold: Optional[float] = None
     client_weights: Optional[Dict[str, float]] = None
 
 
 class ModelsListResponse(BaseModel):
-    """Catalog of authoritative WUSTL models and expected feature schema."""
+    """Catalog of authoritative WUSTL and multi-dataset models and expected schemas."""
 
     success: bool = True
     models: List[ModelMetadata]
     supported_input_modes: List[str]
     feature_count: int
     feature_names: List[str]
+    dataset_schemas: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
     max_batch_size: int
     excluded_experimental_note: str
 
@@ -91,6 +96,16 @@ class MetricsEfficiencyResponse(BaseModel):
     measurement_methodology: Dict[str, Any]
     models: List[EfficiencyModelEntry]
     honesty_observations: List[str]
+
+
+class MultiDatasetMetricsResponse(BaseModel):
+    """Read-only multi-dataset binary & multi-class Centralized vs Flower FL results."""
+
+    success: bool = True
+    source_file: str
+    datasets: List[Dict[str, Any]]
+    reports: Dict[str, Dict[str, Any]]
+    honesty_notes: List[str]
 
 
 class SystemMonitoringResponse(BaseModel):

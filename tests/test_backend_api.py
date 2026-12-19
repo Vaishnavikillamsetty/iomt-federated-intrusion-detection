@@ -145,7 +145,7 @@ def run_all_http_tests():
         assert h["success"] is True
         assert h["status"] == "healthy"
         assert h["models_loaded"] is True
-        assert set(h["loaded_models"]) == set(SUPPORTED_MODEL_IDS)
+        assert set(h["loaded_models"]) >= set(SUPPORTED_MODEL_IDS)
         assert h["uptime_seconds"] >= 0.0
         print("[PASS] H01: GET /health returned healthy with all 3 cached models")
 
@@ -171,12 +171,17 @@ def run_all_http_tests():
         assert r_models.status_code == 200, r_models.text
         m = r_models.json()
         assert m["success"] is True
-        assert {item["model_id"] for item in m["models"]} == set(SUPPORTED_MODEL_IDS)
+        listed_ids = {item["model_id"] for item in m["models"]}
+        assert listed_ids >= set(SUPPORTED_MODEL_IDS)
+        for prefix in ("wustl_ehms", "ecu_ioht", "ciciomt2024"):
+            assert f"{prefix}__centralized_baseline" in listed_ids
+            assert f"{prefix}__multiclass__federated_iid" in listed_ids
+        assert set(m["dataset_schemas"].keys()) >= {"wustl_ehms", "ecu_ioht", "ciciomt2024"}
         assert m["feature_count"] == 31
         assert m["feature_names"] == feature_names
         assert m["max_batch_size"] == 500
-        assert set(m["supported_input_modes"]) == {INPUT_MODE_RAW, INPUT_MODE_PRESCALED}
-        print("[PASS] H02: GET /models listed all 3 authoritative models and 31 WUSTL features")
+        assert set(m["supported_input_modes"]) >= {INPUT_MODE_RAW, INPUT_MODE_PRESCALED, "raw_dataset"}
+        print("[PASS] H02: GET /models listed WUSTL + prefixed multi-dataset models and schemas")
 
         # 3. Historical metrics endpoint
         r_metrics = http.get(f"{base_url}/metrics/overview", timeout=5.0)
@@ -215,6 +220,44 @@ def run_all_http_tests():
                 assert key in item["metrics"], f"Missing {key} in efficiency response"
         assert len(eff["honesty_observations"]) >= 1
         print("[PASS] H03b: GET /metrics/efficiency returned 5-model x 5-seed benchmark results")
+
+        # 3c. Step 2 multi-dataset evaluation endpoint
+        assert requests.get(f"{base_url}/metrics/datasets", timeout=5.0).status_code == 401
+        r_ds = http.get(f"{base_url}/metrics/datasets", timeout=5.0)
+        assert r_ds.status_code == 200, r_ds.text
+        ds_body = r_ds.json()
+        assert ds_body["success"] is True
+        assert set(ds_body["reports"].keys()) == {"wustl_ehms", "ecu_ioht", "ciciomt2024"}
+        print("[PASS] H03c: GET /metrics/datasets returned WUSTL, ECU-IoHT, and CICIoMT2024 results")
+
+        # 3d. Step 2 per-dataset prediction & feature schema enforcement
+        ecu_atk = ds_body["reports"]["ecu_ioht"]["sample_records"]["attack"]
+        cic_atk = ds_body["reports"]["ciciomt2024"]["sample_records"]["attack"]
+        r_ecu_ok = http.post(
+            f"{base_url}/predict",
+            json={"model_id": "ecu_ioht__multiclass__federated_iid", "input_mode": "raw_dataset", "features": ecu_atk},
+            timeout=5.0,
+        )
+        assert r_ecu_ok.status_code == 200, r_ecu_ok.text
+        assert r_ecu_ok.json()["dataset_id"] == "ecu_ioht"
+        assert r_ecu_ok.json()["task_type"] == "multiclass"
+        assert isinstance(r_ecu_ok.json()["class_probabilities"], dict)
+
+        r_cic_ok = http.post(
+            f"{base_url}/predict",
+            json={"model_id": "ciciomt2024__multiclass__centralized_baseline", "input_mode": "raw_dataset", "features": cic_atk},
+            timeout=5.0,
+        )
+        assert r_cic_ok.status_code == 200, r_cic_ok.text
+        assert r_cic_ok.json()["dataset_id"] == "ciciomt2024"
+
+        r_cross_bad = http.post(
+            f"{base_url}/predict",
+            json={"model_id": "ecu_ioht__centralized_baseline", "input_mode": "raw_dataset", "features": prescaled_rows[0]},
+            timeout=5.0,
+        )
+        assert r_cross_bad.status_code == 400, r_cross_bad.text
+        print("[PASS] H03d: Per-dataset prefixed /predict and schema rejection verified")
 
         # 4 & 7 & 17a. Single prediction for each model (prescaled_processed) + Step 1 parity
         for mid in SUPPORTED_MODEL_IDS:

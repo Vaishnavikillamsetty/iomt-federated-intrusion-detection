@@ -224,6 +224,145 @@ function mockOverviewApis() {
     ],
     honesty_observations: ["DecisionTree had smaller joblib artifact than LightGBM."],
   });
+  vi.spyOn(apiClient, "getMetricsDatasets").mockResolvedValue({
+    success: true,
+    source_file: "results/metrics/datasets_overview.json",
+    datasets: [
+      {
+        dataset_id: "wustl_ehms",
+        display_name: "WUSTL-EHMS-2020",
+        num_total_samples: 16318,
+        num_features: 31,
+        group_column: "Block_ID",
+        split_protocol: { primary_split: "canonical_row_stratified_80_20", train_samples: 10443, test_samples: 3264 },
+        source_file: "results/metrics/datasets/wustl_ehms.json",
+      },
+      {
+        dataset_id: "ciciomt2024",
+        display_name: "CICIoMT2024 (MQTT + WiFi)",
+        num_total_samples: 8775013,
+        num_features: 45,
+        group_column: "capture_group",
+        split_protocol: { primary_split: "official_capture_disjoint_train_test_csvs", train_samples: 616943, test_samples: 1614182 },
+        source_file: "results/metrics/datasets/ciciomt2024.json",
+      },
+    ],
+    reports: {
+      wustl_ehms: {
+        dataset_id: "wustl_ehms",
+        display_name: "WUSTL-EHMS-2020",
+        num_total_samples: 16318,
+        num_features: 31,
+        features: ["Flgs", "Sport"],
+        categorical_features: ["Flgs"],
+        group_column: "Block_ID",
+        split_protocol: { primary_split: "canonical_row_stratified_80_20", train_samples: 10443, test_samples: 3264 },
+        class_mapping: {
+          binary: { "0": "Normal", "1": "Attack" },
+          multiclass: { "0": "Normal", "1": "Spoofing", "2": "Data Alteration" },
+          original_label_counts: {},
+          unified_family_counts: {},
+        },
+        metadata: { attack_families_absent: ["DDoS_DoS", "Recon"] },
+        binary: {
+          comparison: {
+            Centralized_Baseline: {
+              accuracy: 0.9697,
+              precision: 0.86,
+              recall: 0.9,
+              f1_score: 0.8817,
+              macro_f1: 0.93,
+              roc_auc: 0.9877,
+              pr_auc: 0.9561,
+              fpr: 0.02,
+              fnr: 0.1,
+              training_time_sec: 1.0,
+              communication_kb: 0,
+            },
+          },
+          partition_strategy: {},
+        },
+        multiclass: {
+          comparison: {
+            Centralized_Baseline: {
+              accuracy: 0.9727,
+              macro_precision: 0.92,
+              macro_recall: 0.94,
+              macro_f1: 0.9323,
+              weighted_f1: 0.9734,
+              roc_auc_ovr_macro: 0.988,
+              latency_ms_per_sample: 0.01,
+              class_names: ["Normal", "Spoofing", "Data Alteration"],
+              per_class_metrics: {
+                Spoofing: { precision: 0.88, recall: 0.9, f1_score: 0.89, support: 225 },
+              },
+              confusion_matrix: { labels: ["Normal", "Spoofing"], matrix: [[2800, 50], [20, 205]] },
+            },
+          },
+          partition_strategy: {},
+        },
+      },
+      ciciomt2024: {
+        dataset_id: "ciciomt2024",
+        display_name: "CICIoMT2024 (MQTT + WiFi)",
+        num_total_samples: 8775013,
+        num_features: 45,
+        features: ["Header_Length"],
+        categorical_features: [],
+        group_column: "capture_group",
+        split_protocol: { primary_split: "official_capture_disjoint_train_test_csvs", train_samples: 616943, test_samples: 1614182 },
+        class_mapping: {
+          binary: { "0": "Normal", "1": "Attack" },
+          multiclass: { "0": "Benign", "1": "DDoS_DoS", "2": "Recon", "3": "MitM_Spoofing", "4": "Data_Alteration_Injection" },
+          original_label_counts: {},
+          unified_family_counts: {},
+        },
+        metadata: { bluetooth_present: false },
+        binary: {
+          comparison: {
+            Centralized_Baseline: {
+              accuracy: 0.9989,
+              precision: 0.9996,
+              recall: 0.9993,
+              f1_score: 0.9994,
+              macro_f1: 0.99,
+              roc_auc: 1.0,
+              pr_auc: 1.0,
+              fpr: 0.001,
+              fnr: 0.001,
+              training_time_sec: 1.2,
+              communication_kb: 0,
+            },
+          },
+          partition_strategy: {},
+        },
+        multiclass: {
+          comparison: {
+            Centralized_Baseline: {
+              accuracy: 0.997,
+              macro_precision: 0.82,
+              macro_recall: 0.92,
+              macro_f1: 0.8486,
+              weighted_f1: 0.9976,
+              roc_auc_ovr_macro: 0.999,
+              latency_ms_per_sample: 0.02,
+              class_names: ["Benign", "DDoS_DoS", "Recon", "MitM_Spoofing", "Data_Alteration_Injection"],
+              per_class_metrics: {
+                DDoS_DoS: { precision: 0.9999, recall: 0.9997, f1_score: 0.9998, support: 1545408 },
+              },
+              confusion_matrix: { labels: ["Benign", "DDoS_DoS"], matrix: [[37000, 607], [400, 1545008]] },
+            },
+          },
+          partition_strategy: {},
+        },
+        sample_records: {
+          normal: { Header_Length: 20 },
+          attack: { Header_Length: 60 },
+        },
+      },
+    },
+    honesty_notes: [],
+  });
 }
 
 function mockIdleReplayApis() {
@@ -951,5 +1090,55 @@ describe("Authentication, RBAC & Protected Routing", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(openMenuBtn.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("switches multi-dataset comparison in Overview and prefixed multiclass prediction in PredictPage", async () => {
+    mockAuthenticatedSession("admin");
+    mockOverviewApis();
+
+    const overviewView = render(<App initialPath="/overview" />);
+    await waitFor(() =>
+      expect(screen.getByText(/Cross-Domain Multi-Dataset Validation/i)).toBeTruthy()
+    );
+    expect(screen.getByText(/Attack families absent in WUSTL-EHMS-2020/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/^Dataset:$/i), { target: { value: "ciciomt2024" } });
+    expect(screen.getByText(/Bluetooth traffic is absent on disk/i)).toBeTruthy();
+    expect(screen.getByText(/84\.86%/i)).toBeTruthy();
+    overviewView.unmount();
+
+    window.sessionStorage.clear();
+    mockAuthenticatedSession("analyst");
+    mockOverviewApis();
+    const predictSpy = vi.spyOn(apiClient, "predictSingle").mockResolvedValue({
+      success: true,
+      model_id: "ciciomt2024__multiclass__federated_iid",
+      input_mode: "raw_dataset",
+      dataset_id: "ciciomt2024",
+      task_type: "multiclass",
+      prediction: "DDoS_DoS",
+      predicted_label: 1,
+      is_intrusion: true,
+      attack_probability: 0.991,
+      inference_latency_ms: 1.2,
+      class_probabilities: { Benign: 0.009, DDoS_DoS: 0.991 },
+    });
+
+    render(<App initialPath="/predict" />);
+    await waitFor(() => expect(screen.getByLabelText(/^Target Dataset$/i)).toBeTruthy());
+    fireEvent.change(screen.getByLabelText(/^Target Dataset$/i), { target: { value: "ciciomt2024" } });
+    fireEvent.change(screen.getByLabelText(/^Classification Task$/i), {
+      target: { value: "multiclass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Load Sample Attack Record/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Submit Prediction/i }));
+
+    await waitFor(() => expect(screen.getByText(/DDoS_DoS \(label=1\)/i)).toBeTruthy());
+    expect(predictSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model_id: "ciciomt2024__multiclass__federated_iid",
+        input_mode: "raw_dataset",
+      })
+    );
   });
 });

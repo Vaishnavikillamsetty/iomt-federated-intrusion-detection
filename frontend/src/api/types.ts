@@ -1,5 +1,7 @@
-export type ModelId = "centralized_baseline" | "federated_iid" | "federated_non_iid";
-export type InputMode = "raw_wustl" | "prescaled_processed";
+export type DatasetId = "wustl_ehms" | "ecu_ioht" | "ciciomt2024";
+export type TaskType = "binary" | "multiclass";
+export type ModelId = string;
+export type InputMode = "raw_wustl" | "raw_dataset" | "prescaled_processed";
 export type SourceDataset = "wustl_processed_test" | "wustl_raw";
 export type ReplayState = "stopped" | "running" | "stopping" | "completed" | "error";
 export type UserRole = "admin" | "analyst" | "viewer";
@@ -52,7 +54,11 @@ export interface HealthResponse {
 export interface ModelMetadata {
   model_id: ModelId;
   model_type: string;
+  dataset_id?: string;
+  task_type?: TaskType | string;
   num_features: number;
+  feature_names?: string[] | null;
+  class_names?: string[] | null;
   artifact_paths: string[];
   decision_threshold?: number | null;
   client_weights?: Record<string, number> | null;
@@ -64,6 +70,7 @@ export interface ModelsListResponse {
   supported_input_modes: InputMode[];
   feature_count: number;
   feature_names: string[];
+  dataset_schemas?: Record<string, Record<string, unknown>>;
   max_batch_size: number;
   excluded_experimental_note: string;
 }
@@ -75,6 +82,7 @@ export interface ComparisonEntry {
   f1_score: number;
   macro_f1: number;
   roc_auc: number;
+  pr_auc?: number;
   fpr: number;
   fnr: number;
   training_time_sec: number;
@@ -227,6 +235,79 @@ export interface MetricsEfficiencyResponse {
   honesty_observations: string[];
 }
 
+export interface MultiClassMethodMetrics {
+  accuracy: number;
+  macro_precision: number;
+  macro_recall: number;
+  macro_f1: number;
+  weighted_f1: number;
+  roc_auc_ovr_macro: number | null;
+  latency_ms_per_sample: number;
+  training_time_sec?: number;
+  communication_kb?: number;
+  class_names: string[];
+  per_class_metrics: Record<
+    string,
+    {
+      precision: number;
+      recall: number;
+      f1_score: number;
+      support: number;
+    }
+  >;
+  confusion_matrix: {
+    labels: string[];
+    matrix: number[][];
+  };
+}
+
+export interface DatasetEvaluationReport {
+  dataset_id: string;
+  display_name: string;
+  num_total_samples: number;
+  num_features: number;
+  features: string[];
+  categorical_features: string[];
+  group_column: string | null;
+  split_protocol: Record<string, unknown>;
+  class_mapping: {
+    binary: Record<string, string>;
+    multiclass: Record<string, string>;
+    original_label_counts: Record<string, number>;
+    unified_family_counts: Record<string, number>;
+  };
+  metadata: Record<string, unknown>;
+  binary: {
+    comparison: Record<string, ComparisonEntry>;
+    partition_strategy: Record<string, unknown>;
+    session_group_ablation?: Record<string, unknown>;
+  };
+  multiclass: {
+    comparison: Record<string, MultiClassMethodMetrics>;
+    partition_strategy: Record<string, unknown>;
+  };
+  sample_records?: {
+    normal?: Record<string, string | number>;
+    attack?: Record<string, string | number>;
+  };
+}
+
+export interface MultiDatasetMetricsResponse {
+  success: boolean;
+  source_file: string;
+  datasets: Array<{
+    dataset_id: string;
+    display_name: string;
+    num_total_samples: number;
+    num_features: number;
+    group_column: string | null;
+    split_protocol: Record<string, unknown>;
+    source_file: string;
+  }>;
+  reports: Record<string, DatasetEvaluationReport>;
+  honesty_notes: string[];
+}
+
 export interface SinglePredictionRequest {
   model_id: ModelId;
   input_mode: InputMode;
@@ -237,12 +318,15 @@ export interface SinglePredictionResponse {
   success: boolean;
   model_id: ModelId;
   input_mode: InputMode;
-  prediction: "Normal" | "Attack";
-  predicted_label: 0 | 1;
+  dataset_id?: string;
+  task_type?: TaskType | string;
+  prediction: string;
+  predicted_label: number;
   is_intrusion: boolean;
   attack_probability: number;
   inference_latency_ms: number;
   client_probabilities?: Record<string, number> | null;
+  class_probabilities?: Record<string, number> | null;
 }
 
 export interface BatchPredictionRequest {
@@ -255,15 +339,18 @@ export interface BatchPredictionResponse {
   success: boolean;
   model_id: ModelId;
   input_mode: InputMode;
+  dataset_id?: string;
+  task_type?: TaskType | string;
   total_records: number;
   inference_latency_ms: number;
   latency_ms_per_sample: number;
   predictions: Array<{
-    prediction: "Normal" | "Attack";
-    predicted_label: 0 | 1;
+    prediction: string;
+    predicted_label: number;
     is_intrusion: boolean;
     attack_probability: number;
     client_probabilities?: Record<string, number> | null;
+    class_probabilities?: Record<string, number> | null;
   }>;
 }
 

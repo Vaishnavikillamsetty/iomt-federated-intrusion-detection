@@ -1,0 +1,59 @@
+{
+  "datasets": [
+    {
+      "dataset_id": "wustl_ehms",
+      "display_name": "WUSTL-EHMS-2020",
+      "num_total_samples": 16318,
+      "num_features": 31,
+      "group_column": "Block_ID",
+      "split_protocol": {
+        "primary_split": "canonical_row_stratified_80_20",
+        "train_samples": 10443,
+        "val_samples": 2611,
+        "test_samples": 3264,
+        "note": "Matches Phase 2/3 WUSTL stratified split (10,443 train / 2,611 val / 3,264 test). Accompanied by an explicit Block_ID GroupShuffleSplit robustness check."
+      },
+      "source_file": "results/metrics/datasets/wustl_ehms.json"
+    },
+    {
+      "dataset_id": "ecu_ioht",
+      "display_name": "ECU-IoHT",
+      "num_total_samples": 111207,
+      "num_features": 14,
+      "group_column": "time_window_30s",
+      "split_protocol": {
+        "primary_split": "time_window_30s_GroupShuffleSplit",
+        "train_samples": 77678,
+        "val_samples": 14071,
+        "test_samples": 19458,
+        "train_groups": 158,
+        "test_groups": 40,
+        "note": "Chronological 30s capture windows held out via GroupShuffleSplit to eliminate adjacent-packet leakage."
+      },
+      "source_file": "results/metrics/datasets/ecu_ioht.json"
+    },
+    {
+      "dataset_id": "ciciomt2024",
+      "display_name": "CICIoMT2024 (MQTT + WiFi)",
+      "num_total_samples": 8775013,
+      "num_features": 45,
+      "group_column": "capture_group",
+      "split_protocol": {
+        "primary_split": "official_capture_disjoint_train_test_csvs",
+        "raw_train_rows": 7160831,
+        "train_samples": 616943,
+        "val_samples": 108873,
+        "test_samples": 1614182,
+        "train_sampling": "Deterministic capture-stratified cap <= 15,000 rows per train CSV (retaining 100% of rare attack CSVs); evaluated on ALL 1,614,182 official test rows.",
+        "bluetooth_present": false,
+        "note": "Official capture-disjoint train/test CSV split preserved. Bluetooth subset absent on disk (dataset/raw/CICIoMT2024/bluetooth/); WiFi + MQTT subsets loaded."
+      },
+      "source_file": "results/metrics/datasets/ciciomt2024.json"
+    }
+  ],
+  "honesty_notes": [
+    "WUSTL-EHMS-2020 uses 31 features and reports both row-stratified split and Block_ID session-group ablation (~19.5% Attack F1).",
+    "ECU-IoHT uses 15 zero-leakage header/syntax features over chronological 30s GroupShuffleSplit windows (no Data Injection class in ECU-IoHT).",
+    "CICIoMT2024 uses native 45 flow features over official capture-disjoint WiFi + MQTT CSVs; Bluetooth subset is absent on disk."
+  ]
+}

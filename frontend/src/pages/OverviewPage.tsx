@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowUpDown, Cpu, Layers, ShieldAlert } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
 import type {
+  DatasetId,
   HealthResponse,
   MetricsEfficiencyResponse,
   MetricsOverviewResponse,
   ModelsListResponse,
+  MultiDatasetMetricsResponse,
 } from "../api/types";
 import { ConfusionMatrixHeatmap } from "../components/charts/ConfusionMatrixHeatmap";
 import { DonutChart } from "../components/charts/DonutChart";
@@ -96,6 +98,8 @@ export function OverviewPage({
   const [metricsData, setMetricsData] = useState<MetricsOverviewResponse | null>(null);
   const [efficiencyData, setEfficiencyData] = useState<MetricsEfficiencyResponse | null>(null);
   const [effError, setEffError] = useState<string | null>(null);
+  const [datasetsData, setDatasetsData] = useState<MultiDatasetMetricsResponse | null>(null);
+  const [selectedDataset, setSelectedDataset] = useState<DatasetId>("wustl_ehms");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const overviewCtrlRef = useRef<AbortController | null>(null);
@@ -131,8 +135,12 @@ export function OverviewPage({
         .getMetricsEfficiency(controller.signal)
         .then((res) => ({ ok: true as const, data: res }))
         .catch((err: unknown) => ({ ok: false as const, err })),
+      apiClient
+        .getMetricsDatasets(controller.signal)
+        .then((res) => ({ ok: true as const, data: res }))
+        .catch(() => ({ ok: false as const })),
     ])
-      .then(([modelsRes, metricsRes, effRes]) => {
+      .then(([modelsRes, metricsRes, effRes, dsRes]) => {
         if (controller.signal.aborted) return;
         setModelsData(modelsRes);
         setMetricsData(metricsRes);
@@ -146,6 +154,11 @@ export function OverviewPage({
               ? effRes.err.detailText
               : "Efficiency benchmark metrics not available."
           );
+        }
+        if (dsRes.ok) {
+          setDatasetsData(dsRes.data);
+        } else {
+          setDatasetsData(null);
         }
       })
       .catch((err: unknown) => {
@@ -959,6 +972,201 @@ export function OverviewPage({
           </>
         )}
       </section>
+
+      {/* Step 2: Cross-Domain Multi-Dataset Binary & Multi-Class Validation */}
+      {Array.isArray(datasetsData?.datasets) && datasetsData.datasets.length > 0 && datasetsData.reports && (() => {
+        const activeReport =
+          datasetsData.reports[selectedDataset] ??
+          datasetsData.reports[datasetsData.datasets[0]?.dataset_id ?? ""];
+        if (!activeReport) return null;
+        const binComp = activeReport.binary?.comparison ?? {};
+        const multiComp = activeReport.multiclass?.comparison ?? {};
+        const centMulti = multiComp.Centralized_Baseline;
+        const absentFamilies = Array.isArray(activeReport.metadata?.attack_families_absent)
+          ? (activeReport.metadata.attack_families_absent as string[])
+          : [];
+        const sessionAbl = activeReport.binary?.session_group_ablation;
+
+        return (
+          <section className="card" aria-label="Cross-Domain Multi-Dataset Validation">
+            <div className="card-header-row">
+              <h2 className="section-title" style={{ margin: 0 }}>
+                Cross-Domain Multi-Dataset Validation (Binary &amp; Multi-Class)
+              </h2>
+              <div className="btn-row">
+                <label htmlFor="overview-dataset-select" className="muted-text" style={{ fontSize: 11.5 }}>
+                  Dataset:
+                </label>
+                <select
+                  id="overview-dataset-select"
+                  value={activeReport.dataset_id}
+                  onChange={(e) => setSelectedDataset(e.target.value as DatasetId)}
+                  style={{
+                    minHeight: 28,
+                    padding: "2px 8px",
+                    background: "var(--color-surface-elevated)",
+                    color: "var(--color-text-primary)",
+                    border: "1px solid var(--color-border-strong)",
+                    borderRadius: "var(--radius-sm)",
+                    fontSize: 12,
+                  }}
+                >
+                  {datasetsData.datasets.map((d) => (
+                    <option key={d.dataset_id} value={d.dataset_id}>
+                      {d.display_name} ({d.num_features} feat)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="scope-strip" role="note" style={{ marginBottom: 10 }}>
+              <span className="mono">
+                <strong>{activeReport.display_name}</strong> | Features: {activeReport.num_features} | Rows:{" "}
+                {activeReport.num_total_samples.toLocaleString()} | Group:{" "}
+                {activeReport.group_column ?? "None"} | Split:{" "}
+                {String(activeReport.split_protocol?.primary_split ?? "N/A")} (Train{" "}
+                {Number(activeReport.split_protocol?.train_samples ?? 0).toLocaleString()} / Test{" "}
+                {Number(activeReport.split_protocol?.test_samples ?? 0).toLocaleString()})
+              </span>
+            </div>
+
+            {activeReport.dataset_id === "ciciomt2024" && activeReport.metadata?.bluetooth_present === false && (
+              <div className="banner banner-warn" role="note" style={{ marginBottom: 10 }}>
+                <span>
+                  CICIoMT2024 currently includes WiFi and MQTT CSV subsets only; Bluetooth traffic is absent on
+                  disk and excluded from claimed evaluation metrics.
+                </span>
+              </div>
+            )}
+
+            {absentFamilies.length > 0 && (
+              <p className="muted-text" style={{ marginBottom: 8 }}>
+                Attack families absent in {activeReport.display_name}:{" "}
+                <span className="mono">{absentFamilies.join(", ")}</span> (not fabricated).
+              </p>
+            )}
+
+            <div className="grid-2" style={{ gap: 14 }}>
+              <div>
+                <h3 className="section-title" style={{ marginTop: 0 }}>
+                  Binary Detection (Normal vs Attack — Non-IID Dirichlet α=0.5)
+                </h3>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Method</th>
+                        <th scope="col">Accuracy</th>
+                        <th scope="col">Attack F1</th>
+                        <th scope="col">ROC-AUC</th>
+                        <th scope="col">PR-AUC</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          ["Centralized_Baseline", "Centralized"],
+                          ["Federated_IID_Ensemble", "Flower IID"],
+                          ["Federated_Non_IID_Ensemble", "Flower Non-IID (α=0.5)"],
+                        ] as const
+                      ).map(([k, label]) => {
+                        const row = binComp[k];
+                        return (
+                          <tr key={k}>
+                            <td>{label}</td>
+                            <td className="mono">{fmtPct(row?.accuracy)}</td>
+                            <td className="mono">{fmtPct(row?.f1_score)}</td>
+                            <td className="mono">{fmtNum(row?.roc_auc, 4)}</td>
+                            <td className="mono">{fmtNum(row?.pr_auc, 4)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {sessionAbl && (
+                  <div className="banner banner-warn" role="note" style={{ marginTop: 8 }}>
+                    <span>
+                      Group-Aware Split ({String(sessionAbl.split_type)}): Accuracy{" "}
+                      {fmtPct(sessionAbl.accuracy as number)}, Attack F1{" "}
+                      {fmtPct(sessionAbl.f1_score as number)}, ROC-AUC{" "}
+                      {fmtNum(sessionAbl.roc_auc as number, 4)}.{" "}
+                      {String(sessionAbl.why_lower_than_random_split ?? "")}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="section-title" style={{ marginTop: 0 }}>
+                  Multi-Class Real Attack Classification ({Object.keys(activeReport.class_mapping?.multiclass ?? {}).length} Classes)
+                </h3>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Method</th>
+                        <th scope="col">Accuracy</th>
+                        <th scope="col">Macro F1</th>
+                        <th scope="col">Weighted F1</th>
+                        <th scope="col">ROC-AUC OVR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          ["Centralized_Baseline", "Centralized"],
+                          ["Federated_IID_Ensemble", "Flower IID"],
+                          ["Federated_Non_IID_Ensemble", "Flower Non-IID (α=0.5)"],
+                        ] as const
+                      ).map(([k, label]) => {
+                        const row = multiComp[k];
+                        return (
+                          <tr key={k}>
+                            <td>{label}</td>
+                            <td className="mono">{fmtPct(row?.accuracy)}</td>
+                            <td className="mono">{fmtPct(row?.macro_f1)}</td>
+                            <td className="mono">{fmtPct(row?.weighted_f1)}</td>
+                            <td className="mono">{fmtNum(row?.roc_auc_ovr_macro ?? undefined, 4)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {centMulti?.per_class_metrics && (
+                  <div className="table-wrap" style={{ marginTop: 8 }}>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Class (Centralized Test)</th>
+                          <th scope="col">Precision</th>
+                          <th scope="col">Recall</th>
+                          <th scope="col">F1</th>
+                          <th scope="col">Support</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(centMulti.per_class_metrics).map(([cname, stats]) => (
+                          <tr key={cname}>
+                            <td className="mono">{cname}</td>
+                            <td className="mono">{fmtPct(stats.precision)}</td>
+                            <td className="mono">{fmtPct(stats.recall)}</td>
+                            <td className="mono">{fmtPct(stats.f1_score)}</td>
+                            <td className="mono">{stats.support.toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
     </>
   );
 }

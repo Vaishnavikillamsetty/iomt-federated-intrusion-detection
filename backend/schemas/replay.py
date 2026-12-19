@@ -6,7 +6,7 @@ and attack alert generation (Phase 6, Step 3).
 from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from backend.schemas.prediction import InputModeLiteral, ModelIdLiteral
+from backend.schemas.prediction import InputModeLiteral, LegacyWustlModelIdLiteral
 
 
 SourceDatasetLiteral = Literal["wustl_processed_test", "wustl_raw"]
@@ -23,7 +23,7 @@ class ReplayStartRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    model_id: ModelIdLiteral = Field(
+    model_id: LegacyWustlModelIdLiteral = Field(
         default="federated_iid",
         description="Authoritative detector model identifier.",
     )

@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Braces, FileCheck2, Send, ShieldAlert, Terminal } from "lucide-react";
 import { apiClient, ApiError, parseFeaturePayload } from "../api/client";
 import type {
   BatchPredictionResponse,
+  DatasetId,
   InputMode,
   ModelId,
+  MultiDatasetMetricsResponse,
   SinglePredictionResponse,
+  TaskType,
 } from "../api/types";
 import { DonutChart } from "../components/charts/DonutChart";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -163,20 +166,90 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+type ModelVariant = "centralized_baseline" | "federated_iid" | "federated_non_iid";
+
+const DATASET_LABELS: Record<DatasetId, string> = {
+  wustl_ehms: "WUSTL-EHMS-2020 (31 features)",
+  ecu_ioht: "ECU-IoHT (14 features)",
+  ciciomt2024: "CICIoMT2024 WiFi+MQTT (45 features)",
+};
+
+const DATASET_FEATURE_COUNTS: Record<DatasetId, number> = {
+  wustl_ehms: 31,
+  ecu_ioht: 14,
+  ciciomt2024: 45,
+};
+
+function resolveBackendModelId(dataset: DatasetId, task: TaskType, variant: ModelVariant): ModelId {
+  if (dataset === "wustl_ehms" && task === "binary") {
+    return variant;
+  }
+  return task === "binary" ? `${dataset}__${variant}` : `${dataset}__multiclass__${variant}`;
+}
+
 export function PredictPage() {
-  const [modelId, setModelId] = useState<ModelId>("federated_iid");
+  const [datasetId, setDatasetId] = useState<DatasetId>("wustl_ehms");
+  const [taskType, setTaskType] = useState<TaskType>("binary");
+  const [modelVariant, setModelVariant] = useState<ModelVariant>("federated_iid");
   const [inputMode, setInputMode] = useState<InputMode>("prescaled_processed");
   const [isBatch, setIsBatch] = useState(false);
   const [rawJson, setRawJson] = useState("");
+  const [datasetsMeta, setDatasetsMeta] = useState<MultiDatasetMetricsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [singleResult, setSingleResult] = useState<SinglePredictionResponse | null>(null);
   const [batchResult, setBatchResult] = useState<BatchPredictionResponse | null>(null);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient
+      .getMetricsDatasets(controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setDatasetsMeta(res);
+      })
+      .catch(() => {
+        // Optional helper metadata for non-WUSTL sample payloads; WUSTL samples still work offline.
+      });
+    return () => controller.abort();
+  }, []);
+
+  const modelId = resolveBackendModelId(datasetId, taskType, modelVariant);
+  const activeFeatureCount =
+    datasetsMeta?.reports?.[datasetId]?.num_features ?? DATASET_FEATURE_COUNTS[datasetId];
+
   const loadSample = (kind: "normal" | "attack", targetMode: InputMode = inputMode) => {
-    const sample = getSamplePayload(targetMode, kind);
     setError(null);
-    setRawJson(JSON.stringify(isBatch ? [sample] : sample, null, 2));
+    if (datasetId === "wustl_ehms") {
+      const wustlMode: InputMode = targetMode === "raw_dataset" ? "raw_wustl" : targetMode;
+      const sample = getSamplePayload(wustlMode, kind);
+      setRawJson(JSON.stringify(isBatch ? [sample] : sample, null, 2));
+      return;
+    }
+
+    const remoteSample = datasetsMeta?.reports?.[datasetId]?.sample_records?.[kind];
+    if (remoteSample) {
+      setRawJson(JSON.stringify(isBatch ? [remoteSample] : remoteSample, null, 2));
+      return;
+    }
+    setError(`Sample ${kind} record for ${datasetId} is unavailable from /metrics/datasets.`);
+  };
+
+  const handleDatasetChange = (nextDs: DatasetId) => {
+    setDatasetId(nextDs);
+    setError(null);
+    setSingleResult(null);
+    setBatchResult(null);
+    if (nextDs === "wustl_ehms") {
+      if (inputMode === "raw_dataset") setInputMode("raw_wustl");
+    } else {
+      setInputMode("raw_dataset");
+      const remoteSample = datasetsMeta?.reports?.[nextDs]?.sample_records?.normal;
+      if (remoteSample) {
+        setRawJson(JSON.stringify(isBatch ? [remoteSample] : remoteSample, null, 2));
+      } else {
+        setRawJson("");
+      }
+    }
   };
 
   const handleInputModeChange = (nextMode: InputMode) => {
@@ -310,7 +383,7 @@ export function PredictPage() {
     ? batchResult.predictions.filter((p) => p.predicted_label === 0).length
     : 0;
   const batchAttackCount = batchResult
-    ? batchResult.predictions.filter((p) => p.predicted_label === 1).length
+    ? batchResult.predictions.filter((p) => p.predicted_label > 0).length
     : 0;
   const batchSlices = batchResult
     ? [
@@ -321,7 +394,7 @@ export function PredictPage() {
 
   return (
     <>
-      <ScopeBanner text="Prediction Lab sends explicit single or batch WUSTL-EHMS-2020 feature payloads (31 features) to the FastAPI backend. Backend Pydantic and PreprocessingService validation is authoritative." />
+      <ScopeBanner text="Prediction Lab sends explicit single or batch feature payloads to the FastAPI backend with strict per-dataset schema validation (WUSTL-EHMS-2020: 31, ECU-IoHT: 14, CICIoMT2024: 45). Backend Pydantic validation is authoritative." />
 
       {error && <ErrorBanner title="Prediction Validation / API Error" message={error} />}
 
@@ -333,7 +406,9 @@ export function PredictPage() {
               <Terminal size={16} aria-hidden="true" />
               Run Inference (POST /predict or POST /predict/batch)
             </h2>
-            <span className="muted-text mono">31 WUSTL-EHMS features</span>
+            <span className="muted-text mono">
+              {activeFeatureCount} {datasetId} features ({modelId})
+            </span>
           </div>
 
           <div className="btn-row" aria-label="Authentic sample records">
@@ -369,11 +444,38 @@ export function PredictPage() {
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div className="form-grid">
               <div className="field">
+                <label htmlFor="pred-dataset">Target Dataset</label>
+                <select
+                  id="pred-dataset"
+                  value={datasetId}
+                  onChange={(e) => handleDatasetChange(e.target.value as DatasetId)}
+                >
+                  {(Object.keys(DATASET_LABELS) as DatasetId[]).map((did) => (
+                    <option key={did} value={did}>
+                      {DATASET_LABELS[did]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="pred-task">Classification Task</label>
+                <select
+                  id="pred-task"
+                  value={taskType}
+                  onChange={(e) => setTaskType(e.target.value as TaskType)}
+                >
+                  <option value="binary">Binary (Normal vs Attack)</option>
+                  <option value="multiclass">Multi-Class Attack Families</option>
+                </select>
+              </div>
+
+              <div className="field">
                 <label htmlFor="pred-model">Authoritative Model</label>
                 <select
                   id="pred-model"
-                  value={modelId}
-                  onChange={(e) => setModelId(e.target.value as ModelId)}
+                  value={modelVariant}
+                  onChange={(e) => setModelVariant(e.target.value as ModelVariant)}
                 >
                   <option value="centralized_baseline">centralized_baseline</option>
                   <option value="federated_iid">federated_iid</option>
@@ -389,7 +491,11 @@ export function PredictPage() {
                   onChange={(e) => handleInputModeChange(e.target.value as InputMode)}
                 >
                   <option value="prescaled_processed">prescaled_processed</option>
-                  <option value="raw_wustl">raw_wustl</option>
+                  {datasetId === "wustl_ehms" ? (
+                    <option value="raw_wustl">raw_wustl</option>
+                  ) : (
+                    <option value="raw_dataset">raw_dataset</option>
+                  )}
                 </select>
               </div>
 
@@ -410,7 +516,9 @@ export function PredictPage() {
               <label htmlFor="pred-json">
                 {isBatch
                   ? "JSON Array of Feature Objects (1–500 records)"
-                  : "JSON Object of 31 WUSTL Features"}
+                  : datasetId === "wustl_ehms"
+                    ? "JSON Object of 31 WUSTL Features"
+                    : `JSON Object of ${activeFeatureCount} ${datasetId} Features`}
               </label>
               <textarea
                 id="pred-json"
@@ -447,7 +555,7 @@ export function PredictPage() {
             {singleResult && (
               <span
                 className={`badge ${
-                  singleResult.predicted_label === 1 ? "badge-attack" : "badge-normal"
+                  singleResult.predicted_label > 0 ? "badge-attack" : "badge-normal"
                 }`}
               >
                 {singleResult.prediction} (label={singleResult.predicted_label})
@@ -561,6 +669,22 @@ export function PredictPage() {
                 )}
               </div>
 
+              {singleResult.class_probabilities && (
+                <MetricComparisonChart
+                  title="Multi-Class Posterior Distribution"
+                  subtitle={`Predicted class probabilities from ${singleResult.model_id}`}
+                  items={Object.entries(singleResult.class_probabilities).map(([cname, prob]) => ({
+                    label: cname,
+                    value: prob,
+                    displayValue: `${(prob * 100).toFixed(2)}%`,
+                    color: cname.toLowerCase().includes("normal") || cname === "Benign" || cname === "No Attack"
+                      ? "#22c55e"
+                      : "#ef4444",
+                  }))}
+                  maxValue={1}
+                />
+              )}
+
               <div>
                 <p className="kpi-label" style={{ marginBottom: 6 }}>
                   Raw Response JSON
@@ -627,12 +751,14 @@ export function PredictPage() {
               items={singleBarItems}
               maxValue={1}
             />
-            <div className="banner banner-info" role="note">
-              <span>
-                Per-category probabilities (Spoofing vs. Data Alteration) are unavailable because the
-                deployed LightGBM detectors perform binary classification (Normal vs. Attack).
-              </span>
-            </div>
+            {!singleResult.class_probabilities && (
+              <div className="banner banner-info" role="note">
+                <span>
+                  Per-category probabilities are unavailable in binary mode; switch Classification
+                  Task to Multi-Class Attack Families to inspect full per-class probabilities.
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

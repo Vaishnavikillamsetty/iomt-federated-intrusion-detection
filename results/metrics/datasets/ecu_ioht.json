@@ -1,0 +1,1310 @@
+{
+  "dataset_id": "ecu_ioht",
+  "display_name": "ECU-IoHT",
+  "num_total_samples": 111207,
+  "num_features": 14,
+  "features": [
+    "Protocol",
+    "Length",
+    "has_tcp_syn",
+    "has_tcp_ack",
+    "has_tcp_fin",
+    "has_tcp_rst",
+    "has_tcp_psh",
+    "has_tcp_urg",
+    "has_icmp_req",
+    "has_icmp_rep",
+    "has_arp_who_has",
+    "has_arp_is_at",
+    "has_retransmit",
+    "has_dup_ack"
+  ],
+  "categorical_features": [
+    "Protocol"
+  ],
+  "group_column": "time_window_30s",
+  "split_protocol": {
+    "primary_split": "time_window_30s_GroupShuffleSplit",
+    "train_samples": 77678,
+    "val_samples": 14071,
+    "test_samples": 19458,
+    "train_groups": 158,
+    "test_groups": 40,
+    "note": "Chronological 30s capture windows held out via GroupShuffleSplit to eliminate adjacent-packet leakage."
+  },
+  "class_mapping": {
+    "binary": {
+      "0": "Normal",
+      "1": "Attack"
+    },
+    "multiclass": {
+      "0": "No Attack",
+      "1": "Smurf Attack",
+      "2": "DoS Attack",
+      "3": "ARP Spoofing",
+      "4": "Nmap Port Scan"
+    },
+    "original_label_counts": {
+      "ARP Spoofing": 2359,
+      "DoS Attack": 639,
+      "Nmap Port Scan": 6836,
+      "No Attack": 23453,
+      "Smurf Attack": 77920
+    },
+    "unified_family_counts": {
+      "DDoS_DoS": 78559,
+      "MitM_Spoofing": 2359,
+      "Normal": 23453,
+      "Recon": 6836
+    }
+  },
+  "metadata": {
+    "source_file": "dataset\\raw\\ECU_IoHT\\ECU_IoHT.xlsx",
+    "raw_rows": 111207,
+    "dropped_leakage_columns": [
+      "No.",
+      "Time",
+      "Source",
+      "Destination",
+      "Info"
+    ],
+    "time_window_seconds": 30.0,
+    "num_time_groups": 198,
+    "attack_families_absent": [
+      "Data_Alteration_Injection"
+    ],
+    "protocol_purity_note": "In ECU_IoHT.xlsx packet traces, ICMP packets (77,920) belong strictly to Smurf Attack and ARP packets (2,359) belong strictly to ARP Spoofing; TCP packets (23,494) mix No Attack, Nmap Port Scan, and DoS Attack."
+  },
+  "binary": {
+    "comparison": {
+      "Centralized_Baseline": {
+        "accuracy": 0.9474252235584335,
+        "precision": 0.9426569506726458,
+        "recall": 1.0,
+        "f1_score": 0.9704821536774677,
+        "macro_f1": 0.8651424621404479,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "fpr": 0.38735327527451724,
+        "fnr": 0.0,
+        "latency_ms_per_sample": 0.0035479751261478995,
+        "confusion_matrix": {
+          "true_negative": 1618,
+          "false_positive": 1023,
+          "false_negative": 0,
+          "true_positive": 16817
+        },
+        "training_time_sec": 3.0785647000011522,
+        "best_iteration": 200,
+        "communication_kb": 0.0
+      },
+      "Federated_IID_Ensemble": {
+        "accuracy": 0.9474252235584335,
+        "precision": 0.9426569506726458,
+        "recall": 1.0,
+        "f1_score": 0.9704821536774677,
+        "macro_f1": 0.8651424621404479,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "fpr": 0.38735327527451724,
+        "fnr": 0.0,
+        "latency_ms_per_sample": 0.006582742316273308,
+        "confusion_matrix": {
+          "true_negative": 1618,
+          "false_positive": 1023,
+          "false_negative": 0,
+          "true_positive": 16817
+        },
+        "training_time_sec": 1.3509634000074584,
+        "communication_kb": 1436.19,
+        "client_weights": {
+          "0": 0.3333762455264039,
+          "1": 0.33331187723679806,
+          "2": 0.33331187723679806
+        },
+        "client_distributions": {
+          "0": {
+            "num_samples": 25896,
+            "class_counts": {
+              "ARP Spoofing": 430,
+              "DoS Attack": 177,
+              "Nmap Port Scan": 1910,
+              "No Attack": 6861,
+              "Smurf Attack": 16518
+            }
+          },
+          "1": {
+            "num_samples": 25891,
+            "class_counts": {
+              "ARP Spoofing": 429,
+              "DoS Attack": 176,
+              "Nmap Port Scan": 1909,
+              "No Attack": 6860,
+              "Smurf Attack": 16517
+            }
+          },
+          "2": {
+            "num_samples": 25891,
+            "class_counts": {
+              "ARP Spoofing": 429,
+              "DoS Attack": 176,
+              "Nmap Port Scan": 1909,
+              "No Attack": 6860,
+              "Smurf Attack": 16517
+            }
+          }
+        },
+        "per_client_metrics": {
+          "0": {
+            "accuracy": 0.9474252235584335,
+            "precision": 0.9426569506726458,
+            "recall": 1.0,
+            "f1_score": 0.9704821536774677,
+            "macro_f1": 0.8651424621404479,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.38735327527451724,
+            "fnr": 0.0,
+            "latency_ms_per_sample": 0.0007073080477878446,
+            "confusion_matrix": {
+              "true_negative": 1618,
+              "false_positive": 1023,
+              "false_negative": 0,
+              "true_positive": 16817
+            }
+          },
+          "1": {
+            "accuracy": 0.9474252235584335,
+            "precision": 0.9426569506726458,
+            "recall": 1.0,
+            "f1_score": 0.9704821536774677,
+            "macro_f1": 0.8651424621404479,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.38735327527451724,
+            "fnr": 0.0,
+            "latency_ms_per_sample": 0.0009001541775372233,
+            "confusion_matrix": {
+              "true_negative": 1618,
+              "false_positive": 1023,
+              "false_negative": 0,
+              "true_positive": 16817
+            }
+          },
+          "2": {
+            "accuracy": 0.9474252235584335,
+            "precision": 0.9426569506726458,
+            "recall": 1.0,
+            "f1_score": 0.9704821536774677,
+            "macro_f1": 0.8651424621404479,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.38735327527451724,
+            "fnr": 0.0,
+            "latency_ms_per_sample": 0.0008430825367375407,
+            "confusion_matrix": {
+              "true_negative": 1618,
+              "false_positive": 1023,
+              "false_negative": 0,
+              "true_positive": 16817
+            }
+          }
+        }
+      },
+      "Federated_Non_IID_Ensemble": {
+        "accuracy": 0.9474252235584335,
+        "precision": 0.9426569506726458,
+        "recall": 1.0,
+        "f1_score": 0.9704821536774677,
+        "macro_f1": 0.8651424621404479,
+        "roc_auc": 0.9984337264245307,
+        "pr_auc": 0.9997677765083207,
+        "fpr": 0.38735327527451724,
+        "fnr": 0.0,
+        "latency_ms_per_sample": 0.01337501284817033,
+        "confusion_matrix": {
+          "true_negative": 1618,
+          "false_positive": 1023,
+          "false_negative": 0,
+          "true_positive": 16817
+        },
+        "training_time_sec": 3.3865323000063654,
+        "communication_kb": 1291.46,
+        "client_weights": {
+          "0": 0.3727181441334741,
+          "1": 0.21067741187981154,
+          "2": 0.41660444398671437
+        },
+        "client_distributions": {
+          "0": {
+            "num_samples": 28952,
+            "class_counts": {
+              "ARP Spoofing": 38,
+              "DoS Attack": 102,
+              "Nmap Port Scan": 439,
+              "No Attack": 13357,
+              "Smurf Attack": 15016
+            }
+          },
+          "1": {
+            "num_samples": 16365,
+            "class_counts": {
+              "ARP Spoofing": 240,
+              "DoS Attack": 426,
+              "Nmap Port Scan": 1032,
+              "No Attack": 5816,
+              "Smurf Attack": 8851
+            }
+          },
+          "2": {
+            "num_samples": 32361,
+            "class_counts": {
+              "ARP Spoofing": 1010,
+              "DoS Attack": 1,
+              "Nmap Port Scan": 4257,
+              "No Attack": 1408,
+              "Smurf Attack": 25685
+            }
+          }
+        },
+        "per_client_metrics": {
+          "0": {
+            "accuracy": 0.9474252235584335,
+            "precision": 0.9426569506726458,
+            "recall": 1.0,
+            "f1_score": 0.9704821536774677,
+            "macro_f1": 0.8651424621404479,
+            "roc_auc": 1.0,
+            "pr_auc": 1.0,
+            "fpr": 0.38735327527451724,
+            "fnr": 0.0,
+            "latency_ms_per_sample": 0.002256192825433077,
+            "confusion_matrix": {
+              "true_negative": 1618,
+              "false_positive": 1023,
+              "false_negative": 0,
+              "true_positive": 16817
+            }
+          },
+          "1": {
+            "accuracy": 0.9474252235584335,
+            "precision": 0.9426569506726458,
+            "recall": 1.0,
+            "f1_score": 0.9704821536774677,
+            "macro_f1": 0.8651424621404479,
+            "roc_auc": 0.9999999999999999,
+            "pr_auc": 1.0,
+            "fpr": 0.38735327527451724,
+            "fnr": 0.0,
+            "latency_ms_per_sample": 0.002334618152151575,
+            "confusion_matrix": {
+              "true_negative": 1618,
+              "false_positive": 1023,
+              "false_negative": 0,
+              "true_positive": 16817
+            }
+          },
+          "2": {
+            "accuracy": 0.9439305170109981,
+            "precision": 0.9424375422012155,
+            "recall": 0.9959564726169947,
+            "f1_score": 0.9684581803463529,
+            "macro_f1": 0.8581602202864189,
+            "roc_auc": 0.9969201618140457,
+            "pr_auc": 0.9995477611938072,
+            "fpr": 0.38735327527451724,
+            "fnr": 0.004043527383005292,
+            "latency_ms_per_sample": 0.0022386473423748427,
+            "confusion_matrix": {
+              "true_negative": 1618,
+              "false_positive": 1023,
+              "false_negative": 68,
+              "true_positive": 16749
+            }
+          }
+        }
+      }
+    },
+    "partition_strategy": {
+      "iid": "stratified_uniform",
+      "non_iid": "dirichlet_alpha_0.5",
+      "num_clients": 3,
+      "alpha": 0.5
+    }
+  },
+  "multiclass": {
+    "comparison": {
+      "Centralized_Baseline": {
+        "accuracy": 1.0,
+        "macro_precision": 1.0,
+        "macro_recall": 1.0,
+        "macro_f1": 1.0,
+        "weighted_f1": 1.0,
+        "roc_auc_ovr_macro": 1.0,
+        "latency_ms_per_sample": 0.019770151095542175,
+        "class_names": [
+          "No Attack",
+          "Smurf Attack",
+          "DoS Attack",
+          "ARP Spoofing",
+          "Nmap Port Scan"
+        ],
+        "per_class_metrics": {
+          "No Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 2641
+          },
+          "Smurf Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 15101
+          },
+          "DoS Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 68
+          },
+          "ARP Spoofing": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 572
+          },
+          "Nmap Port Scan": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 1076
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "No Attack",
+            "Smurf Attack",
+            "DoS Attack",
+            "ARP Spoofing",
+            "Nmap Port Scan"
+          ],
+          "matrix": [
+            [
+              2641,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              15101,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              68,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              572,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1076
+            ]
+          ]
+        },
+        "training_time_sec": 8.915306500013685,
+        "best_iteration": 200,
+        "communication_kb": 0.0
+      },
+      "Federated_IID_Ensemble": {
+        "accuracy": 1.0,
+        "macro_precision": 1.0,
+        "macro_recall": 1.0,
+        "macro_f1": 1.0,
+        "weighted_f1": 1.0,
+        "roc_auc_ovr_macro": 1.0,
+        "latency_ms_per_sample": 0.05653941309464492,
+        "class_names": [
+          "No Attack",
+          "Smurf Attack",
+          "DoS Attack",
+          "ARP Spoofing",
+          "Nmap Port Scan"
+        ],
+        "per_class_metrics": {
+          "No Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 2641
+          },
+          "Smurf Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 15101
+          },
+          "DoS Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 68
+          },
+          "ARP Spoofing": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 572
+          },
+          "Nmap Port Scan": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 1076
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "No Attack",
+            "Smurf Attack",
+            "DoS Attack",
+            "ARP Spoofing",
+            "Nmap Port Scan"
+          ],
+          "matrix": [
+            [
+              2641,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              15101,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              68,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              572,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1076
+            ]
+          ]
+        },
+        "training_time_sec": 16.146445499995025,
+        "communication_kb": 6979.22,
+        "client_weights": {
+          "0": 0.3333762455264039,
+          "1": 0.33331187723679806,
+          "2": 0.33331187723679806
+        },
+        "client_distributions": {
+          "0": {
+            "num_samples": 25896,
+            "class_counts": {
+              "ARP Spoofing": 430,
+              "DoS Attack": 177,
+              "Nmap Port Scan": 1910,
+              "No Attack": 6861,
+              "Smurf Attack": 16518
+            }
+          },
+          "1": {
+            "num_samples": 25891,
+            "class_counts": {
+              "ARP Spoofing": 429,
+              "DoS Attack": 176,
+              "Nmap Port Scan": 1909,
+              "No Attack": 6860,
+              "Smurf Attack": 16517
+            }
+          },
+          "2": {
+            "num_samples": 25891,
+            "class_counts": {
+              "ARP Spoofing": 429,
+              "DoS Attack": 176,
+              "Nmap Port Scan": 1909,
+              "No Attack": 6860,
+              "Smurf Attack": 16517
+            }
+          }
+        },
+        "per_client_metrics": {
+          "0": {
+            "accuracy": 1.0,
+            "macro_precision": 1.0,
+            "macro_recall": 1.0,
+            "macro_f1": 1.0,
+            "weighted_f1": 1.0,
+            "roc_auc_ovr_macro": 1.0,
+            "latency_ms_per_sample": 0.014778975227697213,
+            "class_names": [
+              "No Attack",
+              "Smurf Attack",
+              "DoS Attack",
+              "ARP Spoofing",
+              "Nmap Port Scan"
+            ],
+            "per_class_metrics": {
+              "No Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 2641
+              },
+              "Smurf Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15101
+              },
+              "DoS Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 68
+              },
+              "ARP Spoofing": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 572
+              },
+              "Nmap Port Scan": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 1076
+              }
+            },
+            "confusion_matrix": {
+              "labels": [
+                "No Attack",
+                "Smurf Attack",
+                "DoS Attack",
+                "ARP Spoofing",
+                "Nmap Port Scan"
+              ],
+              "matrix": [
+                [
+                  2641,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  15101,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  68,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  572,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1076
+                ]
+              ]
+            }
+          },
+          "1": {
+            "accuracy": 1.0,
+            "macro_precision": 1.0,
+            "macro_recall": 1.0,
+            "macro_f1": 1.0,
+            "weighted_f1": 1.0,
+            "roc_auc_ovr_macro": 1.0,
+            "latency_ms_per_sample": 0.013704322128891137,
+            "class_names": [
+              "No Attack",
+              "Smurf Attack",
+              "DoS Attack",
+              "ARP Spoofing",
+              "Nmap Port Scan"
+            ],
+            "per_class_metrics": {
+              "No Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 2641
+              },
+              "Smurf Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15101
+              },
+              "DoS Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 68
+              },
+              "ARP Spoofing": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 572
+              },
+              "Nmap Port Scan": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 1076
+              }
+            },
+            "confusion_matrix": {
+              "labels": [
+                "No Attack",
+                "Smurf Attack",
+                "DoS Attack",
+                "ARP Spoofing",
+                "Nmap Port Scan"
+              ],
+              "matrix": [
+                [
+                  2641,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  15101,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  68,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  572,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1076
+                ]
+              ]
+            }
+          },
+          "2": {
+            "accuracy": 1.0,
+            "macro_precision": 1.0,
+            "macro_recall": 1.0,
+            "macro_f1": 1.0,
+            "weighted_f1": 1.0,
+            "roc_auc_ovr_macro": 1.0,
+            "latency_ms_per_sample": 0.01570593072304414,
+            "class_names": [
+              "No Attack",
+              "Smurf Attack",
+              "DoS Attack",
+              "ARP Spoofing",
+              "Nmap Port Scan"
+            ],
+            "per_class_metrics": {
+              "No Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 2641
+              },
+              "Smurf Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15101
+              },
+              "DoS Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 68
+              },
+              "ARP Spoofing": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 572
+              },
+              "Nmap Port Scan": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 1076
+              }
+            },
+            "confusion_matrix": {
+              "labels": [
+                "No Attack",
+                "Smurf Attack",
+                "DoS Attack",
+                "ARP Spoofing",
+                "Nmap Port Scan"
+              ],
+              "matrix": [
+                [
+                  2641,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  15101,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  68,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  572,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1076
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Federated_Non_IID_Ensemble": {
+        "accuracy": 1.0,
+        "macro_precision": 1.0,
+        "macro_recall": 1.0,
+        "macro_f1": 1.0,
+        "weighted_f1": 1.0,
+        "roc_auc_ovr_macro": 1.0,
+        "latency_ms_per_sample": 0.0581248740880329,
+        "class_names": [
+          "No Attack",
+          "Smurf Attack",
+          "DoS Attack",
+          "ARP Spoofing",
+          "Nmap Port Scan"
+        ],
+        "per_class_metrics": {
+          "No Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 2641
+          },
+          "Smurf Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 15101
+          },
+          "DoS Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 68
+          },
+          "ARP Spoofing": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 572
+          },
+          "Nmap Port Scan": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1_score": 1.0,
+            "support": 1076
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "No Attack",
+            "Smurf Attack",
+            "DoS Attack",
+            "ARP Spoofing",
+            "Nmap Port Scan"
+          ],
+          "matrix": [
+            [
+              2641,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              15101,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              68,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              572,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1076
+            ]
+          ]
+        },
+        "training_time_sec": 17.17745459996513,
+        "communication_kb": 6084.52,
+        "client_weights": {
+          "0": 0.3727181441334741,
+          "1": 0.21067741187981154,
+          "2": 0.41660444398671437
+        },
+        "client_distributions": {
+          "0": {
+            "num_samples": 28952,
+            "class_counts": {
+              "ARP Spoofing": 38,
+              "DoS Attack": 102,
+              "Nmap Port Scan": 439,
+              "No Attack": 13357,
+              "Smurf Attack": 15016
+            }
+          },
+          "1": {
+            "num_samples": 16365,
+            "class_counts": {
+              "ARP Spoofing": 240,
+              "DoS Attack": 426,
+              "Nmap Port Scan": 1032,
+              "No Attack": 5816,
+              "Smurf Attack": 8851
+            }
+          },
+          "2": {
+            "num_samples": 32361,
+            "class_counts": {
+              "ARP Spoofing": 1010,
+              "DoS Attack": 1,
+              "Nmap Port Scan": 4257,
+              "No Attack": 1408,
+              "Smurf Attack": 25685
+            }
+          }
+        },
+        "per_client_metrics": {
+          "0": {
+            "accuracy": 1.0,
+            "macro_precision": 1.0,
+            "macro_recall": 1.0,
+            "macro_f1": 1.0,
+            "weighted_f1": 1.0,
+            "roc_auc_ovr_macro": 1.0,
+            "latency_ms_per_sample": 0.01620685579111873,
+            "class_names": [
+              "No Attack",
+              "Smurf Attack",
+              "DoS Attack",
+              "ARP Spoofing",
+              "Nmap Port Scan"
+            ],
+            "per_class_metrics": {
+              "No Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 2641
+              },
+              "Smurf Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15101
+              },
+              "DoS Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 68
+              },
+              "ARP Spoofing": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 572
+              },
+              "Nmap Port Scan": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 1076
+              }
+            },
+            "confusion_matrix": {
+              "labels": [
+                "No Attack",
+                "Smurf Attack",
+                "DoS Attack",
+                "ARP Spoofing",
+                "Nmap Port Scan"
+              ],
+              "matrix": [
+                [
+                  2641,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  15101,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  68,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  572,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1076
+                ]
+              ]
+            }
+          },
+          "1": {
+            "accuracy": 1.0,
+            "macro_precision": 1.0,
+            "macro_recall": 1.0,
+            "macro_f1": 1.0,
+            "weighted_f1": 1.0,
+            "roc_auc_ovr_macro": 1.0,
+            "latency_ms_per_sample": 0.014876225717552982,
+            "class_names": [
+              "No Attack",
+              "Smurf Attack",
+              "DoS Attack",
+              "ARP Spoofing",
+              "Nmap Port Scan"
+            ],
+            "per_class_metrics": {
+              "No Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 2641
+              },
+              "Smurf Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15101
+              },
+              "DoS Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 68
+              },
+              "ARP Spoofing": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 572
+              },
+              "Nmap Port Scan": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 1076
+              }
+            },
+            "confusion_matrix": {
+              "labels": [
+                "No Attack",
+                "Smurf Attack",
+                "DoS Attack",
+                "ARP Spoofing",
+                "Nmap Port Scan"
+              ],
+              "matrix": [
+                [
+                  2641,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  15101,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  68,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  572,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1076
+                ]
+              ]
+            }
+          },
+          "2": {
+            "accuracy": 0.9956316168157057,
+            "macro_precision": 0.8272309985096872,
+            "macro_recall": 0.810174399180346,
+            "macro_f1": 0.814011812812358,
+            "weighted_f1": 0.9946393593819434,
+            "roc_auc_ovr_macro": 0.9861780130826917,
+            "latency_ms_per_sample": 0.01337245348950798,
+            "class_names": [
+              "No Attack",
+              "Smurf Attack",
+              "DoS Attack",
+              "ARP Spoofing",
+              "Nmap Port Scan"
+            ],
+            "per_class_metrics": {
+              "No Attack": {
+                "precision": 0.9761549925484352,
+                "recall": 0.9920484664899659,
+                "f1_score": 0.984037558685446,
+                "support": 2641
+              },
+              "Smurf Attack": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15101
+              },
+              "DoS Attack": {
+                "precision": 0.16,
+                "recall": 0.058823529411764705,
+                "f1_score": 0.08602150537634409,
+                "support": 68
+              },
+              "ARP Spoofing": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 572
+              },
+              "Nmap Port Scan": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 1076
+              }
+            },
+            "confusion_matrix": {
+              "labels": [
+                "No Attack",
+                "Smurf Attack",
+                "DoS Attack",
+                "ARP Spoofing",
+                "Nmap Port Scan"
+              ],
+              "matrix": [
+                [
+                  2620,
+                  0,
+                  21,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  15101,
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  64,
+                  0,
+                  4,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  572,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1076
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "partition_strategy": {
+      "iid": "stratified_uniform",
+      "non_iid": "dirichlet_alpha_0.5",
+      "num_clients": 3,
+      "alpha": 0.5
+    }
+  },
+  "sample_records": {
+    "normal": {
+      "Protocol": "TCP",
+      "Length": 66.0,
+      "has_tcp_syn": 0.0,
+      "has_tcp_ack": 1.0,
+      "has_tcp_fin": 0.0,
+      "has_tcp_rst": 0.0,
+      "has_tcp_psh": 0.0,
+      "has_tcp_urg": 0.0,
+      "has_icmp_req": 0.0,
+      "has_icmp_rep": 0.0,
+      "has_arp_who_has": 0.0,
+      "has_arp_is_at": 0.0,
+      "has_retransmit": 0.0,
+      "has_dup_ack": 0.0
+    },
+    "attack": {
+      "Protocol": "TCP",
+      "Length": 66.0,
+      "has_tcp_syn": 0.0,
+      "has_tcp_ack": 1.0,
+      "has_tcp_fin": 1.0,
+      "has_tcp_rst": 0.0,
+      "has_tcp_psh": 0.0,
+      "has_tcp_urg": 0.0,
+      "has_icmp_req": 0.0,
+      "has_icmp_rep": 0.0,
+      "has_arp_who_has": 0.0,
+      "has_arp_is_at": 0.0,
+      "has_retransmit": 0.0,
+      "has_dup_ack": 0.0
+    }
+  }
+}

@@ -9,7 +9,7 @@ import threading
 from typing import Any, Dict, List, Union
 import pandas as pd
 
-from backend.services.model_service import SUPPORTED_MODEL_IDS, UnifiedModelService
+from backend.services.model_service import ALL_KNOWN_MODEL_IDS, UnifiedModelService
 
 
 class InferenceCoordinator:
@@ -23,8 +23,11 @@ class InferenceCoordinator:
     def __init__(self, model_service: UnifiedModelService):
         self.model_service = model_service
         self._global_semaphore = threading.BoundedSemaphore(value=1)
+        list_models_fn = getattr(model_service, "list_models", None)
+        dynamic_ids = set(list_models_fn().keys()) if callable(list_models_fn) else set()
+        registered_ids = set(ALL_KNOWN_MODEL_IDS) | dynamic_ids
         self._per_model_locks: Dict[str, threading.Lock] = {
-            mid: threading.Lock() for mid in SUPPORTED_MODEL_IDS
+            mid: threading.Lock() for mid in sorted(registered_ids)
         }
         self._metrics_lock = threading.Lock()
         self._active_inferences = 0

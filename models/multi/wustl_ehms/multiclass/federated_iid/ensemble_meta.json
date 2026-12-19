@@ -1,0 +1,22 @@
+{
+  "partition_type": "iid",
+  "task": "multiclass",
+  "num_clients": 3,
+  "client_weights": {
+    "0": 0.3334290912573015,
+    "1": 0.3333333333333333,
+    "2": 0.3332375754093651
+  },
+  "client_sample_counts": {
+    "0": 3482,
+    "1": 3481,
+    "2": 3480
+  },
+  "decision_threshold": null,
+  "class_names": {
+    "0": "Normal",
+    "1": "Spoofing",
+    "2": "Data Alteration"
+  },
+  "communication_kb": 4620.02
+}

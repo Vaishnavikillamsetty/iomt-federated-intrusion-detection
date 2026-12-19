@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from backend.schemas.prediction import MAX_BATCH_SIZE
 from backend.schemas.responses import ErrorResponse, ModelMetadata, ModelsListResponse
 from backend.services.auth import require_roles
-from backend.services.preprocessing_service import VALID_INPUT_MODES
+from backend.services.model_service import ALL_INPUT_MODES
 from backend.services.security_utils import to_relative_artifact_path
 
 router = APIRouter(tags=["Models"])
@@ -49,22 +49,33 @@ async def list_models(request: Request):
             ModelMetadata(
                 model_id=meta["model_id"],
                 model_type=meta["model_type"],
+                dataset_id=meta.get("dataset_id", "wustl_ehms"),
+                task_type=meta.get("task_type", "binary"),
                 num_features=meta["num_features"],
+                feature_names=meta.get("feature_names"),
+                class_names=meta.get("class_names"),
                 artifact_paths=safe_paths,
                 decision_threshold=meta.get("decision_threshold"),
                 client_weights=weights_str,
             )
         )
 
+    dataset_schemas = (
+        model_service.list_dataset_schemas()
+        if hasattr(model_service, "list_dataset_schemas")
+        else {}
+    )
+
     return ModelsListResponse(
         success=True,
         models=models_out,
-        supported_input_modes=list(VALID_INPUT_MODES),
+        supported_input_modes=list(ALL_INPUT_MODES),
         feature_count=len(model_service.feature_columns),
         feature_names=list(model_service.feature_columns),
+        dataset_schemas=dataset_schemas,
         max_batch_size=MAX_BATCH_SIZE,
         excluded_experimental_note=(
-            "Only authoritative Phase 3 centralized and Phase 4 federated models are exposed. "
-            "Phase 5 noisy experimental models are excluded; no Differential Privacy guarantee is claimed."
+            "Legacy WUSTL models plus dataset-prefixed WUSTL-EHMS-2020, ECU-IoHT, and CICIoMT2024 "
+            "models are exposed. Phase 5 noisy experimental models remain excluded."
         ),
     )
