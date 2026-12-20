@@ -1,0 +1,28 @@
+# Abstract-to-Implementation Alignment (`IoMT_Intrusion_Detection`)
+
+This matrix maps every claim in the project abstract to the exact code files, tests, and saved experimental artifacts that support it, and provides honest rewordings wherever a claim is only partially satisfied or subject to explicit caveats.
+
+---
+
+## Claim-by-Claim Verification Matrix
+
+| # | Abstract Claim | Status | Supporting Code & Tests | Supporting Artifacts | Caveats / Suggested Rewording |
+|---|---|---|---|---|---|
+| **1** | *Ultra-lightweight LightGBM local models trained on edge nodes with Flower (`flwr`).* | **PARTIAL (Simulated FL + 1-Core Edge Profile)** | `federated_learning/multi_dataset.py`, `federated_learning/dp_histogram_gbdt.py`, `benchmarks/edge_profile.py`, `Dockerfile` | `results/edge_profile.json`, `results/metrics/federated_evaluation.json` | Flower runs in-process simulation rather than physically distributed hospital edge devices; edge profile on this Windows host uses 1-core OS CPU affinity + 512 MB RSS check (`Dockerfile` provided for Linux cgroup `--cpus=1 --memory=512m`). **Suggested rewording:** *"Lightweight LightGBM models trained in simulated Flower (`flwr`) federations and profiled under single-core, 512 MB edge resource constraints."* |
+| **2** | *Clients share only model updates, protected by Secure Aggregation and Differential Privacy.* | **SUPPORTED (With Honest Bounds in `GAPS.md`)** | `federated_learning/secagg.py` (X25519 + SHAKE-256 CTR over $\mathbb{Z}_{2^{61}-1}$), `federated_learning/dp_histogram_gbdt.py` (`FedDPHistogramStrategy` + Opacus `RDPAccountant`), `tests/test_secagg_dp_privacy.py` | `results/metrics/privacy_sweep.json`, `results/metrics/privacy_sweep.csv`, `GAPS.md` | DP-Histogram GBDT shares only pairwise-masked gradient/hessian histograms (never raw patient records) with formal $(\varepsilon, 10^{-5})$-DP accounting ($\varepsilon=5$: 61.94% Attack F1, 0.8366 ROC-AUC vs 82.08% F1 non-private soft-voting baseline). Trust-model caveats (semi-honest coordinator, no dropout recovery, centralized DP noise addition) are documented in `GAPS.md`. **Suggested rewording:** *"Clients exchange only pairwise-masked gradient/hessian histograms protected by X25519 Secure Aggregation and $(\varepsilon, \delta)$-Differential Privacy tracked via Rényi DP accounting, with explicit utility trade-offs reported across $\varepsilon \in \{1, 5, 10, \infty\}$."* |
+| **3** | *Primary evaluation on WUSTL-EHMS-2020; cross-domain validation on ECU-IoHT and CICIoMT2024.* | **PARTIAL (CICIoMT2024 Bluetooth Absent)** | `data/loaders/{wustl_ehms.py, ecu_ioht.py, ciciomt2024.py}`, `federated_learning/multi_dataset.py`, `tests/test_dataset_loaders.py` | `results/metrics/datasets/{wustl_ehms, ecu_ioht, ciciomt2024}.json`, `data/LABEL_MAP.md` | WUSTL-EHMS-2020 (both random-stratified and `Block_ID` group-aware splits), ECU-IoHT (`time_window_30s` group split), and CICIoMT2024 **WiFi + MQTT** (1.61M official test rows) are evaluated end-to-end. CICIoMT2024 **Bluetooth** CSVs are absent on disk (auto-discovered if added later). **Suggested rewording:** *"Primary evaluation on WUSTL-EHMS-2020 (including session-group ablation) with cross-domain validation on ECU-IoHT and the WiFi/MQTT subsets of CICIoMT2024."* |
+| **4** | *LightGBM + Flower lowers memory overhead and execution latency vs. standard tree-based models.* | **PARTIAL (Beats RF/ExtraTrees; Trails Single DT & XGBoost on Raw Footprint)** | `benchmarks/model_efficiency.py`, `backend/routes/metrics.py` (`GET /metrics/efficiency`), `frontend/src/pages/OverviewPage.tsx` | `results/model_efficiency.json`, `results/model_efficiency.csv`, `RESULTS.md` | LightGBM (`5.03 MB` model-only RAM, `0.523 ms` 1-rec p50, `88.90%` F1) dramatically outperforms `RandomForest` (`36.85 MB`, `8.738 ms`, `70.70%` F1) and `ExtraTrees` (`104.41 MB`, `8.434 ms`, `72.24%` F1), while single `DecisionTree` (`0.24 MB`, `0.131 ms`, `79.56%` F1) and `XGBoost` (`2.88 MB`, `0.425 ms`, `83.48%` F1) are smaller/faster at lower Attack F1. **Suggested rewording:** *"LightGBM achieves the highest Attack F1 (88.90%) and ROC-AUC (0.9886) while reducing model-only memory by 7.3×–20.8× and single-record inference latency by 16× compared to bagging tree ensembles (RandomForest, ExtraTrees)."* |
+| **5** | *Classifies DDoS, Data Injection and MitM-type attacks (mapped to each dataset's real labels).* | **SUPPORTED (Per-Dataset Real Labels Mapped Honestly)** | `data/loaders/{wustl_ehms.py, ecu_ioht.py, ciciomt2024.py}`, `backend/services/model_service.py`, `frontend/src/pages/PredictPage.tsx` | `data/LABEL_MAP.md`, `results/metrics/datasets/*.json` | Each dataset is evaluated strictly on the real attack classes it actually contains (WUSTL: Spoofing, Data Alteration — no DDoS; ECU-IoHT: ARP Spoofing, DoS, Smurf, Nmap — no Data Injection; CICIoMT2024 WiFi+MQTT: DDoS/DoS, ARP Spoofing/MitM, MQTT Malformed/Injection, Recon). Absent families are explicitly disclosed, never fabricated. |
+
+---
+
+## Reproducibility & Verification Commands
+
+| Deliverable | Cross-Platform Command (Windows/Linux) | Linux `make` Target |
+|---|---|---|
+| 5-Model × 5-Seed Efficiency Benchmark | `python tasks.py benchmark` | `make benchmark` |
+| Multi-Dataset Binary & Multi-Class Pipeline | `python tasks.py train-all` | `make train-all` |
+| SecAgg + RDP-DP Epsilon Sweep | `python tasks.py privacy-sweep` | `make privacy-sweep` |
+| Constrained Edge Resource Profile | `python tasks.py edge-profile` | `make edge-profile` |
+| Pytest + Security Verification Suite | `python tasks.py test` | `make test` |
+| FastAPI Backend Server | `python tasks.py serve` | `make serve` |

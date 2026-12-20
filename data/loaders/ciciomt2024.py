@@ -141,6 +141,7 @@ def _discover_csv_entries(dataset_dir: Path) -> Tuple[List[Dict[str, Any]], bool
                 )
 
     bluetooth_present = False
+    seen_bt_files = set()
     for bt_name in ("bluetooth", "Bluetooth"):
         bt_dir = dataset_dir / bt_name
         if bt_dir.exists() and bt_dir.is_dir():
@@ -148,8 +149,12 @@ def _discover_csv_entries(dataset_dir: Path) -> Tuple[List[Dict[str, Any]], bool
             if bt_files:
                 bluetooth_present = True
                 for csv_file in bt_files:
-                    parent_low = str(csv_file.parent).lower()
-                    split_name = "test" if "test" in parent_low else "train"
+                    resolved_bt = csv_file.resolve()
+                    if resolved_bt in seen_bt_files:
+                        continue
+                    seen_bt_files.add(resolved_bt)
+                    rel_parts = [p.lower() for p in csv_file.relative_to(bt_dir).parent.parts]
+                    split_name = "test" if "test" in rel_parts else "train"
                     entries.append(
                         {
                             "path": csv_file,
