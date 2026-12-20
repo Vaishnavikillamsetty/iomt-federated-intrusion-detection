@@ -21,7 +21,7 @@ from typing import Dict, Optional, Sequence, Tuple
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request, Security, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import OAuth2PasswordBearer
 import jwt
 
 from backend.schemas.auth import AuthenticatedUser, RoleLiteral
@@ -67,9 +67,14 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
 # Pre-computed dummy bcrypt hash used to equalize verification timing on unknown emails.
 _DUMMY_BCRYPT_HASH = b"$2b$10$7m4/3fo4BZtLT136lCz/jOvQd1c3YVf0ck9ZbiXLn9Jpae.ZAABQu"
 
-bearer_scheme = HTTPBearer(
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="/auth/token",
     auto_error=False,
-    description="JWT Bearer authentication token obtained from POST /auth/login.",
+    description=(
+        "OAuth2 Password login: enter your SOC email address in 'username' and your "
+        "password to obtain and attach a Bearer JWT automatically "
+        "(leave client_id and client_secret blank)."
+    ),
 )
 
 
@@ -262,8 +267,11 @@ class AuthService:
             )
 
     def authenticate(self, email: str, password: str) -> Optional[AuthUserRecord]:
-        """Verifies user credentials against salted bcrypt digests without exposing hashes."""
-        normalized = email.strip().lower()
+        """Verifies email and password against salted bcrypt digests without exposing hashes."""
+        normalized = email.strip().lower() if isinstance(email, str) else ""
+        if not normalized or len(normalized) > 120 or not isinstance(password, str) or not password or len(password) > 256:
+            verify_password("bound_check", _DUMMY_BCRYPT_HASH)
+            return None
         user = self._users_by_email.get(normalized)
         if user is None:
             # Equalize timing work when email does not match any record.
@@ -345,17 +353,17 @@ def get_auth_service(request: Request) -> AuthService:
 
 def get_current_user(
     request: Request,
-    credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer_scheme),
+    token: Optional[str] = Security(oauth2_scheme),
 ) -> AuthenticatedUser:
-    """FastAPI dependency validating Bearer JWT authentication on protected endpoints."""
+    """FastAPI dependency validating OAuth2 Bearer JWT authentication on protected endpoints."""
     auth_svc = get_auth_service(request)
-    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+    if not token or not token.strip():
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid Bearer authentication credentials.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return auth_svc.decode_access_token(credentials.credentials)
+    return auth_svc.decode_access_token(token.strip())
 
 
 def require_roles(*allowed_roles: RoleLiteral):

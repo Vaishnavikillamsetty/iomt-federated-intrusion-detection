@@ -143,8 +143,9 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | --- | --- | --- | --- |
 | `GET` | `/health` | Public | Returns startup health, loaded model IDs (`centralized_baseline`, `federated_iid`, `federated_non_iid`), uptime, or HTTP `503` with path-redacted startup error details. |
 | `GET` | `/auth/mode` | Public | Reports active environment (`development` / `production`) and whether local development demo credentials are enabled (never exposes secrets). |
-| `POST` | `/auth/login` | Public | Verifies email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. |
-| `GET` | `/auth/me` | `admin`, `analyst`, `viewer` | Validates the Bearer JWT and returns the authenticated user's `email`, `name`, and `role`. |
+| `POST` | `/auth/token` | Public | OAuth2 Password token endpoint (`application/x-www-form-urlencoded`, treating `username` as the user's email address) used by Swagger UI Authorize to auto-issue and attach `HS256` Bearer JWTs. |
+| `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. |
+| `GET` | `/auth/me` | `admin`, `analyst`, `viewer` | Validates the OAuth2 Bearer JWT and returns the authenticated user's `email`, `name`, and `role`. |
 | `GET` | `/models` | `admin`, `analyst`, `viewer` | Lists available authoritative Phase 3/4 models, normalized weights, `decision_threshold`, `max_batch_size` (`500`), 31 feature names, and relative `artifact_paths`. |
 | `GET` | `/metrics/overview` | `admin`, `analyst`, `viewer` | Read-only consolidated metrics across `baseline_evaluation.json`, `federated_evaluation.json`, `comparative_experiments.json`, Stage 1b, and Option C summaries. |
 | `POST` | `/predict` | `admin`, `analyst` | Single-record binary prediction (`raw_wustl` or `prescaled_processed`), returning label, `attack_probability`, latency, and per-client probabilities (for federated models). |
@@ -155,10 +156,10 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_processed_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
 | `POST` | `/replay/stop` | `admin` only | Signals deterministic worker shutdown cleanly. |
 | `GET` | `/monitoring/system` | `admin` only | Host-machine CPU %, RAM %, and backend uptime via `psutil` (`measurement_scope: host_application_machine_only_not_iomt_medical_device`). |
-| `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with HTTP `Bearer` authorization support (disabled when `IOMT_DISABLE_DOCS=1`). |
+| `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with OAuth2 Password (`OAuth2PasswordBearer`) Authorize support via email/password (disabled when `IOMT_DISABLE_DOCS=1`). |
 
 **Authentication, RBAC & Baseline Hardening:**
-* `AuthService` (`backend/services/auth.py`) enforces `PyJWT` (`HS256` explicit algorithm whitelist + required `sub`, `role`, `iat`, `exp` claims) and salted `bcrypt` password verification (`verify_password` equalizes work on unknown emails). Never serves plaintext passwords or hashes.
+* `AuthService` (`backend/services/auth.py`) enforces `PyJWT` (`HS256` explicit algorithm whitelist + required `sub`, `role`, `iat`, `exp` claims), `OAuth2PasswordBearer(tokenUrl="/auth/token")` (`Authorization: Bearer` extraction and OpenAPI integration), and salted `bcrypt` password verification (`verify_password` equalizes work on unknown emails). Never serves plaintext passwords or hashes.
 * Local dev demo accounts (`admin`, `analyst`, `viewer`) are automatically disabled when `IOMT_ENV=production`, `IOMT_ENABLE_DEMO_AUTH=false`, or `IOMT_USERS_JSON` is provided; production mode fails closed (`AuthConfigurationError` -> `503`) if a 32+ char `IOMT_JWT_SECRET` or `IOMT_USERS_JSON` is missing.
 * `InferenceCoordinator` serializes model calls via `BoundedSemaphore(1)` + ordered per-model locks to keep background replay and interactive `/predict` calls thread-safe and deadlock-free.
 * Enforces a `2 MiB` HTTP request body limit (`HTTP 413`), Pydantic caps (`extra="forbid"`, non-finite `NaN`/`Inf` rejection, `<= 64` feature keys, `<= 128` char string values), path-redacted HTTP errors (`backend/services/security_utils.py`), CORS defaults restricted to loopback Vite dev origins, and baseline response security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`).

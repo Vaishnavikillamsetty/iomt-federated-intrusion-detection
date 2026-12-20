@@ -1,9 +1,10 @@
 """
-Focused JWT Authentication and Role-Based Access Control (RBAC) Tests:
-- Valid login for admin, analyst, viewer + /auth/me verification (no password/hash leaks)
-- Invalid credentials, missing Authorization header, invalid JWT, forged alg=none, expired JWT
-- Complete endpoint x role permission matrix across all FastAPI routes
-- OpenAPI HTTPBearer security scheme and route security metadata
+Focused OAuth2 Password JWT Authentication and Role-Based Access Control (RBAC) Tests:
+- Valid login via OAuth2 form (/auth/token) and JSON (/auth/login) for admin, analyst, viewer
+- /auth/me verification (no password/hash/secret leaks)
+- Email-as-username semantics, invalid credentials, Basic/missing/invalid/expired JWT -> 401
+- Complete endpoint x role permission matrix across all FastAPI routes (401/403 enforcement)
+- OpenAPI OAuth2PasswordBearer security scheme (tokenUrl=/auth/token) and route security metadata
 - Safe production failure when auth configuration is incomplete & disabling default demo accounts
 """
 
@@ -160,16 +161,24 @@ def test_http_jwt_and_rbac_matrix():
         assert r_health.status_code == 200
         assert requests.get(f"{base_url}/auth/mode", timeout=5.0).json()["demo_auth_enabled"] is True
 
-        # Verify OpenAPI HTTPBearer security scheme & route security tags
+        # Verify OpenAPI OAuth2PasswordBearer security scheme (Swagger email/password form) & route security tags
         openapi = requests.get(f"{base_url}/openapi.json", timeout=5.0).json()
         schemes = openapi.get("components", {}).get("securitySchemes", {})
-        assert "HTTPBearer" in schemes and schemes["HTTPBearer"]["type"] == "http"
+        assert "HTTPBearer" not in schemes, f"Legacy HTTPBearer still present: {schemes}"
+        assert "OAuth2PasswordBearer" in schemes
+        oauth2_schema = schemes["OAuth2PasswordBearer"]
+        assert oauth2_schema["type"] == "oauth2"
+        assert oauth2_schema["flows"]["password"]["tokenUrl"] == "/auth/token"
+
         assert "security" not in openapi["paths"]["/health"]["get"]
+        assert "security" not in openapi["paths"]["/auth/mode"]["get"]
         assert "security" not in openapi["paths"]["/auth/login"]["post"]
+        assert "security" not in openapi["paths"]["/auth/token"]["post"]
         for protected_path, meth in (
             ("/auth/me", "get"),
             ("/models", "get"),
             ("/metrics/overview", "get"),
+            ("/metrics/efficiency", "get"),
             ("/monitoring/system", "get"),
             ("/predict", "post"),
             ("/predict/batch", "post"),
@@ -179,9 +188,12 @@ def test_http_jwt_and_rbac_matrix():
             ("/replay/events", "get"),
             ("/replay/alerts", "get"),
         ):
-            assert openapi["paths"][protected_path][meth].get("security"), f"Missing security on {protected_path}"
+            route_sec = openapi["paths"][protected_path][meth].get("security")
+            assert route_sec == [{"OAuth2PasswordBearer": []}], (
+                f"Expected OAuth2PasswordBearer security on {protected_path}, got {route_sec}"
+            )
 
-        # Invalid login
+        # Invalid JSON login
         assert requests.post(
             f"{base_url}/auth/login",
             json={"email": "admin@iomt-soc.local", "password": "WrongPassword!"},
@@ -193,7 +205,22 @@ def test_http_jwt_and_rbac_matrix():
             timeout=5.0,
         ).status_code == 401
 
-        # Valid logins for all 3 roles + /auth/me
+        # Invalid OAuth2 form login (Swagger tokenUrl=/auth/token):
+        # - wrong password -> 401
+        # - unknown email -> 401
+        # - bare username without email domain ('admin') MUST NOT match -> 401
+        # - overlong password (>256 chars) -> 401 safely
+        for bad_form in (
+            {"username": "admin@iomt-soc.local", "password": "WrongPassword!", "grant_type": "password"},
+            {"username": "nobody@iomt-soc.local", "password": "Admin@123", "grant_type": "password"},
+            {"username": "admin", "password": "Admin@123", "grant_type": "password"},
+            {"username": "admin@iomt-soc.local", "password": "X" * 300, "grant_type": "password"},
+        ):
+            r_bad_tok = requests.post(f"{base_url}/auth/token", data=bad_form, timeout=5.0)
+            assert r_bad_tok.status_code == 401, f"Expected 401 for {bad_form}, got {r_bad_tok.status_code}"
+            assert r_bad_tok.headers.get("www-authenticate") == "Bearer"
+
+        # Valid logins via BOTH OAuth2 form (/auth/token) and JSON (/auth/login) for all 3 roles + /auth/me
         tokens = {}
         creds = [
             ("admin", "admin@iomt-soc.local", "Admin@123", "SOC Administrator"),
@@ -201,26 +228,47 @@ def test_http_jwt_and_rbac_matrix():
             ("viewer", "viewer@iomt-soc.local", "Viewer@123", "SOC Auditor"),
         ]
         for role, email, pw, expected_name in creds:
+            # 1. OAuth2 Password form (/auth/token, including case/whitespace tolerance)
+            r_tok = requests.post(
+                f"{base_url}/auth/token",
+                data={"username": f"  {email.upper()} ", "password": pw, "grant_type": "password"},
+                timeout=5.0,
+            )
+            assert r_tok.status_code == 200, r_tok.text
+            tok_body = r_tok.json()
+            assert tok_body["token_type"] == "bearer"
+            assert tok_body["user"] == {"email": email, "name": expected_name, "role": role}
+            assert "password" not in json.dumps(tok_body).lower()
+
+            # 2. JSON endpoint (/auth/login)
             r_log = requests.post(f"{base_url}/auth/login", json={"email": email, "password": pw}, timeout=5.0)
             assert r_log.status_code == 200, r_log.text
             body = r_log.json()
             assert body["token_type"] == "bearer"
             assert body["user"] == {"email": email, "name": expected_name, "role": role}
             assert "password" not in json.dumps(body).lower()
-            tok = body["access_token"]
+
+            # Use OAuth2 /auth/token JWT to verify downstream protected routes
+            tok = tok_body["access_token"]
             tokens[role] = {"Authorization": f"Bearer {tok}"}
 
             r_me = requests.get(f"{base_url}/auth/me", headers=tokens[role], timeout=5.0)
             assert r_me.status_code == 200
-            assert r_me.json()["user"] == body["user"]
+            assert r_me.json()["user"] == tok_body["user"]
 
-        # Unauthenticated (missing Authorization), invalid token, and expired token -> 401
+        # Unauthenticated (missing Authorization), Basic auth, empty Bearer, invalid token, and expired token -> 401
         expired_tok = jwt.encode(
             {"sub": "admin", "role": "admin", "iat": 1000, "exp": 1001},
             dev_secret,
             algorithm="HS256",
         )
-        for bad_hdr in ({}, {"Authorization": "Bearer invalid.jwt.token"}, {"Authorization": f"Bearer {expired_tok}"}):
+        for bad_hdr in (
+            {},
+            {"Authorization": "Basic dXNlcjpwYXNz"},
+            {"Authorization": "Bearer "},
+            {"Authorization": "Bearer invalid.jwt.token"},
+            {"Authorization": f"Bearer {expired_tok}"},
+        ):
             r_unauth = requests.get(f"{base_url}/auth/me", headers=bad_hdr, timeout=5.0)
             assert r_unauth.status_code == 401
             assert r_unauth.headers.get("www-authenticate") == "Bearer"
@@ -232,6 +280,7 @@ def test_http_jwt_and_rbac_matrix():
             ("GET", "/auth/me", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/models", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/metrics/overview", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
+            ("GET", "/metrics/efficiency", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/replay/status", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/replay/events", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/replay/alerts", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
@@ -303,13 +352,18 @@ def test_http_jwt_and_rbac_matrix():
     try:
         assert _wait_ready(prod_url, proc_prod).status_code == 200
         assert requests.get(f"{prod_url}/auth/mode", timeout=5.0).json()["demo_auth_enabled"] is False
-        # Default demo account MUST be disabled in production
+        # Default demo account MUST be disabled in production (both JSON and OAuth2 token routes)
         assert requests.post(
             f"{prod_url}/auth/login",
             json={"email": "admin@iomt-soc.local", "password": "Admin@123"},
             timeout=5.0,
         ).status_code == 401
-        # Provisioned production account MUST work
+        assert requests.post(
+            f"{prod_url}/auth/token",
+            data={"username": "admin@iomt-soc.local", "password": "Admin@123", "grant_type": "password"},
+            timeout=5.0,
+        ).status_code == 401
+        # Provisioned production account MUST work via both /auth/login and OAuth2 /auth/token
         r_prod_login = requests.post(
             f"{prod_url}/auth/login",
             json={"email": "prod-secops@hospital.example", "password": "ProdStrongPassword!99"},
@@ -317,6 +371,13 @@ def test_http_jwt_and_rbac_matrix():
         )
         assert r_prod_login.status_code == 200
         assert r_prod_login.json()["user"]["role"] == "admin"
+        r_prod_tok = requests.post(
+            f"{prod_url}/auth/token",
+            data={"username": "prod-secops@hospital.example", "password": "ProdStrongPassword!99"},
+            timeout=5.0,
+        )
+        assert r_prod_tok.status_code == 200
+        assert r_prod_tok.json()["user"]["role"] == "admin"
         print("[PASS] A03: Production mode fail-closed behavior and demo-account deactivation verified")
     finally:
         _stop_uvicorn(proc_prod)

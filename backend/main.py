@@ -358,6 +358,16 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
     app_instance.include_router(monitoring_router)
     app_instance.include_router(replay_router)
 
+    @app_instance.get("/", tags=["System"])
+    async def root():
+        return {
+            "success": True,
+            "message": "IoMT Intrusion Detection API is running",
+            "version": "1.0.0",
+            "docs": "/docs",
+            "health": "/health"
+        }
+
     return app_instance
 
 

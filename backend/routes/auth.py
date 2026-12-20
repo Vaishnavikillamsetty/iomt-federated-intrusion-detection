@@ -1,6 +1,7 @@
-"""Authentication endpoints for login, session verification, and demo mode discovery."""
+"""Authentication endpoints for login, OAuth2 password token issuance, session check, and demo mode discovery."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
 
 from backend.schemas.auth import (
     AuthMeResponse,
@@ -13,6 +14,26 @@ from backend.schemas.responses import ErrorResponse
 from backend.services.auth import get_auth_service, get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+def _authenticate_and_issue_token(request: Request, email: str, password: str) -> LoginResponse:
+    """Single authentication and HS256 JWT issuance helper shared across JSON and OAuth2 endpoints."""
+    auth_svc = get_auth_service(request)
+    user_record = auth_svc.authenticate(email, password)
+    if user_record is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token, expires_in = auth_svc.create_access_token(user_record)
+    return LoginResponse(
+        success=True,
+        access_token=token,
+        token_type="bearer",
+        expires_in=expires_in,
+        user=user_record.to_public_user(),
+    )
 
 
 @router.get(
@@ -32,32 +53,34 @@ async def get_auth_mode(request: Request):
 
 
 @router.post(
+    "/token",
+    response_model=LoginResponse,
+    responses={
+        401: {"model": ErrorResponse, "description": "Invalid email or password"},
+        503: {"model": ErrorResponse, "description": "Authentication service unavailable"},
+    },
+    summary="OAuth2 Password token endpoint (enter email in username field)",
+)
+async def issue_oauth2_token(
+    request: Request,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+):
+    """OAuth2 Password flow endpoint used by Swagger UI Authorize. Treats username as the user's email address."""
+    return _authenticate_and_issue_token(request, form_data.username, form_data.password)
+
+
+@router.post(
     "/login",
     response_model=LoginResponse,
     responses={
         401: {"model": ErrorResponse, "description": "Invalid credentials"},
         503: {"model": ErrorResponse, "description": "Authentication service unavailable"},
     },
-    summary="Authenticate with email and password to receive a Bearer JWT",
+    summary="Authenticate with JSON email and password to receive a Bearer JWT",
 )
 async def login(payload: LoginRequest, request: Request):
-    """Validates credentials against salted bcrypt digests and returns a signed HS256 JWT."""
-    auth_svc = get_auth_service(request)
-    user_record = auth_svc.authenticate(payload.email, payload.password)
-    if user_record is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    token, expires_in = auth_svc.create_access_token(user_record)
-    return LoginResponse(
-        success=True,
-        access_token=token,
-        token_type="bearer",
-        expires_in=expires_in,
-        user=user_record.to_public_user(),
-    )
+    """Validates JSON email/password credentials against salted bcrypt digests and returns a signed HS256 JWT."""
+    return _authenticate_and_issue_token(request, payload.email, payload.password)
 
 
 @router.get(
@@ -70,5 +93,5 @@ async def login(payload: LoginRequest, request: Request):
     summary="Return the currently authenticated SOC user",
 )
 async def read_current_user(current_user: AuthenticatedUser = Depends(get_current_user)):
-    """Validates Bearer JWT and returns authenticated user profile (email, name, role)."""
+    """Validates OAuth2 Bearer JWT and returns authenticated user profile (email, name, role)."""
     return AuthMeResponse(success=True, user=current_user)
