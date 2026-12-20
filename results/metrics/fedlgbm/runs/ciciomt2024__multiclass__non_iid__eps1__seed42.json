@@ -1,0 +1,247 @@
+{
+  "key": "ciciomt2024__multiclass__non_iid__eps1__seed42",
+  "dataset": "ciciomt2024",
+  "task": "multiclass",
+  "partition": "non_iid",
+  "epsilon": "1",
+  "seed": 42,
+  "metrics": {
+    "accuracy": 0.9905785097343422,
+    "macro_precision": 0.6897913791986074,
+    "macro_recall": 0.7523025556806269,
+    "macro_f1": 0.6793484645464715,
+    "weighted_f1": 0.991697601455812,
+    "roc_auc_ovr_macro": 0.9944561415138358,
+    "latency_ms_per_sample": 0.0005143787478740635,
+    "class_names": [
+      "Benign",
+      "DDoS_DoS",
+      "Recon",
+      "MitM_Spoofing",
+      "Data_Alteration_Injection"
+    ],
+    "per_class_metrics": {
+      "Benign": {
+        "precision": 0.8945718840344762,
+        "recall": 0.8803946073869227,
+        "f1_score": 0.8874266262832025,
+        "support": 37607
+      },
+      "DDoS_DoS": {
+        "precision": 0.9997142066571661,
+        "recall": 0.9959402306704767,
+        "f1_score": 0.9978236501866137,
+        "support": 1545408
+      },
+      "Recon": {
+        "precision": 0.8503211773102675,
+        "recall": 0.9039962422315363,
+        "f1_score": 0.876337589099634,
+        "support": 27676
+      },
+      "MitM_Spoofing": {
+        "precision": 0.1695962647624279,
+        "recall": 0.7081422018348624,
+        "f1_score": 0.2736538887657877,
+        "support": 1744
+      },
+      "Data_Alteration_Injection": {
+        "precision": 0.5347533632286996,
+        "recall": 0.273039496279336,
+        "f1_score": 0.36150056839712014,
+        "support": 1747
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Benign",
+        "DDoS_DoS",
+        "Recon",
+        "MitM_Spoofing",
+        "Data_Alteration_Injection"
+      ],
+      "matrix": [
+        [
+          33109,
+          176,
+          329,
+          3770,
+          223
+        ],
+        [
+          1479,
+          1539134,
+          4035,
+          664,
+          96
+        ],
+        [
+          1323,
+          126,
+          25019,
+          1123,
+          85
+        ],
+        [
+          462,
+          13,
+          23,
+          1235,
+          11
+        ],
+        [
+          638,
+          125,
+          17,
+          490,
+          477
+        ]
+      ]
+    }
+  },
+  "per_attack": {
+    "ARP_Spoofing": {
+      "support": 1744,
+      "metric": "correct_family_rate",
+      "value": 0.7081422018348624
+    },
+    "Benign": {
+      "support": 37607,
+      "metric": "correct_family_rate",
+      "value": 0.8803946073869227
+    },
+    "MQTT-DDoS-Connect_Flood": {
+      "support": 41916,
+      "metric": "correct_family_rate",
+      "value": 0.9686277316537838
+    },
+    "MQTT-DDoS-Publish_Flood": {
+      "support": 8416,
+      "metric": "correct_family_rate",
+      "value": 0.9139733840304183
+    },
+    "MQTT-DoS-Connect_Flood": {
+      "support": 3131,
+      "metric": "correct_family_rate",
+      "value": 0.9993612264452252
+    },
+    "MQTT-DoS-Publish_Flood": {
+      "support": 8505,
+      "metric": "correct_family_rate",
+      "value": 0.9412110523221634
+    },
+    "MQTT-Malformed_Data": {
+      "support": 1747,
+      "metric": "correct_family_rate",
+      "value": 0.273039496279336
+    },
+    "Recon-OS_Scan": {
+      "support": 3834,
+      "metric": "correct_family_rate",
+      "value": 0.8202921231090246
+    },
+    "Recon-Ping_Sweep": {
+      "support": 186,
+      "metric": "correct_family_rate",
+      "value": 0.14516129032258066
+    },
+    "Recon-Port_Scan": {
+      "support": 22622,
+      "metric": "correct_family_rate",
+      "value": 0.9459817876403501
+    },
+    "Recon-VulScan": {
+      "support": 1034,
+      "metric": "correct_family_rate",
+      "value": 0.4323017408123791
+    },
+    "TCP_IP-DDoS-ICMP": {
+      "support": 349699,
+      "metric": "correct_family_rate",
+      "value": 0.9997254781969637
+    },
+    "TCP_IP-DDoS-SYN": {
+      "support": 172397,
+      "metric": "correct_family_rate",
+      "value": 0.9878884203321403
+    },
+    "TCP_IP-DDoS-TCP": {
+      "support": 182598,
+      "metric": "correct_family_rate",
+      "value": 0.9994523488756722
+    },
+    "TCP_IP-DDoS-UDP": {
+      "support": 362070,
+      "metric": "correct_family_rate",
+      "value": 0.9990802883420333
+    },
+    "TCP_IP-DoS-ICMP": {
+      "support": 98432,
+      "metric": "correct_family_rate",
+      "value": 0.9983033972691807
+    },
+    "TCP_IP-DoS-SYN": {
+      "support": 98595,
+      "metric": "correct_family_rate",
+      "value": 0.992007708301638
+    },
+    "TCP_IP-DoS-TCP": {
+      "support": 82096,
+      "metric": "correct_family_rate",
+      "value": 0.9982094133697135
+    },
+    "TCP_IP-DoS-UDP": {
+      "support": 137553,
+      "metric": "correct_family_rate",
+      "value": 0.999898221049341
+    }
+  },
+  "model_file": "models/fedlgbm/ciciomt2024/multiclass/non_iid/eps1_seed42.txt",
+  "model_file_kb": 210.7,
+  "meta": {
+    "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
+    "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
+    "differential_privacy": {
+      "enabled": true,
+      "target_epsilon": 1.0,
+      "achieved_epsilon": 0.9999999999999999,
+      "delta": 1e-05,
+      "accountant": "opacus.accountants.RDPAccountant",
+      "noise_multiplier": 40.655619796495934,
+      "sigma_tree_total": 114.99145780577729,
+      "sigma_bins_total": 275.7398291283156,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "releases": 101
+    },
+    "federated_rounds": 101,
+    "client_partition_sizes": [
+      424499,
+      259228,
+      291681
+    ],
+    "n_bins_used": 214,
+    "communication_kb": {
+      "server_to_clients": 38125.7,
+      "clients_to_server_before_secagg": 257607.0
+    },
+    "wall_time_sec": 130.94,
+    "mean_client_compute_ms_per_round": 510.116,
+    "config": {
+      "num_iterations": 20,
+      "max_depth": 5,
+      "learning_rate": 0.3,
+      "n_bins": 255,
+      "features_per_level": 8,
+      "reg_lambda": 20.0,
+      "min_child_hess": 20.0,
+      "max_abs_leaf": 2.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "target_epsilon": 1.0,
+      "class_weighting": "sqrt_balanced_multiclass",
+      "delta": 1e-05,
+      "seed": 42
+    }
+  }
+}

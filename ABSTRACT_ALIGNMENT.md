@@ -1,28 +1,55 @@
-# Abstract-to-Implementation Alignment (`IoMT_Intrusion_Detection`)
+# Abstract → implementation map (`ABSTRACT_ALIGNMENT.md`)
 
-This matrix maps every claim in the project abstract to the exact code files, tests, and saved experimental artifacts that support it, and provides honest rewordings wherever a claim is only partially satisfied or subject to explicit caveats.
+The abstract (`Federated Learning using LightGBM and Flower Framework for Real-Time
+Intrusion Detection in IoMT`) is the fixed specification. This file maps every claim in it
+to the code that implements it and the saved result that backs it. All numbers come from
+`results/FEDERATED_RESULTS.md` (generated from `results/metrics/fedlgbm/` and
+`results/federated_efficiency.json`). Limits are listed in `GAPS.md`.
 
----
-
-## Claim-by-Claim Verification Matrix
-
-| # | Abstract Claim | Status | Supporting Code & Tests | Supporting Artifacts | Caveats / Suggested Rewording |
-|---|---|---|---|---|---|
-| **1** | *Ultra-lightweight LightGBM local models trained on edge nodes with Flower (`flwr`).* | **PARTIAL (Simulated FL + 1-Core Edge Profile)** | `federated_learning/multi_dataset.py`, `federated_learning/dp_histogram_gbdt.py`, `benchmarks/edge_profile.py`, `Dockerfile` | `results/edge_profile.json`, `results/metrics/federated_evaluation.json` | Flower runs in-process simulation rather than physically distributed hospital edge devices; edge profile on this Windows host uses 1-core OS CPU affinity + 512 MB RSS check (`Dockerfile` provided for Linux cgroup `--cpus=1 --memory=512m`). **Suggested rewording:** *"Lightweight LightGBM models trained in simulated Flower (`flwr`) federations and profiled under single-core, 512 MB edge resource constraints."* |
-| **2** | *Clients share only model updates, protected by Secure Aggregation and Differential Privacy.* | **SUPPORTED (With Honest Bounds in `GAPS.md`)** | `federated_learning/secagg.py` (X25519 + SHAKE-256 CTR over $\mathbb{Z}_{2^{61}-1}$), `federated_learning/dp_histogram_gbdt.py` (`FedDPHistogramStrategy` + Opacus `RDPAccountant`), `tests/test_secagg_dp_privacy.py` | `results/metrics/privacy_sweep.json`, `results/metrics/privacy_sweep.csv`, `GAPS.md` | DP-Histogram GBDT shares only pairwise-masked gradient/hessian histograms (never raw patient records) with formal $(\varepsilon, 10^{-5})$-DP accounting ($\varepsilon=5$: 61.94% Attack F1, 0.8366 ROC-AUC vs 82.08% F1 non-private soft-voting baseline). Trust-model caveats (semi-honest coordinator, no dropout recovery, centralized DP noise addition) are documented in `GAPS.md`. **Suggested rewording:** *"Clients exchange only pairwise-masked gradient/hessian histograms protected by X25519 Secure Aggregation and $(\varepsilon, \delta)$-Differential Privacy tracked via Rényi DP accounting, with explicit utility trade-offs reported across $\varepsilon \in \{1, 5, 10, \infty\}$."* |
-| **3** | *Primary evaluation on WUSTL-EHMS-2020; cross-domain validation on ECU-IoHT and CICIoMT2024.* | **PARTIAL (CICIoMT2024 Bluetooth Absent)** | `data/loaders/{wustl_ehms.py, ecu_ioht.py, ciciomt2024.py}`, `federated_learning/multi_dataset.py`, `tests/test_dataset_loaders.py` | `results/metrics/datasets/{wustl_ehms, ecu_ioht, ciciomt2024}.json`, `data/LABEL_MAP.md` | WUSTL-EHMS-2020 (both random-stratified and `Block_ID` group-aware splits), ECU-IoHT (`time_window_30s` group split), and CICIoMT2024 **WiFi + MQTT** (1.61M official test rows) are evaluated end-to-end. CICIoMT2024 **Bluetooth** CSVs are absent on disk (auto-discovered if added later). **Suggested rewording:** *"Primary evaluation on WUSTL-EHMS-2020 (including session-group ablation) with cross-domain validation on ECU-IoHT and the WiFi/MQTT subsets of CICIoMT2024."* |
-| **4** | *LightGBM + Flower lowers memory overhead and execution latency vs. standard tree-based models.* | **PARTIAL (Beats RF/ExtraTrees; Trails Single DT & XGBoost on Raw Footprint)** | `benchmarks/model_efficiency.py`, `backend/routes/metrics.py` (`GET /metrics/efficiency`), `frontend/src/pages/OverviewPage.tsx` | `results/model_efficiency.json`, `results/model_efficiency.csv`, `RESULTS.md` | LightGBM (`5.03 MB` model-only RAM, `0.523 ms` 1-rec p50, `88.90%` F1) dramatically outperforms `RandomForest` (`36.85 MB`, `8.738 ms`, `70.70%` F1) and `ExtraTrees` (`104.41 MB`, `8.434 ms`, `72.24%` F1), while single `DecisionTree` (`0.24 MB`, `0.131 ms`, `79.56%` F1) and `XGBoost` (`2.88 MB`, `0.425 ms`, `83.48%` F1) are smaller/faster at lower Attack F1. **Suggested rewording:** *"LightGBM achieves the highest Attack F1 (88.90%) and ROC-AUC (0.9886) while reducing model-only memory by 7.3×–20.8× and single-record inference latency by 16× compared to bagging tree ensembles (RandomForest, ExtraTrees)."* |
-| **5** | *Classifies DDoS, Data Injection and MitM-type attacks (mapped to each dataset's real labels).* | **SUPPORTED (Per-Dataset Real Labels Mapped Honestly)** | `data/loaders/{wustl_ehms.py, ecu_ioht.py, ciciomt2024.py}`, `backend/services/model_service.py`, `frontend/src/pages/PredictPage.tsx` | `data/LABEL_MAP.md`, `results/metrics/datasets/*.json` | Each dataset is evaluated strictly on the real attack classes it actually contains (WUSTL: Spoofing, Data Alteration — no DDoS; ECU-IoHT: ARP Spoofing, DoS, Smurf, Nmap — no Data Injection; CICIoMT2024 WiFi+MQTT: DDoS/DoS, ARP Spoofing/MitM, MQTT Malformed/Injection, Recon). Absent families are explicitly disclosed, never fabricated. |
+Headline setting: 3 Flower clients, Flower SecAgg+, (ε = 10, δ = 1e-5) record-level
+differential privacy, IID partition, seed 42 (extra seeds in the "Repeated runs" table).
 
 ---
 
-## Reproducibility & Verification Commands
+| # | Abstract claim | Implemented in | Evidence |
+|---|---|---|---|
+| 1 | *"privacy preserving intrusion detection system combining LightGBM local models with the open-source Flower (flwr) federated framework"* | `federated_learning/flower_app.py`: Flower `ServerApp` + one `ClientApp` per gateway, run by Flower's simulation engine (`flwr.simulation.run_simulation`). `federated_learning/fedlgbm.py`: the LightGBM boosting algorithm. The trained model is a standard LightGBM model file (`models/fedlgbm/…/*.txt`) loaded with `lightgbm.Booster`. | 54 Flower runs in `results/metrics/fedlgbm/runs/`. `tests/test_fedlgbm.py` checks that the exported LightGBM model gives exactly the scores the clients computed. |
+| 2 | *"trains LightGBM classifiers locally on node telemetry"* | `ClientTrainer` in `fedlgbm.py`: each client keeps its own records, loads the current global LightGBM model, scores its telemetry locally (`sync_global_model`) and computes the LightGBM loss gradients / hessians for every local record. | Raw records never leave `ClientTrainer`; only the arrays below are returned by `IoMTGatewayClient.fit`. |
+| 3 | *"sharing only model weight adjustments"* | The only arrays a client sends are (a) one-time bin-boundary counts and (b) per-level gradient / hessian histograms: the sums from which the server picks splits and computes leaf weights (`TreeGrower.apply_level`). | `IoMTGatewayClient.fit` returns one array per round and nothing else. |
+| 4 | *"via Secure Aggregation"* | Flower's SecAgg+ protocol: `SecAggPlusWorkflow` on the server, `secaggplus_mod` on every client (`flower_app.build_server_app` / `build_client_app`). The server only receives the sum over clients. | Every run's `meta.secure_aggregation`. SecAgg on vs. off gives the same accuracy (table "Cost of Secure Aggregation"); it costs about 2.5× wall-clock time. |
+| 5 | *"and Differential Privacy"* | Per-record L2 clipping + Gaussian noise on every client release; noise calibrated with Opacus' RDP accountant over all releases of a run (`calibrate_noise`). | Achieved ε ≤ target in every run (`meta.differential_privacy`), unit-tested in `tests/test_fedlgbm.py`. ε ∈ {1, 5, 10} and no-DP are all reported. |
+| 6 | *"Designed specifically for resource-constrained edge gateways"* / *"ultra-lightweight"* | Small global model, single-threaded client, edge benchmark pinned to 1 CPU core with a 512 MB budget (`benchmarks/federated_efficiency.py`, `Dockerfile`). | Headline model: 44 KB on disk, 1.5 MB RAM to load, 0.019 ms per record, client peak memory well under 512 MB. |
+| 7 | *"primary evaluation on the WUSTL-EHMS-2020 dataset"* | `federated_learning/fl_data.py` + `run_experiments.py`. | WUSTL binary: 61.4% Attack F1 / 0.854 ROC-AUC at ε = 10; 84.5% / 0.984 without DP (SecAgg+ only); centralized reference 92.1%. Multiclass macro F1: 67.3% at ε = 10, 89.7% without DP. |
+| 8 | *"cross-domain validation conducted on the multi-protocol ECU-IoHT and CICIoMT2024 datasets"* | Same pipeline on ECU-IoHT (time-window split) and CICIoMT2024 WiFi + MQTT (official capture-disjoint split, all 1,614,182 test rows). | ECU-IoHT binary 99.87% Attack F1 at ε = 10, multiclass 99.49% macro F1. CICIoMT2024 binary 99.81% Attack F1 at ε = 10, multiclass 80.2% macro F1 (85.8% without DP). |
+| 9 | *"the LightGBM Flower integration significantly lowers memory overhead and execution latency compared to standard tree-based models"* | `benchmarks/federated_efficiency.py`: same 3 clients, same 1-core limit; standard tree models (XGBoost, RandomForest, ExtraTrees, DecisionTree) federated the usual way (each client trains and uploads a full model, server soft-votes). | Detection on the gateway: **0.019 ms per record** vs. 0.23 ms (DecisionTree), 1.03 ms (XGBoost), 20–22 ms (RandomForest / ExtraTrees); **1.5 MB RAM to load** vs. 9.4 MB (XGBoost), 69 MB (RandomForest), 162 MB (ExtraTrees). Client training: 0.15 s compute vs. 0.46 s (XGBoost), 1.0 s (ExtraTrees), 2.3 s (RandomForest). See the honest exceptions below. |
+| 10 | *"effectively classifying complex attack vectors such as DDoS, Data Injection, and Man-in-the-Middle (MitM)"* | Per-attack detection rates (`run_experiments.ABSTRACT_ATTACKS`, mapped to each dataset's real labels in `data/LABEL_MAP.md`). | At ε = 10: DDoS 99.7% (ECU-IoHT) and 99.95% (CICIoMT2024); Data Injection 95.7% (WUSTL) and 59.1% (CICIoMT2024); MitM 100% (ECU-IoHT), 75.1% (CICIoMT2024), 4.4% (WUSTL). Without DP: MitM 55.6% (WUSTL), 77.8% (CICIoMT2024). |
+| 11 | *"real time threat detection"* | FastAPI `/predict` and the replay engine serve the federated models (`backend/services/model_service.py`, IDs `*__fedlgbm_secagg_dp` and `*__fedlgbm_secagg`); the dashboard's Prediction Lab and Replay pages can select them. | 0.019 ms model latency per record on 1 core. |
+| 12 | *"adaptable, low-latency, and privacy-compliant security framework"* | Privacy level is one setting (`--epsilons`), datasets and partitions are switchable, IID and non-IID both run. | "Privacy-compliant" here means the technical controls above (no raw data sharing, SecAgg+, formal DP). No legal / regulatory certification was done. |
 
-| Deliverable | Cross-Platform Command (Windows/Linux) | Linux `make` Target |
-|---|---|---|
-| 5-Model × 5-Seed Efficiency Benchmark | `python tasks.py benchmark` | `make benchmark` |
-| Multi-Dataset Binary & Multi-Class Pipeline | `python tasks.py train-all` | `make train-all` |
-| SecAgg + RDP-DP Epsilon Sweep | `python tasks.py privacy-sweep` | `make privacy-sweep` |
-| Constrained Edge Resource Profile | `python tasks.py edge-profile` | `make edge-profile` |
-| Pytest + Security Verification Suite | `python tasks.py test` | `make test` |
-| FastAPI Backend Server | `python tasks.py serve` | `make serve` |
+---
+
+## Where the results are weaker than the abstract's wording
+
+These are measured results, not changes to the abstract:
+
+1. **Memory during training.** On the client during training, XGBoost (13.9 MB) and a
+   single DecisionTree (1.5 MB) use less extra memory than the federated LightGBM client
+   (31.6 MB at ε = 10). The memory and latency advantage is clearest for the deployed
+   detector on the gateway (claim 9).
+2. **Communication.** The histogram protocol needs many rounds, so a client uploads more
+   (7.9 MB at ε = 10 on WUSTL) than a client that uploads one XGBoost model (0.6 MB).
+3. **MitM on WUSTL-EHMS-2020 under DP.** Only about 12% of WUSTL spoofing records carry a
+   pattern shared by many records (`Flgs` value 6); the rest are separated only by
+   fine-grained values that record-level DP hides. So WUSTL MitM detection drops to 4.4%
+   at ε = 10 (55.6% without DP). MitM is detected well on ECU-IoHT and CICIoMT2024.
+4. **Data Injection on CICIoMT2024 under DP** is 59.1% at ε = 10 (80.6% without DP).
+5. **ε = 1** is too strict for WUSTL-EHMS-2020 (13.1% Attack F1).
+
+## How to reproduce
+
+```bash
+python tasks.py prepare-data     # cache the three datasets
+python tasks.py federated        # all 54 Flower runs (about 3 hours on 4 cores)
+python tasks.py fed-benchmark    # edge benchmark (1 core)
+python federated_learning/report.py
+```

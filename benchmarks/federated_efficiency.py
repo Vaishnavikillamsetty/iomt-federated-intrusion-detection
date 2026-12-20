@@ -218,7 +218,13 @@ def worker_fedlgbm_client(cid: int, messages_path: Path) -> Dict[str, Any]:
 def _fit_baseline(name: str, X: np.ndarray, y: np.ndarray):
     from sklearn.model_selection import train_test_split
 
-    from benchmarks.model_efficiency import _build_and_fit_model
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("model_efficiency", Path(__file__).with_name("model_efficiency.py"))
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    _build_and_fit_model = mod._build_and_fit_model
 
     X_tr, X_val, y_tr, y_val = train_test_split(X, y, test_size=0.15, stratify=y, random_state=SEED)
     return _build_and_fit_model(name, SEED, X_tr, y_tr, X_val, y_val)

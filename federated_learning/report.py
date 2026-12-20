@@ -35,7 +35,8 @@ def eps_txt(e: str) -> str:
 
 def main() -> None:
     s = json.loads(SUMMARY.read_text())
-    runs: List[Dict[str, Any]] = s["runs"]
+    all_runs: List[Dict[str, Any]] = s["runs"]
+    runs = [r for r in all_runs if r.get("seed", 42) == 42]
     cent = s.get("centralized_reference_lightgbm", {})
     lines: List[str] = [
         "# Federated LightGBM + Flower results (generated)",
@@ -92,6 +93,35 @@ def main() -> None:
                 else:
                     cells.append(str(v))
             lines.append(f"| {attack} | " + " | ".join(cells) + " |")
+        lines.append("")
+
+    import statistics
+
+    multi = {}
+    for r in all_runs:
+        if r["key"].endswith("nosecagg"):
+            continue
+        multi.setdefault((r["dataset"], r["task"], r["partition"], r["epsilon"]), []).append(r)
+    multi = {k: v for k, v in multi.items() if len(v) > 1}
+    if multi:
+        lines += [
+            "## Repeated runs (different DP noise and partition seeds)",
+            "",
+            "| Dataset | Task | Partition | Privacy | Seeds | Accuracy | Attack F1 / Macro F1 | ROC-AUC |",
+            "|---|---|---|---|---|---:|---:|---:|",
+        ]
+
+        def ms(vals: List[float], as_pct: bool) -> str:
+            m = statistics.mean(vals)
+            sd = statistics.stdev(vals) if len(vals) > 1 else 0.0
+            return f"{100 * m:.2f}% ± {100 * sd:.2f}" if as_pct else f"{m:.4f} ± {sd:.4f}"
+
+        for (ds, task, part, eps), rs in sorted(multi.items(), key=lambda kv: (ORDER.index(kv[0][0]), kv[0][1], kv[0][2], EPS_ORDER.get(kv[0][3], 9))):
+            f1s = [r["f1"] if task == "binary" else r["macro_f1"] for r in rs]
+            lines.append(
+                f"| {NAMES[ds]} | {task} | {part.replace('_', '-').upper()} | {eps_txt(eps)} | {', '.join(str(r.get('seed')) for r in rs)} | "
+                f"{ms([r['accuracy'] for r in rs], True)} | {ms(f1s, True)} | {ms([r['roc_auc'] for r in rs], False)} |"
+            )
         lines.append("")
 
     abl = [r for r in runs if r["key"].endswith("nosecagg")]

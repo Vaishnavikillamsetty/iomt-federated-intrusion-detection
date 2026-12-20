@@ -1,0 +1,91 @@
+{
+  "key": "wustl_ehms__binary__iid__eps10__seed44",
+  "dataset": "wustl_ehms",
+  "task": "binary",
+  "partition": "iid",
+  "epsilon": "10",
+  "seed": 44,
+  "metrics": {
+    "accuracy": 0.9270833333333334,
+    "precision": 0.9430051813471503,
+    "recall": 0.4449877750611247,
+    "f1_score": 0.6046511627906976,
+    "macro_f1": 0.7822445824078361,
+    "roc_auc": 0.8259759611884953,
+    "pr_auc": 0.6164965613588074,
+    "fpr": 0.003852889667250438,
+    "fnr": 0.5550122249388753,
+    "latency_ms_per_sample": 0.0019260738357954543,
+    "confusion_matrix": {
+      "true_negative": 2844,
+      "false_positive": 11,
+      "false_negative": 227,
+      "true_positive": 182
+    }
+  },
+  "per_attack": {
+    "Data Alteration": {
+      "support": 184,
+      "metric": "detection_rate",
+      "value": 0.9891304347826086
+    },
+    "Spoofing": {
+      "support": 225,
+      "metric": "detection_rate",
+      "value": 0.0
+    },
+    "normal": {
+      "support": 2855,
+      "metric": "false_alarm_rate",
+      "value": 0.003852889667250438
+    }
+  },
+  "model_file": "models/fedlgbm/wustl_ehms/binary/iid/eps10_seed44.txt",
+  "model_file_kb": 44.3,
+  "meta": {
+    "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
+    "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
+    "differential_privacy": {
+      "enabled": true,
+      "target_epsilon": 10.0,
+      "achieved_epsilon": 9.999999999999998,
+      "delta": 1e-05,
+      "accountant": "opacus.accountants.RDPAccountant",
+      "noise_multiplier": 5.322396722357255,
+      "sigma_tree_total": 15.054011258175478,
+      "sigma_bins_total": 30.108022516350957,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "releases": 101
+    },
+    "federated_rounds": 101,
+    "client_partition_sizes": [
+      4352,
+      4352,
+      4350
+    ],
+    "n_bins_used": 70,
+    "communication_kb": {
+      "server_to_clients": 9016.8,
+      "clients_to_server_before_secagg": 22419.0
+    },
+    "wall_time_sec": 53.35,
+    "mean_client_compute_ms_per_round": 2.277,
+    "config": {
+      "num_iterations": 20,
+      "max_depth": 5,
+      "learning_rate": 0.3,
+      "n_bins": 255,
+      "features_per_level": 8,
+      "reg_lambda": 20.0,
+      "min_child_hess": 20.0,
+      "max_abs_leaf": 2.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "target_epsilon": 10.0,
+      "class_weighting": "sqrt_balanced_multiclass",
+      "delta": 1e-05,
+      "seed": 44
+    }
+  }
+}

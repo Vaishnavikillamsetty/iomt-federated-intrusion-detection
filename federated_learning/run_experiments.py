@@ -278,6 +278,7 @@ def main() -> None:
                 "task": r["task"],
                 "partition": r["partition"],
                 "epsilon": r["epsilon"],
+                "seed": r["seed"],
                 "achieved_epsilon": r["meta"]["differential_privacy"]["achieved_epsilon"],
                 "secure_aggregation": r["meta"]["secure_aggregation"],
                 "accuracy": r["metrics"]["accuracy"],
