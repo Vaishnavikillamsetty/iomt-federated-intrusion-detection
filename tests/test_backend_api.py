@@ -230,6 +230,21 @@ def run_all_http_tests():
         assert set(ds_body["reports"].keys()) == {"wustl_ehms", "ecu_ioht", "ciciomt2024"}
         print("[PASS] H03c: GET /metrics/datasets returned WUSTL, ECU-IoHT, and CICIoMT2024 results")
 
+        # 3e. Step 3 SecAgg + DP privacy sweep endpoint
+        assert requests.get(f"{base_url}/metrics/privacy", timeout=5.0).status_code == 401
+        r_priv = http.get(f"{base_url}/metrics/privacy", timeout=5.0)
+        assert r_priv.status_code == 200, r_priv.text
+        priv_body = r_priv.json()
+        assert priv_body["success"] is True
+        assert "federated_iid" in priv_body["partitions"]
+        assert [r["epsilon_label"] for r in priv_body["partitions"]["federated_iid"]["epsilon_sweep"]] == [
+            "1",
+            "5",
+            "10",
+            "inf",
+        ]
+        print("[PASS] H03e: GET /metrics/privacy returned 5-seed SecAgg+DP epsilon sweep")
+
         # 3d. Step 2 per-dataset prediction & feature schema enforcement
         ecu_atk = ds_body["reports"]["ecu_ioht"]["sample_records"]["attack"]
         cic_atk = ds_body["reports"]["ciciomt2024"]["sample_records"]["attack"]

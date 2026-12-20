@@ -7,6 +7,7 @@ from backend.schemas.responses import (
     MetricsEfficiencyResponse,
     MetricsOverviewResponse,
     MultiDatasetMetricsResponse,
+    PrivacySweepResponse,
 )
 from backend.services.auth import require_roles
 
@@ -100,3 +101,35 @@ async def get_metrics_datasets(request: Request):
         ) from exc
 
     return MultiDatasetMetricsResponse(success=True, **ds_metrics)
+
+
+@router.get(
+    "/metrics/privacy",
+    response_model=PrivacySweepResponse,
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
+        503: {"model": ErrorResponse, "description": "Privacy sweep artifacts unavailable"},
+    },
+    summary="Read-only SecAgg + DP Histogram GBDT epsilon sweep metrics",
+)
+async def get_metrics_privacy(request: Request):
+    """Returns 5-seed epsilon={1,5,10,inf} utility sweep and non-private baseline comparison."""
+    metrics_service = getattr(request.app.state, "metrics_service", None)
+    if metrics_service is None:
+        detail = getattr(request.app.state, "metrics_load_error", "Metrics service unavailable.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+        )
+
+    try:
+        priv = await run_in_threadpool(metrics_service.get_privacy_sweep)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    return PrivacySweepResponse(success=True, **priv)

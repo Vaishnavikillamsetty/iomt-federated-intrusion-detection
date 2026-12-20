@@ -108,6 +108,20 @@ class MultiDatasetMetricsResponse(BaseModel):
     honesty_notes: List[str]
 
 
+class PrivacySweepResponse(BaseModel):
+    """Read-only SecAgg + DP Histogram GBDT privacy-utility sweep response."""
+
+    success: bool = True
+    source_file: str
+    benchmark_name: str
+    dataset: str
+    privacy_mechanism: Dict[str, Any]
+    partitions: Dict[str, Any]
+    deprecated_posthoc_comparison: Optional[Dict[str, Any]] = None
+    limitations_and_gaps_ref: str
+    honesty_notes: List[str]
+
+
 class SystemMonitoringResponse(BaseModel):
     """Host/application-machine CPU, memory, and uptime measurements via psutil."""
 

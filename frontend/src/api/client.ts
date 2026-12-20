@@ -11,6 +11,7 @@ import type {
   MetricsOverviewResponse,
   ModelsListResponse,
   MultiDatasetMetricsResponse,
+  PrivacySweepResponse,
   ReplayAlertsResponse,
   ReplayEventsResponse,
   ReplayStartRequest,
@@ -276,6 +277,9 @@ export const apiClient = {
 
   getMetricsDatasets: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<MultiDatasetMetricsResponse>("/metrics/datasets", { method: "GET", signal }, baseUrl),
+
+  getMetricsPrivacy: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<PrivacySweepResponse>("/metrics/privacy", { method: "GET", signal }, baseUrl),
 
   getSystemMonitoring: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<SystemMonitoringResponse>("/monitoring/system", { method: "GET", signal }, baseUrl),

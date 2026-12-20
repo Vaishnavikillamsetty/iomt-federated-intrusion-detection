@@ -20,6 +20,7 @@ METRICS_FILES: Dict[str, str] = {
 }
 EFFICIENCY_METRICS_FILE = "results/model_efficiency.json"
 DATASETS_OVERVIEW_FILE = "results/metrics/datasets_overview.json"
+PRIVACY_SWEEP_FILE = "results/metrics/privacy_sweep.json"
 
 
 class MetricsService:
@@ -30,6 +31,7 @@ class MetricsService:
         self._raw_cache: Dict[str, Dict[str, Any]] = {}
         self._efficiency_cache: Optional[Dict[str, Any]] = None
         self._datasets_cache: Optional[Dict[str, Any]] = None
+        self._privacy_cache: Optional[Dict[str, Any]] = None
         self._load_all_read_only()
 
     def _load_all_read_only(self) -> None:
@@ -51,6 +53,12 @@ class MetricsService:
             self._efficiency_cache = None
 
         self._datasets_cache = self._load_datasets_if_present()
+        priv_path = self.project_root / PRIVACY_SWEEP_FILE
+        if priv_path.exists():
+            with open(priv_path, "r", encoding="utf-8") as f:
+                self._privacy_cache = json.load(f)
+        else:
+            self._privacy_cache = None
 
     def _load_datasets_if_present(self) -> Optional[Dict[str, Any]]:
         overview_path = self.project_root / DATASETS_OVERVIEW_FILE
@@ -87,6 +95,20 @@ class MetricsService:
                 )
             self._datasets_cache = loaded
         return deepcopy(self._datasets_cache)
+
+    def get_privacy_sweep(self) -> Dict[str, Any]:
+        """Returns cached SecAgg + DP Histogram GBDT epsilon sweep metrics."""
+        if self._privacy_cache is None:
+            priv_path = self.project_root / PRIVACY_SWEEP_FILE
+            if not priv_path.exists():
+                raise FileNotFoundError(
+                    f"Privacy sweep artifact not found at {PRIVACY_SWEEP_FILE}."
+                )
+            with open(priv_path, "r", encoding="utf-8") as f:
+                self._privacy_cache = json.load(f)
+        payload = deepcopy(self._privacy_cache)
+        payload["source_file"] = PRIVACY_SWEEP_FILE
+        return payload
 
     def get_efficiency(self) -> Dict[str, Any]:
         """Returns cached comparative efficiency benchmark metrics from results/model_efficiency.json."""

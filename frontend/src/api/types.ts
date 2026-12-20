@@ -308,6 +308,62 @@ export interface MultiDatasetMetricsResponse {
   honesty_notes: string[];
 }
 
+export interface PrivacySweepEntry {
+  epsilon_label: string;
+  target_epsilon: number | string;
+  achieved_epsilon: number | string;
+  delta: number | null;
+  noise_multiplier: number;
+  sigma_total: number;
+  communication_kb: number;
+  num_seeds: number;
+  seeds: number[];
+  max_lgb_export_diff: number;
+  metrics: Record<string, EfficiencyStatEntry>;
+  utility_cost_vs_dp_inf: {
+    accuracy_drop: number;
+    attack_f1_drop: number;
+    roc_auc_drop: number;
+  };
+  utility_cost_vs_soft_voting_non_private: {
+    accuracy_drop: number;
+    attack_f1_drop: number;
+    roc_auc_drop: number;
+  };
+}
+
+export interface PrivacyPartitionSweep {
+  label: string;
+  non_private_soft_voting_baseline: {
+    label: string;
+    epsilon: string;
+    accuracy: number;
+    attack_f1: number;
+    roc_auc: number;
+    pr_auc?: number | null;
+    communication_kb: number;
+  };
+  epsilon_sweep: PrivacySweepEntry[];
+}
+
+export interface PrivacySweepResponse {
+  success: boolean;
+  source_file: string;
+  benchmark_name: string;
+  dataset: string;
+  privacy_mechanism: Record<string, unknown>;
+  partitions: Record<string, PrivacyPartitionSweep>;
+  deprecated_posthoc_comparison?: {
+    method: string;
+    accuracy_mean: number | null;
+    attack_f1_mean: number | null;
+    roc_auc_mean: number | null;
+    note?: string;
+  } | null;
+  limitations_and_gaps_ref: string;
+  honesty_notes: string[];
+}
+
 export interface SinglePredictionRequest {
   model_id: ModelId;
   input_mode: InputMode;

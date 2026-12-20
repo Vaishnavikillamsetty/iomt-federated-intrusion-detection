@@ -1141,4 +1141,93 @@ describe("Authentication, RBAC & Protected Routing", () => {
       })
     );
   });
+
+  it("renders Privacy page epsilon-vs-utility curves and non-private baseline comparison", async () => {
+    mockAuthenticatedSession("viewer");
+    mockHealthyStartup();
+    vi.spyOn(apiClient, "getMetricsPrivacy").mockResolvedValue({
+      success: true,
+      source_file: "results/metrics/privacy_sweep.json",
+      benchmark_name: "FedDPHistogramStrategy + X25519 SecAgg + Opacus RDP Privacy-Utility Sweep",
+      dataset: "WUSTL-EHMS-2020",
+      privacy_mechanism: {
+        secagg_protocol: "Pairwise X25519 + SHA-256 CTR over Z_{2^61-1}",
+        accountant: "opacus.accountants.RDPAccountant",
+      },
+      partitions: {
+        federated_iid: {
+          label: "Federated IID (3 Clients)",
+          non_private_soft_voting_baseline: {
+            label: "Non-Private FedSoftVoting Baseline (Phase 4 IID, server_round=1)",
+            epsilon: "inf (no DP, no SecAgg)",
+            accuracy: 0.9568,
+            attack_f1: 0.8208,
+            roc_auc: 0.9746,
+            communication_kb: 1527.58,
+          },
+          epsilon_sweep: [
+            {
+              epsilon_label: "1",
+              target_epsilon: 1.0,
+              achieved_epsilon: 0.999,
+              delta: 1e-5,
+              noise_multiplier: 13.59,
+              sigma_total: 27.18,
+              communication_kb: 360.0,
+              num_seeds: 5,
+              seeds: [42, 43, 44, 45, 46],
+              max_lgb_export_diff: 0.0,
+              metrics: {
+                accuracy: { mean: 0.9216, std: 0.003 },
+                attack_f1: { mean: 0.5923, std: 0.0138 },
+                roc_auc: { mean: 0.7464, std: 0.033 },
+              },
+              utility_cost_vs_dp_inf: { accuracy_drop: 0.0169, attack_f1_drop: 0.089, roc_auc_drop: 0.1345 },
+              utility_cost_vs_soft_voting_non_private: { accuracy_drop: 0.0352, attack_f1_drop: 0.2285, roc_auc_drop: 0.2282 },
+            },
+            {
+              epsilon_label: "inf",
+              target_epsilon: "inf",
+              achieved_epsilon: "inf",
+              delta: null,
+              noise_multiplier: 0.0,
+              sigma_total: 0.0,
+              communication_kb: 360.0,
+              num_seeds: 5,
+              seeds: [42, 43, 44, 45, 46],
+              max_lgb_export_diff: 0.0,
+              metrics: {
+                accuracy: { mean: 0.9385, std: 0.0005 },
+                attack_f1: { mean: 0.6813, std: 0.0021 },
+                roc_auc: { mean: 0.8809, std: 0.0022 },
+              },
+              utility_cost_vs_dp_inf: { accuracy_drop: 0, attack_f1_drop: 0, roc_auc_drop: 0 },
+              utility_cost_vs_soft_voting_non_private: { accuracy_drop: 0.0183, attack_f1_drop: 0.1395, roc_auc_drop: 0.0937 },
+            },
+          ],
+        },
+      },
+      deprecated_posthoc_comparison: {
+        method: "Deprecated Stage 1b",
+        accuracy_mean: 0.5029,
+        attack_f1_mean: 0.1246,
+        roc_auc_mean: 0.3328,
+      },
+      limitations_and_gaps_ref: "GAPS.md",
+      honesty_notes: ["Non-private FedSoftVoting remains clearly labeled non-private baseline."],
+    });
+
+    render(<App initialPath="/privacy" />);
+    await waitFor(() =>
+      expect(screen.getByText(/SecAgg \+ Differential Privacy Epsilon–Utility Sweep/i)).toBeTruthy()
+    );
+    expect(
+      screen.getByRole("heading", { name: /Privacy–Utility Curve: Attack F1 vs\. Epsilon/i })
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(/Non-Private FedSoftVoting Baseline/i).length
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/59\.23% ± 1\.38%/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/82\.08% F1/i)).toBeTruthy();
+  });
 });

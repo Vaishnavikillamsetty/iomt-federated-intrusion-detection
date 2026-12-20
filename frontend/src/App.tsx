@@ -8,6 +8,7 @@ import { AccessDeniedPage } from "./pages/AccessDeniedPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PredictPage } from "./pages/PredictPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { ReplayPage } from "./pages/ReplayPage";
 import { SystemPage } from "./pages/SystemPage";
 
@@ -19,6 +20,7 @@ const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
   "/overview": ["admin", "analyst", "viewer"],
   "/replay": ["admin", "analyst", "viewer"],
   "/predict": ["admin", "analyst"],
+  "/privacy": ["admin", "analyst", "viewer"],
   "/system": ["admin"],
 };
 
@@ -92,7 +94,7 @@ function AppContent() {
       return;
     }
 
-    const knownRoutes = ["/overview", "/replay", "/predict", "/system", "/access-denied"];
+    const knownRoutes = ["/overview", "/replay", "/predict", "/privacy", "/system", "/access-denied"];
     if (!knownRoutes.includes(pathname)) {
       navigate("/overview", { replace: true });
     }
@@ -128,7 +130,7 @@ function AppContent() {
   const effectivePath =
     pathname === "/" || pathname === "/login"
       ? "/overview"
-      : ["/overview", "/replay", "/predict", "/system", "/access-denied"].includes(pathname)
+      : ["/overview", "/replay", "/predict", "/privacy", "/system", "/access-denied"].includes(pathname)
       ? pathname
       : "/overview";
 
@@ -159,6 +161,8 @@ function AppContent() {
         return <ReplayPage />;
       case "/predict":
         return <PredictPage />;
+      case "/privacy":
+        return <PrivacyPage />;
       case "/system":
         return <SystemPage health={health} healthError={healthError} />;
       case "/overview":

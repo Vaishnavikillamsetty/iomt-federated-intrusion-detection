@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Cpu,
   FlaskConical,
+  Lock,
   LogOut,
   Menu,
   Radio,
@@ -16,8 +17,8 @@ import { useAuth } from "../context/AuthContext";
 import { useRouter } from "../context/RouterContext";
 
 export interface NavItemConfig {
-  id: "overview" | "replay" | "predict" | "system";
-  path: "/overview" | "/replay" | "/predict" | "/system";
+  id: "overview" | "replay" | "predict" | "privacy" | "system";
+  path: "/overview" | "/replay" | "/predict" | "/privacy" | "/system";
   label: string;
   roles: ReadonlyArray<UserRole>;
   icon: React.ReactNode;
@@ -44,6 +45,13 @@ export const NAV_ITEMS: ReadonlyArray<NavItemConfig> = [
     label: "Prediction Lab",
     roles: ["admin", "analyst"],
     icon: <FlaskConical size={16} aria-hidden="true" />,
+  },
+  {
+    id: "privacy",
+    path: "/privacy",
+    label: "Privacy",
+    roles: ["admin", "analyst", "viewer"],
+    icon: <Lock size={16} aria-hidden="true" />,
   },
   {
     id: "system",
