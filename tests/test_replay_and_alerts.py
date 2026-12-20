@@ -521,6 +521,44 @@ def run_r01_to_r16():
             time.sleep(0.05)
         assert st_http is not None and st_http["status"] == "completed"
         assert st_http["processed_count"] == 20
+        assert "severity_breakdown" in st_http and st_http["severity_breakdown"] is not None
+        assert (
+            st_http["severity_breakdown"]["high"] + st_http["severity_breakdown"]["medium"]
+            == st_http["attack_alert_count"]
+        )
+
+        # R17: Full multi-batch continuous replay of max_records=120 with live severity breakdown
+        r_full = http.post(
+            f"{base_url}/replay/start",
+            json={
+                "model_id": MODEL_FEDERATED_IID,
+                "source_dataset": "wustl_processed_test",
+                "input_mode": INPUT_MODE_PRESCALED,
+                "batch_size": 25,
+                "interval_ms": 15,
+                "max_records": 120,
+            },
+            timeout=5.0,
+        )
+        assert r_full.status_code == 200, r_full.text
+        deadline_full = time.monotonic() + 10.0
+        st_full = None
+        while time.monotonic() < deadline_full:
+            r_st = http.get(f"{base_url}/replay/status", timeout=5.0)
+            assert r_st.status_code == 200
+            st_full = r_st.json()
+            if st_full["status"] == "completed":
+                break
+            time.sleep(0.03)
+        assert st_full is not None and st_full["status"] == "completed"
+        assert st_full["processed_count"] == 120
+        assert st_full["normal_count"] + st_full["attack_alert_count"] == 120
+        assert st_full["attack_alert_count"] > 0
+        sev = st_full["severity_breakdown"]
+        assert sev["high"] + sev["medium"] == st_full["attack_alert_count"]
+        r_ev_full = http.get(f"{base_url}/replay/events?limit=200", timeout=5.0)
+        assert r_ev_full.status_code == 200 and r_ev_full.json()["returned_count"] == 120
+        print("[PASS] R17: Full max_records=120 continuous streaming & severity breakdown verified")
 
         r_ev = http.get(f"{base_url}/replay/events?limit=10", timeout=5.0)
         r_al = http.get(f"{base_url}/replay/alerts?limit=10", timeout=5.0)

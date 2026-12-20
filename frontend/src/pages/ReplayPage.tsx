@@ -37,8 +37,8 @@ export function ReplayPage() {
   const [modelId, setModelId] = useState<ModelId>("federated_iid");
   const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_processed_test");
   const [batchSize, setBatchSize] = useState<string>("25");
-  const [intervalMs, setIntervalMs] = useState<string>("250");
-  const [maxRecords, setMaxRecords] = useState<string>("50");
+  const [intervalMs, setIntervalMs] = useState<string>("200");
+  const [maxRecords, setMaxRecords] = useState<string>("200");
 
   const [statusData, setStatusData] = useState<ReplayStatusResponse | null>(null);
   const [events, setEvents] = useState<PredictionEventItem[]>([]);
@@ -58,8 +58,8 @@ export function ReplayPage() {
   const fetchSnapshot = useCallback(async (signal?: AbortSignal) => {
     const [st, ev, al] = await Promise.all([
       apiClient.getReplayStatus(signal),
-      apiClient.getReplayEvents(50, signal),
-      apiClient.getReplayAlerts(50, signal),
+      apiClient.getReplayEvents(200, signal),
+      apiClient.getReplayAlerts(200, signal),
     ]);
     setStatusData(st);
     setEvents(ev.events);
@@ -109,7 +109,7 @@ export function ReplayPage() {
         if (ctrl.signal.aborted) return;
         setError(err instanceof ApiError ? err.detailText : "Replay polling error.");
       });
-    }, 1000);
+    }, 350);
 
     return () => {
       window.clearInterval(timer);
@@ -209,11 +209,18 @@ export function ReplayPage() {
         ]
       : [];
 
-  const highSeverityCount = alerts.filter((a) => a.severity === "high").length;
-  const medSeverityCount = alerts.filter((a) => a.severity === "medium").length;
+  const highSeverityCount =
+    typeof statusData?.severity_breakdown?.high === "number"
+      ? statusData.severity_breakdown.high
+      : alerts.filter((a) => a.severity === "high").length;
+  const medSeverityCount =
+    typeof statusData?.severity_breakdown?.medium === "number"
+      ? statusData.severity_breakdown.medium
+      : alerts.filter((a) => a.severity === "medium").length;
+  const totalSeverityCount = highSeverityCount + medSeverityCount;
   const maxSev = Math.max(1, highSeverityCount, medSeverityCount);
   const severityItems =
-    alerts.length > 0
+    totalSeverityCount > 0
       ? [
           {
             label: "High Severity (>=0.85)",
@@ -422,8 +429,19 @@ export function ReplayPage() {
       <div className="grid-kpi" aria-live="polite">
         <div className="card">
           <p className="kpi-label">Processed Records</p>
-          <p className="kpi-value mono">{statusData?.processed_count ?? "N/A"}</p>
-          <p className="muted-text">Scored operational records</p>
+          <p className="kpi-value mono">
+            {statusData?.processed_count ?? "N/A"}
+            {statusData?.max_records ? (
+              <span style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>
+                {" "}/ {statusData.max_records}
+              </span>
+            ) : null}
+          </p>
+          <p className="muted-text">
+            {statusData?.max_records
+              ? `Stream progress: ${Math.min(100, Math.round(((statusData.processed_count ?? 0) / statusData.max_records) * 100))}%`
+              : "Scored operational records"}
+          </p>
         </div>
         <div className="card">
           <p className="kpi-label">Predicted Normal</p>
@@ -433,7 +451,9 @@ export function ReplayPage() {
         <div className="card">
           <p className="kpi-label">Attack Alerts Generated</p>
           <p className="kpi-value mono">{statusData?.attack_alert_count ?? "N/A"}</p>
-          <p className="muted-text">Binary intrusion alerts</p>
+          <p className="muted-text mono">
+            High: {highSeverityCount} | Medium: {medSeverityCount}
+          </p>
         </div>
         <div className="card">
           <p className="kpi-label">Failed Inference Batches</p>

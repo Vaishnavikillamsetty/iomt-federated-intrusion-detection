@@ -491,7 +491,7 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     expect(screen.getAllByText(/Top 10 Features — Baseline Only/i).length).toBeGreaterThanOrEqual(
       1
     );
-    expect(screen.getByText(/no multi-round loss\/accuracy convergence history exists/i)).toBeTruthy();
+    expect(screen.getByText(/FedDPHistogramStrategy/i)).toBeTruthy();
   });
 
   it("renders Efficiency Benchmark table, switches bar chart metric, and shows honesty notes", async () => {
@@ -1098,7 +1098,9 @@ describe("Authentication, RBAC & Protected Routing", () => {
 
     const overviewView = render(<App initialPath="/overview" />);
     await waitFor(() =>
-      expect(screen.getByText(/Cross-Domain Multi-Dataset Validation/i)).toBeTruthy()
+      expect(
+        screen.getByRole("heading", { name: /Cross-Domain Multi-Dataset Validation/i })
+      ).toBeTruthy()
     );
     expect(screen.getByText(/Attack families absent in WUSTL-EHMS-2020/i)).toBeTruthy();
 
@@ -1229,5 +1231,89 @@ describe("Authentication, RBAC & Protected Routing", () => {
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/59\.23% ± 1\.38%/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/82\.08% F1/i)).toBeTruthy();
+  });
+
+  it("streams full max_records progress and cumulative severity breakdown on ReplayPage", async () => {
+    mockAuthenticatedSession("admin");
+    mockHealthyStartup();
+    vi.spyOn(apiClient, "getReplayStatus").mockResolvedValue({
+      success: true,
+      status: "completed",
+      is_running: false,
+      termination_pending: false,
+      status_detail: null,
+      model_id: "federated_iid",
+      source_dataset: "wustl_processed_test",
+      input_mode: "prescaled_processed",
+      batch_size: 25,
+      interval_ms: 200,
+      max_records: 200,
+      processed_count: 200,
+      normal_count: 178,
+      attack_alert_count: 22,
+      severity_breakdown: { high: 17, medium: 5 },
+      error_count: 0,
+      last_error: null,
+      started_at: "2026-03-22T00:00:00Z",
+      stopped_at: "2026-03-22T00:00:02Z",
+      timestamp_source: "replay_application_clock",
+      simulation_note: "Simulated replay of recorded WUSTL-EHMS-2020 dataset traffic.",
+      evaluation_summary: null,
+    });
+    vi.spyOn(apiClient, "getReplayEvents").mockResolvedValue({
+      success: true,
+      total_buffered: 200,
+      returned_count: 1,
+      max_buffer_size: 500,
+      timestamp_source: "replay_application_clock",
+      timestamp_scope: "batch",
+      inference_latency_scope: "batch_amortized_per_sample",
+      events: [
+        {
+          event_id: "evt-200",
+          batch_id: "batch-8",
+          record_index: 199,
+          timestamp: "2026-03-22T00:00:02Z",
+          timestamp_source: "replay_application_clock",
+          timestamp_scope: "batch",
+          model_id: "federated_iid",
+          prediction: "Attack",
+          predicted_label: 1,
+          attack_probability: 0.94,
+          inference_latency_ms: 0.4,
+          inference_latency_scope: "batch_amortized_per_sample",
+        },
+      ],
+    });
+    vi.spyOn(apiClient, "getReplayAlerts").mockResolvedValue({
+      success: true,
+      total_buffered: 22,
+      returned_count: 1,
+      max_buffer_size: 200,
+      timestamp_source: "replay_application_clock",
+      timestamp_scope: "batch",
+      inference_latency_scope: "batch_amortized_per_sample",
+      alerts: [
+        {
+          alert_id: "al-22",
+          event_id: "evt-200",
+          batch_id: "batch-8",
+          record_index: 199,
+          timestamp: "2026-03-22T00:00:02Z",
+          timestamp_source: "replay_application_clock",
+          timestamp_scope: "batch",
+          model_id: "federated_iid",
+          prediction: "Attack",
+          attack_probability: 0.94,
+          severity: "high",
+          inference_latency_ms: 0.4,
+          inference_latency_scope: "batch_amortized_per_sample",
+        },
+      ],
+    });
+
+    render(<App initialPath="/replay" />);
+    await waitFor(() => expect(screen.getByText(/Stream progress: 100%/i)).toBeTruthy());
+    expect(screen.getByText(/High: 17 \| Medium: 5/i)).toBeTruthy();
   });
 });

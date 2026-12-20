@@ -192,8 +192,9 @@ export function LoginPage({
         <div className="scope-strip" role="note" style={{ maxWidth: 520 }}>
           <span>
             <strong>Research Prototype Disclaimer:</strong> Replay streams archived WUSTL-EHMS-2020
-            CSVs (not live hospital traffic). Phase 5 noisy Differential Privacy models are excluded
-            and no formal DP guarantee is claimed.
+            CSVs (not live hospital traffic). Legacy Phase 5 post-hoc leaf-noise models are
+            excluded; see the Privacy page and GAPS.md for the SecAgg + RDP-DP histogram sweep and
+            trust-model bounds.
           </span>
         </div>
       </section>

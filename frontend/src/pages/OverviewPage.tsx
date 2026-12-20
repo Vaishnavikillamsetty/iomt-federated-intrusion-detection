@@ -454,7 +454,7 @@ export function OverviewPage({
             <p className="kpi-label">Model Availability</p>
             <Layers size={14} className="brand-accent" aria-hidden="true" />
           </div>
-          <p className="kpi-value mono">{modelsData?.models?.length ?? "N/A"} / 3</p>
+          <p className="kpi-value mono">{modelsData?.models?.length ?? "N/A"} cached</p>
           <p className="muted-text mono">
             Features: {modelsData?.feature_count ?? "N/A"} | Max Batch:{" "}
             {modelsData?.max_batch_size ?? "N/A"}
@@ -478,7 +478,7 @@ export function OverviewPage({
           <p className="kpi-value mono">
             {fmtNum(baseline?.pr_auc)} <span style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>/ {fmtPct(baseline?.accuracy)}</span>
           </p>
-          <p className="muted-text">Phase 5 noisy models excluded (No DP claim)</p>
+          <p className="muted-text">Non-private baseline; see Privacy tab for SecAgg + DP sweep</p>
         </div>
       </div>
 
@@ -596,7 +596,8 @@ export function OverviewPage({
             <span>
               3-class breakdown (Normal vs. Spoofing vs. Data Alteration) is not exposed by{" "}
               <span className="mono">GET /metrics/overview</span>; binary Normal vs. Combined Attack
-              test-split counts are shown above.
+              test-split counts are shown above (multi-class breakdowns are shown in Cross-Domain
+              Multi-Dataset Validation below via <span className="mono">GET /metrics/datasets</span>).
             </span>
           </div>
         </div>
@@ -739,9 +740,10 @@ export function OverviewPage({
           </div>
           <div className="scope-strip" role="note">
             <span>
-              Federated training uses <strong className="mono">server_round = 1</strong> soft-voting
-              ensemble aggregation (<span className="mono">FedSoftVotingStrategy</span>); no multi-round
-              loss/accuracy convergence history exists.
+              Phase 4 soft-voting baseline uses <strong className="mono">server_round = 1</strong>{" "}
+              (<span className="mono">FedSoftVotingStrategy</span>, non-private); multi-round
+              tree-by-tree histogram boosting with SecAgg + RDP-DP is evaluated on the Privacy page
+              (<span className="mono">FedDPHistogramStrategy</span>).
             </span>
           </div>
         </section>

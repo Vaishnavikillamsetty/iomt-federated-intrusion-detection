@@ -97,6 +97,8 @@ class ReplayService:
         self._processed_count: int = 0
         self._normal_count: int = 0
         self._attack_alert_count: int = 0
+        self._high_severity_count: int = 0
+        self._medium_severity_count: int = 0
         self._error_count: int = 0
         self._last_error: Optional[str] = None
         self._started_at: Optional[str] = None
@@ -152,6 +154,10 @@ class ReplayService:
             "processed_count": self._processed_count,
             "normal_count": self._normal_count,
             "attack_alert_count": self._attack_alert_count,
+            "severity_breakdown": {
+                "high": self._high_severity_count,
+                "medium": self._medium_severity_count,
+            },
             "error_count": self._error_count,
             "last_error": self._last_error,
             "started_at": self._started_at,
@@ -239,6 +245,8 @@ class ReplayService:
             self._processed_count = 0
             self._normal_count = 0
             self._attack_alert_count = 0
+            self._high_severity_count = 0
+            self._medium_severity_count = 0
             self._error_count = 0
             self._last_error = None
             self._started_at = _utc_now_iso()
@@ -370,6 +378,8 @@ class ReplayService:
                     new_alerts: List[Dict[str, Any]] = []
                     batch_normal = 0
                     batch_attack = 0
+                    batch_high = 0
+                    batch_medium = 0
                     tp = fp = tn = fn = eval_n = 0
 
                     with self._state_lock:
@@ -400,6 +410,11 @@ class ReplayService:
                             # Alert generated strictly from model prediction, NEVER ground truth
                             if pred_label == 1:
                                 batch_attack += 1
+                                sev = "high" if attack_prob >= 0.85 else "medium"
+                                if sev == "high":
+                                    batch_high += 1
+                                else:
+                                    batch_medium += 1
                                 new_alerts.append(
                                     {
                                         "alert_id": str(uuid.uuid4()),
@@ -412,7 +427,7 @@ class ReplayService:
                                         "model_id": model_id,
                                         "prediction": "Attack",
                                         "attack_probability": attack_prob,
-                                        "severity": "high" if attack_prob >= 0.85 else "medium",
+                                        "severity": sev,
                                         "inference_latency_ms": latency_per_sample,
                                         "inference_latency_scope": "batch_amortized_per_sample",
                                     }
@@ -437,6 +452,8 @@ class ReplayService:
                         self._processed_count += len(preds)
                         self._normal_count += batch_normal
                         self._attack_alert_count += batch_attack
+                        self._high_severity_count += batch_high
+                        self._medium_severity_count += batch_medium
 
                         if eval_n > 0:
                             if self._eval_counts is None:

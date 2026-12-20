@@ -77,6 +77,13 @@ class EvaluationSummary(BaseModel):
     false_negative: int = 0
 
 
+class SeverityBreakdown(BaseModel):
+    """Cumulative operational alert severity breakdown across the replay session."""
+
+    high: int = 0
+    medium: int = 0
+
+
 class ReplayStatusResponse(BaseModel):
     """Current replay lifecycle state, counters, and configuration."""
 
@@ -94,6 +101,7 @@ class ReplayStatusResponse(BaseModel):
     processed_count: int = 0
     normal_count: int = 0
     attack_alert_count: int = 0
+    severity_breakdown: Optional[SeverityBreakdown] = None
     error_count: int = 0
     last_error: Optional[str] = None
     started_at: Optional[str] = None

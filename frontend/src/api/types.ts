@@ -485,6 +485,10 @@ export interface ReplayStatusResponse {
   processed_count: number;
   normal_count: number;
   attack_alert_count: number;
+  severity_breakdown?: {
+    high: number;
+    medium: number;
+  } | null;
   error_count: number;
   last_error: string | null;
   started_at: string | null;
