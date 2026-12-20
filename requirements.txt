@@ -10,7 +10,9 @@ openpyxl==3.1.5
 # Federated Learning & Differential Privacy
 # Note: opacus==1.6.0 (with torch) is used because dp-accounting==0.7.0 hard-pins
 # typing-extensions~=4.9.0 which breaks installed anyio/pydantic>=2.14.4.
-flwr==1.30.0
+# flwr[simulation] pulls in Ray for Flower's simulation engine (ServerApp + ClientApps).
+flwr[simulation]==1.30.0
+ray==2.51.1
 opacus==1.6.0
 torch==2.14.1
 

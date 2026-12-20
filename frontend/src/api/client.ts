@@ -13,6 +13,7 @@ import type {
   ModelsListResponse,
   MultiDatasetMetricsResponse,
   PrivacySweepResponse,
+  FederatedLightGBMResponse,
   ReplayAlertsResponse,
   ReplayEventsResponse,
   ReplayStartRequest,
@@ -281,6 +282,9 @@ export const apiClient = {
 
   getMetricsPrivacy: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<PrivacySweepResponse>("/metrics/privacy", { method: "GET", signal }, baseUrl),
+
+  getMetricsFederated: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<FederatedLightGBMResponse>("/metrics/federated", { method: "GET", signal }, baseUrl),
 
   getMetricsEdge: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<EdgeProfileResponse>("/metrics/edge", { method: "GET", signal }, baseUrl),

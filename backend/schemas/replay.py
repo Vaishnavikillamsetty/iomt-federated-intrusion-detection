@@ -8,6 +8,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.schemas.prediction import InputModeLiteral, LegacyWustlModelIdLiteral
 
+ReplayModelIdLiteral = Literal[
+    "centralized_baseline",
+    "federated_iid",
+    "federated_non_iid",
+    # Federated LightGBM via Flower + SecAgg+ (+DP); reads raw values -> requires 'wustl_raw'.
+    "wustl_ehms__fedlgbm_secagg_dp",
+    "wustl_ehms__fedlgbm_secagg",
+]
+
 
 SourceDatasetLiteral = Literal["wustl_processed_test", "wustl_raw"]
 ReplayStateLiteral = Literal["stopped", "running", "stopping", "completed", "error"]
@@ -23,7 +32,7 @@ class ReplayStartRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    model_id: LegacyWustlModelIdLiteral = Field(
+    model_id: ReplayModelIdLiteral = Field(
         default="federated_iid",
         description="Authoritative detector model identifier.",
     )
@@ -61,6 +70,8 @@ class ReplayStartRequest(BaseModel):
                 f"source_dataset '{self.source_dataset}' requires input_mode '{expected_mode}', "
                 f"got '{self.input_mode}'."
             )
+        if "fedlgbm" in self.model_id and self.source_dataset != "wustl_raw":
+            raise ValueError(f"model '{self.model_id}' reads raw feature values; use source_dataset 'wustl_raw'.")
         return self
 
 

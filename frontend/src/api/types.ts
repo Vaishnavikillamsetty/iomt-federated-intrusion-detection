@@ -564,3 +564,32 @@ export interface SystemMonitoringResponse {
   ram_total_mb: number;
   backend_uptime_seconds: number;
 }
+
+
+export interface FederatedRunSummary {
+  key: string;
+  dataset: string;
+  task: "binary" | "multiclass";
+  partition: "iid" | "non_iid";
+  epsilon: string;
+  achieved_epsilon: number | string;
+  secure_aggregation: string;
+  accuracy: number;
+  f1: number | null;
+  macro_f1: number | null;
+  roc_auc: number | null;
+  per_class_f1: Record<string, number>;
+  model_file_kb: number;
+  wall_time_sec: number;
+}
+
+export interface FederatedLightGBMResponse {
+  success: boolean;
+  source_files: string[];
+  experiments: {
+    headline_epsilon: string;
+    runs: FederatedRunSummary[];
+    [key: string]: unknown;
+  } | null;
+  edge_efficiency: Record<string, unknown> | null;
+}

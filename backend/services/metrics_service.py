@@ -22,6 +22,8 @@ EFFICIENCY_METRICS_FILE = "results/model_efficiency.json"
 DATASETS_OVERVIEW_FILE = "results/metrics/datasets_overview.json"
 PRIVACY_SWEEP_FILE = "results/metrics/privacy_sweep.json"
 EDGE_PROFILE_FILE = "results/edge_profile.json"
+FEDLGBM_SUMMARY_FILE = "results/metrics/fedlgbm/summary.json"
+FEDERATED_EFFICIENCY_FILE = "results/federated_efficiency.json"
 
 
 class MetricsService:
@@ -132,6 +134,23 @@ class MetricsService:
         payload = deepcopy(self._edge_cache)
         payload["source_file"] = EDGE_PROFILE_FILE
         return payload
+
+    def get_federated_lightgbm(self) -> Dict[str, Any]:
+        """Returns the Flower + SecAgg+ + DP federated LightGBM results and edge benchmark."""
+        out: Dict[str, Any] = {"source_files": []}
+        for key, rel in (("experiments", FEDLGBM_SUMMARY_FILE), ("edge_efficiency", FEDERATED_EFFICIENCY_FILE)):
+            path = self.project_root / rel
+            if path.exists():
+                with open(path, "r", encoding="utf-8") as f:
+                    out[key] = json.load(f)
+                out["source_files"].append(rel)
+            else:
+                out[key] = None
+        if not out["source_files"]:
+            raise FileNotFoundError(
+                f"Federated LightGBM results not found at {FEDLGBM_SUMMARY_FILE} or {FEDERATED_EFFICIENCY_FILE}."
+            )
+        return out
 
     def get_efficiency(self) -> Dict[str, Any]:
         """Returns cached comparative efficiency benchmark metrics from results/model_efficiency.json."""

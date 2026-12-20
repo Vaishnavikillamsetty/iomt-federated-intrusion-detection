@@ -17,3 +17,4 @@ models/temp/
 node_modules/
 frontend/dist/
 frontend/.env.local
+results/cache/

@@ -293,8 +293,15 @@ export function ReplayPage() {
                 id="replay-model"
                 value={modelId}
                 disabled={controlsLocked}
-                onChange={(e) => setModelId(e.target.value as ModelId)}
+                onChange={(e) => {
+                  const next = e.target.value as ModelId;
+                  setModelId(next);
+                  // Federated LightGBM models read raw feature values, so replay the raw capture.
+                  if (next.includes("fedlgbm")) setSourceDataset("wustl_raw");
+                }}
               >
+                <option value="wustl_ehms__fedlgbm_secagg_dp">wustl_ehms__fedlgbm_secagg_dp (Flower + SecAgg+ + DP)</option>
+                <option value="wustl_ehms__fedlgbm_secagg">wustl_ehms__fedlgbm_secagg (Flower + SecAgg+)</option>
                 <option value="centralized_baseline">centralized_baseline</option>
                 <option value="federated_iid">federated_iid</option>
                 <option value="federated_non_iid">federated_non_iid</option>
@@ -309,7 +316,9 @@ export function ReplayPage() {
                 disabled={controlsLocked}
                 onChange={(e) => setSourceDataset(e.target.value as SourceDataset)}
               >
-                <option value="wustl_processed_test">wustl_processed_test (prescaled)</option>
+                <option value="wustl_processed_test" disabled={modelId.includes("fedlgbm")}>
+                  wustl_processed_test (prescaled)
+                </option>
                 <option value="wustl_raw">wustl_raw (raw_wustl)</option>
               </select>
             </div>

@@ -166,7 +166,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-type ModelVariant = "centralized_baseline" | "federated_iid" | "federated_non_iid";
+type ModelVariant =
+  | "centralized_baseline"
+  | "federated_iid"
+  | "federated_non_iid"
+  | "fedlgbm_secagg_dp"
+  | "fedlgbm_secagg";
+
+// Federated LightGBM (Flower + SecAgg+ / DP) models read raw feature values, not scaled ones.
+function isRawFeatureVariant(variant: ModelVariant): boolean {
+  return variant === "fedlgbm_secagg_dp" || variant === "fedlgbm_secagg";
+}
 
 const DATASET_LABELS: Record<DatasetId, string> = {
   wustl_ehms: "WUSTL-EHMS-2020 (31 features)",
@@ -181,7 +191,7 @@ const DATASET_FEATURE_COUNTS: Record<DatasetId, number> = {
 };
 
 function resolveBackendModelId(dataset: DatasetId, task: TaskType, variant: ModelVariant): ModelId {
-  if (dataset === "wustl_ehms" && task === "binary") {
+  if (dataset === "wustl_ehms" && task === "binary" && !isRawFeatureVariant(variant)) {
     return variant;
   }
   return task === "binary" ? `${dataset}__${variant}` : `${dataset}__multiclass__${variant}`;
@@ -475,8 +485,16 @@ export function PredictPage() {
                 <select
                   id="pred-model"
                   value={modelVariant}
-                  onChange={(e) => setModelVariant(e.target.value as ModelVariant)}
+                  onChange={(e) => {
+                    const next = e.target.value as ModelVariant;
+                    setModelVariant(next);
+                    if (isRawFeatureVariant(next) && inputMode === "prescaled_processed") {
+                      handleInputModeChange(datasetId === "wustl_ehms" ? "raw_wustl" : "raw_dataset");
+                    }
+                  }}
                 >
+                  <option value="fedlgbm_secagg_dp">fedlgbm_secagg_dp (Flower + SecAgg+ + DP)</option>
+                  <option value="fedlgbm_secagg">fedlgbm_secagg (Flower + SecAgg+, no DP)</option>
                   <option value="centralized_baseline">centralized_baseline</option>
                   <option value="federated_iid">federated_iid</option>
                   <option value="federated_non_iid">federated_non_iid</option>
@@ -490,7 +508,9 @@ export function PredictPage() {
                   value={inputMode}
                   onChange={(e) => handleInputModeChange(e.target.value as InputMode)}
                 >
-                  <option value="prescaled_processed">prescaled_processed</option>
+                  {!isRawFeatureVariant(modelVariant) ? (
+                    <option value="prescaled_processed">prescaled_processed</option>
+                  ) : null}
                   {datasetId === "wustl_ehms" ? (
                     <option value="raw_wustl">raw_wustl</option>
                   ) : (
