@@ -364,6 +364,49 @@ export interface PrivacySweepResponse {
   honesty_notes: string[];
 }
 
+export interface EdgeProfileModelEntry {
+  model_id: string;
+  display_name: string;
+  privacy_tag: string;
+  artifact_paths: string[];
+  model_size_kb: number;
+  load_time_ms: number;
+  model_only_memory_mb: number;
+  model_load_rss_delta_mb: number;
+  inference_tracemalloc_peak_mb: number;
+  peak_rss_mb: number;
+  memory_budget_mb: number;
+  within_512mb_budget: boolean;
+  budget_headroom_mb: number;
+  single_record_p50_ms: number;
+  single_record_p95_ms: number;
+  single_record_p99_ms: number;
+  batch500_p50_ms: number;
+  batch500_p95_ms: number;
+  throughput_records_per_sec: number;
+  cpu_affinity_applied: boolean;
+  pinned_cpu_cores: number[];
+}
+
+export interface EdgeProfileResponse {
+  success: boolean;
+  source_file: string;
+  benchmark_name: string;
+  dataset: string;
+  execution_environment: {
+    profiling_method: string;
+    host_os?: string;
+    python_version?: string;
+    docker_detected?: boolean;
+    cgroup_memory_limit_mb?: number | null;
+    cpu_constraint?: string;
+    memory_budget_mb?: number;
+    reproducible_docker_command?: string;
+    honesty_note?: string;
+  };
+  models: EdgeProfileModelEntry[];
+}
+
 export interface SinglePredictionRequest {
   model_id: ModelId;
   input_mode: InputMode;

@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from starlette.concurrency import run_in_threadpool
 from backend.schemas.responses import (
+    EdgeProfileResponse,
     ErrorResponse,
     MetricsEfficiencyResponse,
     MetricsOverviewResponse,
@@ -133,3 +134,35 @@ async def get_metrics_privacy(request: Request):
         ) from exc
 
     return PrivacySweepResponse(success=True, **priv)
+
+
+@router.get(
+    "/metrics/edge",
+    response_model=EdgeProfileResponse,
+    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
+    responses={
+        401: {"model": ErrorResponse, "description": "Authentication required"},
+        403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
+        503: {"model": ErrorResponse, "description": "Edge resource profile artifact unavailable"},
+    },
+    summary="Read-only constrained edge device (1 CPU core / 512 MB) resource profile",
+)
+async def get_metrics_edge(request: Request):
+    """Returns measured edge memory, latency, and throughput profile under 1-core constraints."""
+    metrics_service = getattr(request.app.state, "metrics_service", None)
+    if metrics_service is None:
+        detail = getattr(request.app.state, "metrics_load_error", "Metrics service unavailable.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+        )
+
+    try:
+        edge = await run_in_threadpool(metrics_service.get_edge_profile)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    return EdgeProfileResponse(success=True, **edge)

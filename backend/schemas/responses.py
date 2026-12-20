@@ -122,6 +122,17 @@ class PrivacySweepResponse(BaseModel):
     honesty_notes: List[str]
 
 
+class EdgeProfileResponse(BaseModel):
+    """Read-only constrained edge device (1 CPU core / 512 MB budget) profile."""
+
+    success: bool = True
+    source_file: str
+    benchmark_name: str
+    dataset: str
+    execution_environment: Dict[str, Any]
+    models: List[Dict[str, Any]]
+
+
 class SystemMonitoringResponse(BaseModel):
     """Host/application-machine CPU, memory, and uptime measurements via psutil."""
 

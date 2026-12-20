@@ -21,6 +21,7 @@ METRICS_FILES: Dict[str, str] = {
 EFFICIENCY_METRICS_FILE = "results/model_efficiency.json"
 DATASETS_OVERVIEW_FILE = "results/metrics/datasets_overview.json"
 PRIVACY_SWEEP_FILE = "results/metrics/privacy_sweep.json"
+EDGE_PROFILE_FILE = "results/edge_profile.json"
 
 
 class MetricsService:
@@ -32,6 +33,7 @@ class MetricsService:
         self._efficiency_cache: Optional[Dict[str, Any]] = None
         self._datasets_cache: Optional[Dict[str, Any]] = None
         self._privacy_cache: Optional[Dict[str, Any]] = None
+        self._edge_cache: Optional[Dict[str, Any]] = None
         self._load_all_read_only()
 
     def _load_all_read_only(self) -> None:
@@ -59,6 +61,13 @@ class MetricsService:
                 self._privacy_cache = json.load(f)
         else:
             self._privacy_cache = None
+
+        edge_path = self.project_root / EDGE_PROFILE_FILE
+        if edge_path.exists():
+            with open(edge_path, "r", encoding="utf-8") as f:
+                self._edge_cache = json.load(f)
+        else:
+            self._edge_cache = None
 
     def _load_datasets_if_present(self) -> Optional[Dict[str, Any]]:
         overview_path = self.project_root / DATASETS_OVERVIEW_FILE
@@ -108,6 +117,20 @@ class MetricsService:
                 self._privacy_cache = json.load(f)
         payload = deepcopy(self._privacy_cache)
         payload["source_file"] = PRIVACY_SWEEP_FILE
+        return payload
+
+    def get_edge_profile(self) -> Dict[str, Any]:
+        """Returns cached constrained edge resource profile (1 CPU core / 512 MB budget)."""
+        if self._edge_cache is None:
+            edge_path = self.project_root / EDGE_PROFILE_FILE
+            if not edge_path.exists():
+                raise FileNotFoundError(
+                    f"Edge resource profile artifact not found at {EDGE_PROFILE_FILE}."
+                )
+            with open(edge_path, "r", encoding="utf-8") as f:
+                self._edge_cache = json.load(f)
+        payload = deepcopy(self._edge_cache)
+        payload["source_file"] = EDGE_PROFILE_FILE
         return payload
 
     def get_efficiency(self) -> Dict[str, Any]:

@@ -1,0 +1,4 @@
+model_id,privacy_tag,model_size_kb,load_time_ms,model_only_memory_mb,model_load_rss_delta_mb,inference_tracemalloc_peak_mb,peak_rss_mb,within_512mb_budget,single_record_p50_ms,single_record_p95_ms,batch500_p50_ms,batch500_p95_ms,throughput_records_per_sec
+centralized_baseline,Non-Private,1039.649,30.506,0.7761,0.6016,0.1745,121.633,True,1.4721,2.3838,18.8013,21.2116,26593.9
+federated_iid,Non-Private Baseline,1527.878,51.32,0.5531,0.4023,0.1508,121.191,True,0.3696,0.6652,27.6557,30.2664,18079.4
+dp_hist_eps5_iid,"SecAgg + (5.0, 1e-5)-DP",16.624,28.026,0.4381,0.293,0.1452,120.273,True,0.0873,0.1254,0.6685,0.7084,747887.2

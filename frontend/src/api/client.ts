@@ -3,6 +3,7 @@ import type {
   AuthModeResponse,
   BatchPredictionRequest,
   BatchPredictionResponse,
+  EdgeProfileResponse,
   HealthResponse,
   InputMode,
   LoginRequest,
@@ -280,6 +281,9 @@ export const apiClient = {
 
   getMetricsPrivacy: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<PrivacySweepResponse>("/metrics/privacy", { method: "GET", signal }, baseUrl),
+
+  getMetricsEdge: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<EdgeProfileResponse>("/metrics/edge", { method: "GET", signal }, baseUrl),
 
   getSystemMonitoring: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<SystemMonitoringResponse>("/monitoring/system", { method: "GET", signal }, baseUrl),

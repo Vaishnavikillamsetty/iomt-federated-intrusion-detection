@@ -1,0 +1,101 @@
+{
+  "benchmark_name": "Constrained Edge Device Resource Profile (1 CPU Core / 512 MB Budget)",
+  "dataset": "WUSTL-EHMS-2020",
+  "execution_environment": {
+    "profiling_method": "single_core_cpu_affinity_psutil_fallback",
+    "host_os": "Windows-10-10.0.26300-SP0",
+    "python_version": "3.10.10",
+    "docker_detected": false,
+    "cgroup_memory_limit_mb": null,
+    "cpu_constraint": "1 CPU core (process CPU affinity + OMP/BLAS/MKL/LightGBM num_threads=1)",
+    "memory_budget_mb": 512.0,
+    "reproducible_docker_command": "docker build -t iomt-edge-profile . && docker run --rm --cpus=1 --memory=512m iomt-edge-profile",
+    "honesty_note": "Docker is not installed on this Windows host; measured via single-core OS CPU affinity fallback (psutil.Process.cpu_affinity([0]) + num_threads=1) with explicit 512 MB RSS budget verification. A reproducible Linux Dockerfile is included for --cpus=1 --memory=512m execution."
+  },
+  "models": [
+    {
+      "model_id": "centralized_baseline",
+      "display_name": "Centralized LightGBM Baseline (Phase 3)",
+      "privacy_tag": "Non-Private",
+      "artifact_paths": [
+        "models/baseline/lightgbm_baseline.joblib"
+      ],
+      "model_size_kb": 1039.649,
+      "load_time_ms": 30.506,
+      "model_only_memory_mb": 0.7761,
+      "model_load_rss_delta_mb": 0.6016,
+      "inference_tracemalloc_peak_mb": 0.1745,
+      "peak_rss_mb": 121.633,
+      "memory_budget_mb": 512.0,
+      "within_512mb_budget": true,
+      "budget_headroom_mb": 390.367,
+      "single_record_p50_ms": 1.4721,
+      "single_record_p95_ms": 2.3838,
+      "single_record_p99_ms": 3.0843,
+      "batch500_p50_ms": 18.8013,
+      "batch500_p95_ms": 21.2116,
+      "throughput_records_per_sec": 26593.9,
+      "cpu_affinity_applied": true,
+      "pinned_cpu_cores": [
+        0
+      ]
+    },
+    {
+      "model_id": "federated_iid",
+      "display_name": "Flower Soft-Voting IID Ensemble (3 Clients, Phase 4)",
+      "privacy_tag": "Non-Private Baseline",
+      "artifact_paths": [
+        "models/federated/iid/client_0_booster.txt",
+        "models/federated/iid/client_1_booster.txt",
+        "models/federated/iid/client_2_booster.txt",
+        "models/federated/iid/ensemble_meta.json"
+      ],
+      "model_size_kb": 1527.878,
+      "load_time_ms": 51.32,
+      "model_only_memory_mb": 0.5531,
+      "model_load_rss_delta_mb": 0.4023,
+      "inference_tracemalloc_peak_mb": 0.1508,
+      "peak_rss_mb": 121.191,
+      "memory_budget_mb": 512.0,
+      "within_512mb_budget": true,
+      "budget_headroom_mb": 390.809,
+      "single_record_p50_ms": 0.3696,
+      "single_record_p95_ms": 0.6652,
+      "single_record_p99_ms": 1.7096,
+      "batch500_p50_ms": 27.6557,
+      "batch500_p95_ms": 30.2664,
+      "throughput_records_per_sec": 18079.4,
+      "cpu_affinity_applied": true,
+      "pinned_cpu_cores": [
+        0
+      ]
+    },
+    {
+      "model_id": "dp_hist_eps5_iid",
+      "display_name": "SecAgg + DP Histogram GBDT (epsilon=5.0, LightGBM Export)",
+      "privacy_tag": "SecAgg + (5.0, 1e-5)-DP",
+      "artifact_paths": [
+        "models/privacy_dp/federated_iid/dp_hist_eps5_seed42.txt"
+      ],
+      "model_size_kb": 16.624,
+      "load_time_ms": 28.026,
+      "model_only_memory_mb": 0.4381,
+      "model_load_rss_delta_mb": 0.293,
+      "inference_tracemalloc_peak_mb": 0.1452,
+      "peak_rss_mb": 120.273,
+      "memory_budget_mb": 512.0,
+      "within_512mb_budget": true,
+      "budget_headroom_mb": 391.727,
+      "single_record_p50_ms": 0.0873,
+      "single_record_p95_ms": 0.1254,
+      "single_record_p99_ms": 0.177,
+      "batch500_p50_ms": 0.6685,
+      "batch500_p95_ms": 0.7084,
+      "throughput_records_per_sec": 747887.2,
+      "cpu_affinity_applied": true,
+      "pinned_cpu_cores": [
+        0
+      ]
+    }
+  ]
+}

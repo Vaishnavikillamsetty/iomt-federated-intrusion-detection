@@ -245,6 +245,17 @@ def run_all_http_tests():
         ]
         print("[PASS] H03e: GET /metrics/privacy returned 5-seed SecAgg+DP epsilon sweep")
 
+        # 3f. Step 4 constrained edge resource profile endpoint
+        assert requests.get(f"{base_url}/metrics/edge", timeout=5.0).status_code == 401
+        r_edge = http.get(f"{base_url}/metrics/edge", timeout=5.0)
+        assert r_edge.status_code == 200, r_edge.text
+        edge_body = r_edge.json()
+        assert edge_body["success"] is True
+        assert len(edge_body["models"]) >= 3
+        assert edge_body["execution_environment"]["memory_budget_mb"] == 512.0
+        assert all(m["within_512mb_budget"] is True for m in edge_body["models"])
+        print("[PASS] H03f: GET /metrics/edge returned 1-core / 512 MB edge profile")
+
         # 3d. Step 2 per-dataset prediction & feature schema enforcement
         ecu_atk = ds_body["reports"]["ecu_ioht"]["sample_records"]["attack"]
         cic_atk = ds_body["reports"]["ciciomt2024"]["sample_records"]["attack"]

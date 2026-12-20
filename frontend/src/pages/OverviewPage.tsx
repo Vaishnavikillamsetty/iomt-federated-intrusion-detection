@@ -3,6 +3,7 @@ import { Activity, ArrowUpDown, Cpu, Layers, ShieldAlert } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
 import type {
   DatasetId,
+  EdgeProfileResponse,
   HealthResponse,
   MetricsEfficiencyResponse,
   MetricsOverviewResponse,
@@ -99,6 +100,7 @@ export function OverviewPage({
   const [efficiencyData, setEfficiencyData] = useState<MetricsEfficiencyResponse | null>(null);
   const [effError, setEffError] = useState<string | null>(null);
   const [datasetsData, setDatasetsData] = useState<MultiDatasetMetricsResponse | null>(null);
+  const [edgeData, setEdgeData] = useState<EdgeProfileResponse | null>(null);
   const [selectedDataset, setSelectedDataset] = useState<DatasetId>("wustl_ehms");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -139,8 +141,12 @@ export function OverviewPage({
         .getMetricsDatasets(controller.signal)
         .then((res) => ({ ok: true as const, data: res }))
         .catch(() => ({ ok: false as const })),
+      apiClient
+        .getMetricsEdge(controller.signal)
+        .then((res) => ({ ok: true as const, data: res }))
+        .catch(() => ({ ok: false as const })),
     ])
-      .then(([modelsRes, metricsRes, effRes, dsRes]) => {
+      .then(([modelsRes, metricsRes, effRes, dsRes, edgeRes]) => {
         if (controller.signal.aborted) return;
         setModelsData(modelsRes);
         setMetricsData(metricsRes);
@@ -159,6 +165,11 @@ export function OverviewPage({
           setDatasetsData(dsRes.data);
         } else {
           setDatasetsData(null);
+        }
+        if (edgeRes.ok) {
+          setEdgeData(edgeRes.data);
+        } else {
+          setEdgeData(null);
         }
       })
       .catch((err: unknown) => {
@@ -1167,6 +1178,80 @@ export function OverviewPage({
           </section>
         );
       })()}
+
+      {/* Step 4: Constrained Edge Resource Profile */}
+      {edgeData && Array.isArray(edgeData.models) && edgeData.models.length > 0 && (
+        <section className="card" aria-label="Constrained Edge Resource Profile">
+          <div className="card-header-row">
+            <h2 className="section-title" style={{ margin: 0 }}>
+              {edgeData.benchmark_name}
+            </h2>
+            <span className="muted-text mono">
+              Method: {edgeData.execution_environment?.profiling_method ?? "N/A"}
+            </span>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col">Privacy</th>
+                  <th scope="col">Artifact Size (KB)</th>
+                  <th scope="col">Model-Only Mem (MB)</th>
+                  <th scope="col">Peak RSS / Budget</th>
+                  <th scope="col">1-Rec p50 / p95 (ms)</th>
+                  <th scope="col">Batch-500 p50 (ms)</th>
+                  <th scope="col">Throughput (rec/s)</th>
+                  <th scope="col">512 MB Fit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {edgeData.models.map((em) => (
+                  <tr key={em.model_id}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{em.display_name}</div>
+                      <div className="muted-text mono" style={{ fontSize: 11 }}>
+                        {em.model_id}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="badge badge-info">{em.privacy_tag}</span>
+                    </td>
+                    <td className="mono">{fmtNum(em.model_size_kb, 1)}</td>
+                    <td className="mono">
+                      <div>{fmtNum(em.model_only_memory_mb, 2)}</div>
+                      <div className="muted-text" style={{ fontSize: 10.5 }}>
+                        ΔRSS {fmtNum(em.model_load_rss_delta_mb, 2)} + TM{" "}
+                        {fmtNum(em.inference_tracemalloc_peak_mb, 2)}
+                      </div>
+                    </td>
+                    <td className="mono">
+                      {fmtNum(em.peak_rss_mb, 1)} / {fmtNum(em.memory_budget_mb, 0)} MB
+                    </td>
+                    <td className="mono">
+                      {fmtNum(em.single_record_p50_ms, 3)} / {fmtNum(em.single_record_p95_ms, 3)}
+                    </td>
+                    <td className="mono">{fmtNum(em.batch500_p50_ms, 2)}</td>
+                    <td className="mono">{Math.round(em.throughput_records_per_sec).toLocaleString()}</td>
+                    <td>
+                      <span className={`badge ${em.within_512mb_budget ? "badge-ok" : "badge-err"}`}>
+                        {em.within_512mb_budget ? "PASS" : "EXCEEDS"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {edgeData.execution_environment?.honesty_note && (
+            <div className="scope-strip" role="note" style={{ marginTop: 10 }}>
+              <span>{edgeData.execution_environment.honesty_note}</span>
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 }
