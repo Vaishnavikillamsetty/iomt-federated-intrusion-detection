@@ -223,9 +223,9 @@ def test_http_jwt_and_rbac_matrix():
         # Valid logins via BOTH OAuth2 form (/auth/token) and JSON (/auth/login) for all 3 roles + /auth/me
         tokens = {}
         creds = [
-            ("admin", "admin@iomt-soc.local", "Admin@123", "SOC Administrator"),
+            ("admin", "admin@iomt-soc.local", "Admin@123", "Administrator"),
             ("analyst", "analyst@iomt-soc.local", "Analyst@123", "Security Analyst"),
-            ("viewer", "viewer@iomt-soc.local", "Viewer@123", "SOC Auditor"),
+            ("viewer", "viewer@iomt-soc.local", "Viewer@123", "Auditor (read-only)"),
         ]
         for role, email, pw, expected_name in creds:
             # 1. OAuth2 Password form (/auth/token, including case/whitespace tolerance)

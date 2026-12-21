@@ -20,7 +20,7 @@ function getDemoOptionsFromEnv(): DemoAccountOption[] {
   }
   const defs: Array<{ label: string; roleLabel: string; email?: string; password?: string }> = [
     {
-      label: "Demo as SOC Admin",
+      label: "Demo as Admin",
       roleLabel: "admin",
       email: import.meta.env.VITE_DEMO_ADMIN_EMAIL,
       password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD,
@@ -94,7 +94,7 @@ export function LoginPage({
     clearAuthNotice();
     const trimmedEmail = targetEmail.trim();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setFormError("Enter a valid SOC account email address.");
+      setFormError("Enter a valid account email address.");
       return;
     }
     if (!targetPassword) {
@@ -133,30 +133,37 @@ export function LoginPage({
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <ShieldCheck size={22} className="brand-accent" aria-hidden="true" />
             <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>
-              IoMT SOC Monitor
+              IoMT Intrusion Detection System (IDS)
             </span>
-            <span className="badge badge-info">WUSTL-EHMS-2020 · ECU-IoHT · CICIoMT2024</span>
           </div>
 
           <h1 className="login-heading">
-            Federated LightGBM Intrusion Detection for IoMT Networks
+            Federated Learning using LightGBM and Flower Framework for Real-Time Intrusion Detection in IoMT
           </h1>
-          <p className="muted-text" style={{ fontSize: 13.5, maxWidth: 520, lineHeight: 1.6 }}>
-            Security console for a LightGBM intrusion detector trained across IoMT edge gateways
-            with the Flower federated framework. Gateways share only model weight adjustments,
-            protected by Flower SecAgg+ secure aggregation and differential privacy.
+          <p className="muted-text" style={{ fontSize: 14, maxWidth: 560, lineHeight: 1.65 }}>
+            IoMT means Internet of Medical Things: connected medical devices and sensors. This website shows an
+            Intrusion Detection System (IDS) that finds DDoS, Data Injection and Man-in-the-Middle attacks on them.
+            Each hospital edge gateway trains a LightGBM model on its own data, and the Flower framework combines
+            them. Only model updates are shared, protected by Secure Aggregation (SecAgg+) and Differential
+            Privacy (DP).
           </p>
+          <div className="dataset-strip" style={{ marginTop: 12 }}>
+            <span className="dataset-strip-label">Datasets:</span>
+            <span className="dataset-chip main">WUSTL-EHMS-2020 (main)</span>
+            <span className="dataset-chip">ECU-IoHT</span>
+            <span className="dataset-chip">CICIoMT2024</span>
+          </div>
 
           <div
             className="card"
             style={{ marginTop: 24, background: "var(--color-surface)", maxWidth: 520 }}
           >
             <div className="card-header-row">
-              <span className="kpi-label">Backend Telemetry Connection</span>
+              <span className="kpi-label">Backend connection</span>
               {healthError ? (
                 <div className="btn-row">
                   <span className="badge badge-attack" title={healthError}>
-                    Offline / Unhealthy
+                    Backend offline
                   </span>
                   <button
                     type="button"
@@ -172,7 +179,7 @@ export function LoginPage({
               ) : health?.models_loaded ? (
                 <span className="badge badge-normal">
                   <Activity size={12} aria-hidden="true" />
-                  Online ({health.loaded_models.length} models cached)
+                  Online ({health.loaded_models.length} models loaded)
                 </span>
               ) : (
                 <span className="badge badge-warn">Checking...</span>
@@ -184,16 +191,16 @@ export function LoginPage({
               </p>
             )}
             <p className="muted-text">
-              Architecture: FastAPI + PyJWT RBAC | Loopback Academic Simulation
+              Backend: FastAPI (Python) on this computer. Frontend: React website.
             </p>
           </div>
         </div>
 
         <div className="scope-strip" role="note" style={{ maxWidth: 520 }}>
           <span>
-            <strong>Research Prototype Disclaimer:</strong> Replay streams archived WUSTL-EHMS-2020
-            CSVs (not live hospital traffic). Federated training runs in Flower's simulation engine on
-            one machine. See the Privacy page and GAPS.md for privacy levels and limits.
+            <strong>Note:</strong> this is a student research prototype. The live monitor plays back the
+            recorded WUSTL-EHMS-2020 traffic, not a real hospital network. The 3 gateways are simulated by
+            Flower on one computer.
           </span>
         </div>
       </section>
@@ -203,11 +210,11 @@ export function LoginPage({
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <Lock size={16} className="brand-accent" aria-hidden="true" />
-              <span className="kpi-label">Operator Authentication</span>
+              <span className="kpi-label">Login</span>
             </div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Sign in to SOC Workspace</h2>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Sign in</h2>
             <p className="muted-text" style={{ marginTop: 4 }}>
-              Authenticate with role-scoped credentials to access telemetry, replay, and inference.
+              Admin sees every page. Analyst can test records. Viewer can only look at results.
             </p>
           </div>
 
@@ -272,7 +279,7 @@ export function LoginPage({
               gap: 8,
             }}
           >
-            <span className="kpi-label">Development Demo Role Quick-Fill</span>
+            <span className="kpi-label">Quick demo login (one click)</span>
             {backendDemoEnabled === null ? (
               <p className="muted-text">Checking server authentication mode...</p>
             ) : demoAvailable ? (

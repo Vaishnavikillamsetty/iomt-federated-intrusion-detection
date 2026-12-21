@@ -255,9 +255,10 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
     app_instance = FastAPI(
         title="IoMT Intrusion Detection API",
         description=(
-            "Unified FastAPI backend serving authoritative Phase 3 centralized and Phase 4 "
-            "federated LightGBM intrusion detection models on WUSTL-EHMS-2020 features. "
-            "Excludes Phase 5 noisy experimental models and makes no Differential Privacy claims."
+            "Backend for the IoMT Intrusion Detection System. Serves the federated LightGBM models "
+            "trained with Flower, Secure Aggregation (SecAgg+) and Differential Privacy on "
+            "WUSTL-EHMS-2020, ECU-IoHT and CICIoMT2024, plus the earlier centralized and one-round "
+            "federated reference models. Also streams recorded traffic for real-time detection."
         ),
         version="1.0.0",
         docs_url=None if disable_docs else "/docs",

@@ -38,7 +38,7 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
     {
         "username": "admin",
         "email": "admin@iomt-soc.local",
-        "name": "SOC Administrator",
+        "name": "Administrator",
         "role": "admin",
         "default_hash": "$2b$10$7m4/3fo4BZtLT136lCz/jOvQd1c3YVf0ck9ZbiXLn9Jpae.ZAABQu",
         "env_email": "IOMT_DEMO_ADMIN_EMAIL",
@@ -56,7 +56,7 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
     {
         "username": "viewer",
         "email": "viewer@iomt-soc.local",
-        "name": "SOC Auditor",
+        "name": "Auditor (read-only)",
         "role": "viewer",
         "default_hash": "$2b$10$of9HtLlLdskCJpo7SBKRj.qXhgNGZXZpvQDka0eWruiY1xRMnO3km",
         "env_email": "IOMT_DEMO_VIEWER_EMAIL",

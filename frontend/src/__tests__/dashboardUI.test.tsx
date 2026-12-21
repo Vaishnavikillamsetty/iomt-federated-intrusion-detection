@@ -8,7 +8,7 @@ import {
   resolveSafeApiBaseUrl,
   validateReplayStartInput,
 } from "../api/client";
-import type { UserRole } from "../api/types";
+import type { FederatedLightGBMResponse, UserRole } from "../api/types";
 import { App } from "../App";
 import { ConfusionMatrixHeatmap } from "../components/charts/ConfusionMatrixHeatmap";
 import { DonutChart } from "../components/charts/DonutChart";
@@ -43,6 +43,79 @@ function mockAuthenticatedSession(role: UserRole = "admin") {
     },
   });
 }
+
+const FEDERATED_FIXTURE: FederatedLightGBMResponse = {
+  success: true,
+  source_files: ["results/metrics/fedlgbm/summary.json"],
+  experiments: {
+    headline_epsilon: "10",
+    abstract_attack_vectors_at_headline_epsilon: {
+      DDoS: {
+        wustl_ehms: "not present in this dataset",
+        ecu_ioht: { test_records: 100, detection_rate: 0.997, labels: ["Smurf Attack"] },
+        ciciomt2024: { test_records: 200, detection_rate: 0.9995, labels: ["TCP_IP-DDoS-SYN"] },
+      },
+      "Data Injection": {
+        wustl_ehms: { test_records: 184, detection_rate: 0.9565, labels: ["Data Alteration"] },
+        ecu_ioht: "not present in this dataset",
+        ciciomt2024: { test_records: 50, detection_rate: 0.5913, labels: ["MQTT-Malformed_Data"] },
+      },
+      "Man-in-the-Middle (MitM)": {
+        wustl_ehms: { test_records: 225, detection_rate: 0.0444, labels: ["Spoofing"] },
+        ecu_ioht: { test_records: 572, detection_rate: 1.0, labels: ["ARP Spoofing"] },
+        ciciomt2024: { test_records: 1744, detection_rate: 0.7511, labels: ["ARP_Spoofing"] },
+      },
+    },
+    runs: [
+      {
+        key: "wustl_ehms__binary__iid__eps10__seed42",
+        dataset: "wustl_ehms",
+        task: "binary",
+        partition: "iid",
+        epsilon: "10",
+        seed: 42,
+        achieved_epsilon: 10,
+        secure_aggregation: "Flower SecAgg+",
+        accuracy: 0.9283,
+        f1: 0.6139,
+        macro_f1: 0.78,
+        roc_auc: 0.854,
+        per_class_f1: {},
+        model_file_kb: 44.2,
+        wall_time_sec: 55.1,
+      },
+      {
+        key: "wustl_ehms__binary__iid__epsinf__seed42",
+        dataset: "wustl_ehms",
+        task: "binary",
+        partition: "iid",
+        epsilon: "inf",
+        seed: 42,
+        achieved_epsilon: "inf",
+        secure_aggregation: "Flower SecAgg+",
+        accuracy: 0.9654,
+        f1: 0.8454,
+        macro_f1: 0.91,
+        roc_auc: 0.9841,
+        per_class_f1: {},
+        model_file_kb: 129.5,
+        wall_time_sec: 60.2,
+      },
+    ],
+  },
+  edge_efficiency: {
+    methods: {
+      "FedLGBM (SecAgg+ + DP eps=10)": {
+        global_model_size_kb: 44.4,
+        model_load_ram_mb: 1.5,
+        latency_1_record_p50_ms: 0.019,
+        client_train_memory_overhead_mb_mean: 31.6,
+        attack_f1: 0.672,
+        fits_512mb_edge_budget: true,
+      },
+    },
+  },
+};
 
 function mockOverviewApis() {
   mockHealthyStartup();
@@ -224,6 +297,8 @@ function mockOverviewApis() {
     ],
     honesty_observations: ["DecisionTree had smaller joblib artifact than LightGBM."],
   });
+  vi.spyOn(apiClient, "getMetricsFederated").mockResolvedValue(FEDERATED_FIXTURE);
+  vi.spyOn(apiClient, "getMetricsEdge").mockRejectedValue(new Error("edge profile not mocked"));
   vi.spyOn(apiClient, "getMetricsDatasets").mockResolvedValue({
     success: true,
     source_file: "results/metrics/datasets_overview.json",
@@ -479,26 +554,45 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     window.sessionStorage.clear();
   });
 
-  it("renders Overview metrics from backend and handles missing values as N/A", async () => {
+  it("renders the Project Overview: datasets, abstract attacks, main results and short forms", async () => {
     mockAuthenticatedSession("admin");
     mockOverviewApis();
 
     render(<App initialPath="/overview" />);
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /Detection of the attacks named in the abstract/i })).toBeTruthy()
+    );
+    await waitFor(() => expect(screen.getAllByText("95.7%").length).toBeGreaterThanOrEqual(1));
+    expect(screen.getAllByText("Not in this dataset").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("4.4%")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Datasets used in this project/i })).toBeTruthy();
+    // Dataset names appear in the top bar and on the cards.
+    expect(screen.getAllByText(/WUSTL-EHMS-2020/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/CICIoMT2024/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("61.39%")).toBeTruthy();
+    expect(screen.getAllByText(/IoMT Intrusion Detection System \(IDS\)/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("heading", { name: /Short forms used on this website/i })).toBeTruthy();
+    // No internal step names on screen.
+    expect(screen.queryByText(/Phase [345]/)).toBeNull();
+  });
+
+  it("renders Detailed Results metrics from backend and handles missing values as N/A", async () => {
+    mockAuthenticatedSession("admin");
+    mockOverviewApis();
+
+    render(<App initialPath="/results" />);
     await waitFor(() => expect(screen.getAllByText(/97\.15%/).length).toBeGreaterThanOrEqual(1));
     expect(screen.getAllByText("Centralized").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("N/A").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/no formal end-to-end DP guarantee is claimed/i)).toBeTruthy();
-    expect(screen.getAllByText(/Top 10 Features — Baseline Only/i).length).toBeGreaterThanOrEqual(
-      1
-    );
-    expect(screen.getByText(/FedDPHistogramStrategy/i)).toBeTruthy();
+    expect(screen.getAllByText(/Top 10 most useful features/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Phase [345]/)).toBeNull();
   });
 
   it("renders Efficiency Benchmark table, switches bar chart metric, and shows honesty notes", async () => {
     mockAuthenticatedSession("viewer");
     mockOverviewApis();
 
-    render(<App initialPath="/overview" />);
+    render(<App initialPath="/results" />);
     await waitFor(() =>
       expect(screen.getByText(/Efficiency Benchmark \(WUSTL-EHMS-2020, 5 Seeds, Mean ± Std\)/i)).toBeTruthy()
     );
@@ -787,7 +881,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     const metricsSpy = vi.spyOn(apiClient, "getMetricsOverview");
 
     render(<App initialPath="/overview" />);
-    await waitFor(() => expect(screen.getByText("Sign in to SOC Workspace")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: /^Sign in$/i })).toBeTruthy());
     expect(metricsSpy).not.toHaveBeenCalled();
   });
 
@@ -867,7 +961,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     await waitFor(() => expect(screen.getByText("SOC Admin")).toBeTruthy());
     expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBe("live-jwt-abc");
 
-    const protectedCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith("/models"));
+    const protectedCall = fetchSpy.mock.calls.find(([url]) => String(url).endsWith("/metrics/federated"));
     expect(protectedCall).toBeTruthy();
     const requestInit = protectedCall?.[1] as RequestInit | undefined;
     const headers = new Headers(requestInit?.headers);
@@ -920,9 +1014,9 @@ describe("Authentication, RBAC & Protected Routing", () => {
 
     const { unmount } = render(<App initialPath="/login" />);
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /Demo as SOC Admin/i })).toBeTruthy()
+      expect(screen.getByRole("button", { name: /Demo as Admin/i })).toBeTruthy()
     );
-    fireEvent.click(screen.getByRole("button", { name: /Demo as SOC Admin/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Demo as Admin/i }));
     await waitFor(() =>
       expect(loginSpy).toHaveBeenCalledWith({
         email: "admin@iomt.local",
@@ -943,7 +1037,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     await waitFor(() =>
       expect(screen.getByText(/Demo credentials are disabled in this environment/i)).toBeTruthy()
     );
-    expect(screen.queryByRole("button", { name: /Demo as SOC Admin/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Demo as Admin/i })).toBeNull();
   });
 
   it("clears sessionStorage and redirects to Login on explicit Logout", async () => {
@@ -959,7 +1053,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Logout/i })).toBeTruthy());
 
     fireEvent.click(screen.getByRole("button", { name: /Logout/i }));
-    await waitFor(() => expect(screen.getByText("Sign in to SOC Workspace")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: /^Sign in$/i })).toBeTruthy());
     expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBeNull();
   });
 
@@ -1035,9 +1129,9 @@ describe("Authentication, RBAC & Protected Routing", () => {
 
     const analystRender = render(<App initialPath="/replay" />);
     await waitFor(() => expect(screen.getByText("Status: stopped")).toBeTruthy());
-    expect(screen.getByRole("button", { name: /^Overview$/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Prediction Lab$/i })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^System Monitoring$/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Project Overview$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Test a Record$/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^System Health$/i })).toBeNull();
 
     const startBtn = screen.getByRole("button", { name: /Start Replay/i }) as HTMLButtonElement;
     expect(startBtn.disabled).toBe(true);
@@ -1053,8 +1147,8 @@ describe("Authentication, RBAC & Protected Routing", () => {
 
     const viewerReplay = render(<App initialPath="/replay" />);
     await waitFor(() => expect(screen.getByText("Read-Only Auditor Mode")).toBeTruthy());
-    expect(screen.queryByRole("button", { name: /^Prediction Lab$/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^System Monitoring$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Test a Record$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^System Health$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Start Replay/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Stop Replay/i })).toBeNull();
     viewerReplay.unmount();
@@ -1066,11 +1160,11 @@ describe("Authentication, RBAC & Protected Routing", () => {
     await waitFor(() => expect(screen.getAllByText(/403 — Access Denied/i).length).toBeGreaterThanOrEqual(1));
   });
 
-  it("supports sortable Overview tables and responsive mobile navigation drawer", async () => {
+  it("supports sortable Detailed Results tables and responsive mobile navigation drawer", async () => {
     mockAuthenticatedSession("admin");
     mockOverviewApis();
 
-    const { container } = render(<App initialPath="/overview" />);
+    const { container } = render(<App initialPath="/results" />);
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: /^Accuracy$/i }).length).toBeGreaterThanOrEqual(1)
     );
@@ -1092,11 +1186,11 @@ describe("Authentication, RBAC & Protected Routing", () => {
     expect(openMenuBtn.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("switches multi-dataset comparison in Overview and prefixed multiclass prediction in PredictPage", async () => {
+  it("switches multi-dataset comparison in Detailed Results and prefixed multiclass prediction in PredictPage", async () => {
     mockAuthenticatedSession("admin");
     mockOverviewApis();
 
-    const overviewView = render(<App initialPath="/overview" />);
+    const overviewView = render(<App initialPath="/results" />);
     await waitFor(() =>
       expect(
         screen.getByRole("heading", { name: /Cross-Domain Multi-Dataset Validation/i })
@@ -1138,7 +1232,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     await waitFor(() => expect(screen.getByText(/DDoS_DoS \(label=1\)/i)).toBeTruthy());
     expect(predictSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        model_id: "ciciomt2024__multiclass__federated_iid",
+        model_id: "ciciomt2024__multiclass__fedlgbm_secagg_dp",
         input_mode: "raw_dataset",
       })
     );
@@ -1219,15 +1313,24 @@ describe("Authentication, RBAC & Protected Routing", () => {
       honesty_notes: ["Non-private FedSoftVoting remains clearly labeled non-private baseline."],
     });
 
+    vi.spyOn(apiClient, "getMetricsFederated").mockResolvedValue(FEDERATED_FIXTURE);
+
     render(<App initialPath="/privacy" />);
     await waitFor(() =>
-      expect(screen.getByText(/SecAgg \+ Differential Privacy Epsilon–Utility Sweep/i)).toBeTruthy()
+      expect(screen.getByText(/Earlier SecAgg \+ Differential Privacy sweep/i)).toBeTruthy()
     );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /Federated LightGBM with Flower, SecAgg\+ and Differential Privacy/i })
+      ).toBeTruthy()
+    );
+    expect(screen.getAllByText("61.39%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Stage 1b/i)).toBeNull();
     expect(
       screen.getByRole("heading", { name: /Privacy–Utility Curve: Attack F1 vs\. Epsilon/i })
     ).toBeTruthy();
     expect(
-      screen.getAllByText(/Non-Private FedSoftVoting Baseline/i).length
+      screen.getAllByText(/Non-Private one-round voting Baseline/i).length
     ).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/59\.23% ± 1\.38%/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/82\.08% F1/i)).toBeTruthy();

@@ -73,6 +73,7 @@ async def start_replay(payload: ReplayStartRequest, request: Request):
             batch_size=payload.batch_size,
             interval_ms=payload.interval_ms,
             max_records=payload.max_records,
+            continuous=payload.continuous,
         )
     except ReplayConflictError as exc:
         raise HTTPException(

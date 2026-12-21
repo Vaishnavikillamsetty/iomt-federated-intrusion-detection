@@ -460,6 +460,8 @@ export interface ReplayStartRequest {
   batch_size: number;
   interval_ms: number;
   max_records?: number | null;
+  /** Keep streaming: start again from the first row at the end of the file. */
+  continuous?: boolean;
 }
 
 export interface EvaluationSummary {
@@ -482,6 +484,8 @@ export interface ReplayStatusResponse {
   batch_size: number | null;
   interval_ms: number | null;
   max_records: number | null;
+  continuous?: boolean;
+  passes_completed?: number;
   processed_count: number;
   normal_count: number;
   attack_alert_count: number;
@@ -581,6 +585,7 @@ export interface FederatedRunSummary {
   per_class_f1: Record<string, number>;
   model_file_kb: number;
   wall_time_sec: number;
+  seed?: number;
 }
 
 export interface FederatedLightGBMResponse {

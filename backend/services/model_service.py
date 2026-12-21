@@ -124,7 +124,7 @@ class UnifiedModelService:
         self._centralized_model = baseline_artifact["model"]
         self._model_artifacts[MODEL_CENTRALIZED] = {
             "model_id": MODEL_CENTRALIZED,
-            "model_type": "Centralized LightGBM Classifier (Phase 3)",
+            "model_type": "Centralized LightGBM (WUSTL-EHMS-2020, all data in one place)",
             "dataset_id": "wustl_ehms",
             "task_type": "binary",
             "artifact_paths": [str(baseline_path)],
@@ -180,7 +180,7 @@ class UnifiedModelService:
             self._federated_weights[model_id] = norm_weights
             self._model_artifacts[model_id] = {
                 "model_id": model_id,
-                "model_type": f"Flower Soft-Voting LightGBM Ensemble ({subdir.upper()}, Phase 4)",
+                "model_type": f"Flower one-round voting LightGBM ({'IID' if subdir == 'iid' else 'Non-IID'} split, WUSTL-EHMS-2020)",
                 "dataset_id": "wustl_ehms",
                 "task_type": "binary",
                 "artifact_paths": artifact_paths,

@@ -61,6 +61,13 @@ class ReplayStartRequest(BaseModel):
         ge=1,
         description="Optional cap on total records to replay before completing.",
     )
+    continuous: bool = Field(
+        default=False,
+        description=(
+            "Keep streaming: when the end of the CSV is reached, start again from the first "
+            "row so records keep arriving like a live gateway feed until Stop is pressed."
+        ),
+    )
 
     @model_validator(mode="after")
     def validate_source_mode_alignment(self) -> "ReplayStartRequest":
@@ -109,6 +116,8 @@ class ReplayStatusResponse(BaseModel):
     batch_size: Optional[int] = None
     interval_ms: Optional[int] = None
     max_records: Optional[int] = None
+    continuous: bool = False
+    passes_completed: int = 0
     processed_count: int = 0
     normal_count: int = 0
     attack_alert_count: int = 0

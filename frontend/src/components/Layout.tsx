@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Cpu,
   FlaskConical,
+  Home,
   Lock,
   LogOut,
   Menu,
@@ -15,10 +16,11 @@ import {
 import type { HealthResponse, UserRole } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useRouter } from "../context/RouterContext";
+import { DATASETS } from "../content/projectInfo";
 
 export interface NavItemConfig {
-  id: "overview" | "replay" | "predict" | "privacy" | "system";
-  path: "/overview" | "/replay" | "/predict" | "/privacy" | "/system";
+  id: "overview" | "replay" | "predict" | "privacy" | "results" | "system";
+  path: "/overview" | "/replay" | "/predict" | "/privacy" | "/results" | "/system";
   label: string;
   roles: ReadonlyArray<UserRole>;
   icon: React.ReactNode;
@@ -28,39 +30,71 @@ export const NAV_ITEMS: ReadonlyArray<NavItemConfig> = [
   {
     id: "overview",
     path: "/overview",
-    label: "Overview",
+    label: "Project Overview",
     roles: ["admin", "analyst", "viewer"],
-    icon: <BarChart3 size={16} aria-hidden="true" />,
+    icon: <Home size={16} aria-hidden="true" />,
   },
   {
     id: "replay",
     path: "/replay",
-    label: "Recorded Traffic Replay",
+    label: "Live Traffic Monitor",
     roles: ["admin", "analyst", "viewer"],
     icon: <Radio size={16} aria-hidden="true" />,
   },
   {
     id: "predict",
     path: "/predict",
-    label: "Prediction Lab",
+    label: "Test a Record",
     roles: ["admin", "analyst"],
     icon: <FlaskConical size={16} aria-hidden="true" />,
   },
   {
     id: "privacy",
     path: "/privacy",
-    label: "Privacy",
+    label: "Training & Privacy",
     roles: ["admin", "analyst", "viewer"],
     icon: <Lock size={16} aria-hidden="true" />,
   },
   {
+    id: "results",
+    path: "/results",
+    label: "Detailed Results",
+    roles: ["admin", "analyst", "viewer"],
+    icon: <BarChart3 size={16} aria-hidden="true" />,
+  },
+  {
     id: "system",
     path: "/system",
-    label: "System Monitoring",
+    label: "System Health",
     roles: ["admin"],
     icon: <Cpu size={16} aria-hidden="true" />,
   },
 ];
+
+const ROLE_HELP: Record<UserRole, string> = {
+  admin: "Admin: can see every page and start or stop the live traffic monitor.",
+  analyst: "Analyst: can see results and test records, but cannot start the live monitor.",
+  viewer: "Viewer: read-only access to results.",
+};
+
+/** The three datasets this project uses, shown at the top of every page. */
+function DatasetStrip() {
+  return (
+    <div className="dataset-strip" aria-label="Datasets used in this project">
+      <span className="dataset-strip-label">Datasets:</span>
+      {DATASETS.map((d) => (
+        <span
+          key={d.id}
+          className={`dataset-chip ${d.role === "Main dataset" ? "main" : ""}`}
+          title={`${d.fullName}. ${d.role}.`}
+        >
+          {d.name}
+          {d.role === "Main dataset" ? " (main)" : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const ROLE_BADGE_CLASS: Record<UserRole, string> = {
   admin: "badge-info",
@@ -127,15 +161,18 @@ export function Layout({
 
       <nav
         className={`sidebar ${drawerOpen ? "open" : ""}`}
-        aria-label="Primary SOC navigation"
+        aria-label="Main navigation"
       >
         <div className="brand-block">
           <div>
             <p className="brand-title">
               <ShieldCheck size={18} className="brand-accent" aria-hidden="true" />
-              <span>IoMT SOC Monitor</span>
+              <span>IoMT Intrusion Detection</span>
             </p>
             <p className="brand-subtitle">Federated LightGBM + Flower</p>
+            <p className="brand-subtitle" style={{ fontSize: 11 }}>
+              IoMT = Internet of Medical Things
+            </p>
           </div>
           {drawerOpen && (
             <button
@@ -153,7 +190,7 @@ export function Layout({
         </div>
 
         <div>
-          <p className="nav-section-label">SOC Workspaces</p>
+          <p className="nav-section-label">Pages</p>
           <ul className="nav-list">
             {visibleNavItems.map((item) => (
               <li key={item.id}>
@@ -172,11 +209,11 @@ export function Layout({
         </div>
 
         <div className="sidebar-footer">
-          <p className="kpi-label">API Telemetry Link</p>
+          <p className="kpi-label">Backend connection</p>
           {healthError ? (
             <>
               <span className="badge badge-attack" title={healthError}>
-                Offline / Unreachable
+                Backend offline
               </span>
               {onRetryHealth && (
                 <button
@@ -186,20 +223,20 @@ export function Layout({
                   disabled={healthChecking}
                   onClick={onRetryHealth}
                 >
-                  {healthChecking ? "Retrying..." : "Retry Health Check"}
+                  {healthChecking ? "Retrying..." : "Try again"}
                 </button>
               )}
             </>
           ) : health?.models_loaded ? (
             <span className="badge badge-normal">
               <Activity size={12} aria-hidden="true" />
-              Connected ({health.loaded_models.length} models)
+              Connected ({health.loaded_models.length} models loaded)
             </span>
           ) : (
             <span className="badge badge-warn">Connecting...</span>
           )}
-          <p className="muted-text" style={{ fontSize: 11 }}>
-            Non-DP Authoritative Serving
+          <p className="muted-text" style={{ fontSize: 11.5 }}>
+            The backend (FastAPI) loads the trained models and answers this website.
           </p>
         </div>
       </nav>
@@ -218,21 +255,21 @@ export function Layout({
               <Menu size={18} aria-hidden="true" />
             </button>
             <div className="breadcrumb" aria-label="Breadcrumb">
-              <span className="mono" style={{ fontSize: 11.5 }}>IoMT SOC</span>
+              <span style={{ fontSize: 12.5 }}>IoMT Intrusion Detection System (IDS)</span>
               <ChevronRight size={14} aria-hidden="true" />
               <h1 className="page-title">{resolvedTitle}</h1>
             </div>
           </div>
 
           <div className="topbar-right">
-            <span className="badge badge-neutral">WUSTL-EHMS-2020</span>
+            <DatasetStrip />
             {user && (
               <span className="muted-text mono" style={{ color: "var(--color-text-primary)" }}>
                 {user.name}
               </span>
             )}
             {role && (
-              <span className={`badge ${ROLE_BADGE_CLASS[role]} mono`}>
+              <span className={`badge ${ROLE_BADGE_CLASS[role]} mono`} title={ROLE_HELP[role]}>
                 {role.toUpperCase()}
               </span>
             )}

@@ -24,7 +24,7 @@ router = APIRouter(tags=["Metrics"])
         403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
         503: {"model": ErrorResponse, "description": "Metrics artifacts unavailable"},
     },
-    summary="Read-only historical Phase 3, 4, and 5 experimental metrics overview",
+    summary="Saved results of the earlier WUSTL-EHMS-2020 experiments",
 )
 async def get_metrics_overview(request: Request):
     """Returns consolidated read-only experimental metrics from archived JSON files."""

@@ -62,8 +62,8 @@
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--color-text-primary);
   background-color: var(--color-canvas);
   -webkit-font-smoothing: antialiased;
@@ -272,7 +272,7 @@ body {
 
 /* Typography Helpers */
 .page-title {
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
   margin: 0;
@@ -280,7 +280,7 @@ body {
 }
 
 .section-title {
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
   margin: 0 0 var(--space-2);
@@ -292,7 +292,7 @@ body {
 
 .muted-text {
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -356,7 +356,7 @@ body {
 }
 
 .kpi-label {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -500,9 +500,13 @@ body {
 /* Compact Forms & Replay Horizontal Toolbar */
 .toolbar-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: var(--space-3);
   align-items: end;
+}
+
+.toolbar-row > .btn-row {
+  grid-column: 1 / -1;
 }
 
 .form-grid {
@@ -519,10 +523,10 @@ body {
 }
 
 .field label {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0.01em;
   color: var(--color-text-secondary);
 }
 
@@ -535,7 +539,7 @@ body {
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--color-text-primary);
   background: var(--color-surface-elevated);
   transition: border-color var(--transition-fast);
@@ -572,7 +576,7 @@ body {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 th,
@@ -586,10 +590,10 @@ td {
 th {
   background: var(--color-surface-elevated);
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0.01em;
   position: sticky;
   top: 0;
 }
@@ -654,7 +658,7 @@ tbody tr:hover {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 12px;
+  font-size: 13px;
   background: var(--color-surface);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
@@ -794,4 +798,201 @@ tbody tr:hover {
   .btn {
     min-height: 40px;
   }
+}
+
+
+/* ---------- Plain-language helpers (page guide, datasets, glossary) ---------- */
+.page-guide {
+  border-left: 3px solid var(--color-cyan);
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.06), var(--color-surface) 40%);
+}
+.page-guide-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--color-info-fg);
+}
+.page-guide-summary {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--color-text-primary);
+  max-width: 1000px;
+}
+.page-guide-points {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  color: var(--color-text-secondary);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.page-guide-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.page-guide-toggle:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-cyan);
+}
+.page-guide-code {
+  margin-top: 8px;
+  max-width: 1000px;
+}
+.page-guide-code td {
+  white-space: normal;
+  vertical-align: top;
+}
+.page-guide-code td.mono {
+  color: var(--color-info-fg);
+  font-size: 12.5px;
+}
+
+.dataset-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dataset-strip-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.dataset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
+  white-space: nowrap;
+}
+.dataset-chip.main {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+  color: var(--color-info-fg);
+  font-weight: 600;
+}
+
+.flow-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  counter-reset: step;
+}
+.flow-step {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 12px 12px 44px;
+  background: var(--color-surface-elevated);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.flow-step::before {
+  counter-increment: step;
+  content: counter(step);
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-info-bg);
+  border: 1px solid var(--color-info-border);
+  color: var(--color-info-fg);
+  font-weight: 700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.flow-step strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.dataset-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+.dataset-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.dataset-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.dataset-card .dataset-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.dataset-card .dataset-facts dt {
+  color: var(--color-text-secondary);
+}
+.dataset-card .dataset-facts dd {
+  margin: 0;
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 8px 16px;
+}
+.glossary-item {
+  font-size: 13.5px;
+  line-height: 1.5;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.glossary-item b {
+  color: var(--color-info-fg);
+}
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--color-text-primary);
+}
+.check-field input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-cyan);
+}
+.field-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 2px 0 0;
+}
+
+/* Selects that sit in a button row (dataset / task pickers) */
+.btn-row select {
+  min-height: 30px;
+  padding: 3px 8px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
 }

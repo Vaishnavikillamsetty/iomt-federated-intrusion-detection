@@ -5,7 +5,9 @@ import type { PrivacySweepResponse } from "../api/types";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { FederatedLightGBMPanel } from "../components/FederatedLightGBMPanel";
 import { MetricComparisonChart } from "../components/MetricComparisonChart";
-import { ScopeBanner } from "../components/ScopeBanner";
+import { PageGuide } from "../components/PageGuide";
+import { CODE_MAP } from "../content/projectInfo";
+import { plainLabel } from "../content/labels";
 import { LineChart } from "../components/charts/LineChart";
 
 function fmtPctMeanStd(mean?: number, std?: number): string {
@@ -56,18 +58,38 @@ export function PrivacyPage() {
     };
   }, [loadPrivacy]);
 
+  const guide = (
+    <PageGuide
+      summary="This page shows how the model was trained with federated learning and how much privacy protection costs in accuracy. It is the evidence for the “Secure Aggregation and Differential Privacy” part of the abstract."
+      points={[
+        "Flower runs one server and 3 gateway clients. In every round each gateway sends a gradient histogram (a summary of its data), never the records themselves.",
+        "Differential Privacy (DP): each gateway clips every record’s contribution and adds random noise before sending. ε says how strong this is: ε = 1 is very private, ε = 10 is our main setting, “No DP” means no noise.",
+        "Secure Aggregation (SecAgg+): the noisy updates are masked so the server only learns their total. It cannot look at one gateway’s update.",
+        "Pick a dataset and task in the box below to see the score at every privacy level.",
+        "The second box is an earlier version of the same idea, written before we switched to Flower’s own SecAgg+. It is kept for comparison.",
+      ]}
+      code={CODE_MAP.privacy}
+    />
+  );
+
   if (loading) {
     return (
-      <div className="card" role="status" aria-live="polite">
-        <p className="muted-text">Loading SecAgg + DP Histogram GBDT epsilon sweep metrics...</p>
-      </div>
+      <>
+        {guide}
+        <FederatedLightGBMPanel />
+        <div className="card" role="status" aria-live="polite">
+          <p className="muted-text">Loading the earlier privacy experiment...</p>
+        </div>
+      </>
     );
   }
 
   if (error) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <ErrorBanner title="Privacy Metrics Unavailable" message={error} />
+        {guide}
+        <FederatedLightGBMPanel />
+        <ErrorBanner title="Earlier privacy results unavailable" message={error} />
         <div>
           <button type="button" className="btn btn-secondary" onClick={loadPrivacy}>
             Retry
@@ -99,7 +121,7 @@ export function PrivacyPage() {
     ...(softRef
       ? [
           {
-            label: "FedSoftVoting (Non-Private)",
+            label: "One-round voting (no privacy)",
             value: softRef.attack_f1 * 100,
             displayValue: `${(softRef.attack_f1 * 100).toFixed(2)}%`,
             color: "#94a3b8",
@@ -107,35 +129,35 @@ export function PrivacyPage() {
         ]
       : []),
     ...sweep.map((row) => ({
-      label: row.epsilon_label === "inf" ? "SecAgg Hist (ε = ∞)" : `DP Hist (ε = ${row.epsilon_label})`,
+      label: row.epsilon_label === "inf" ? "SecAgg only (no DP)" : `SecAgg + DP (ε = ${row.epsilon_label})`,
       value: (row.metrics.attack_f1?.mean ?? 0) * 100,
       displayValue: `${((row.metrics.attack_f1?.mean ?? 0) * 100).toFixed(2)}%`,
       color: row.epsilon_label === "inf" ? "#22d3ee" : "#22c55e",
     })),
-    ...(data.deprecated_posthoc_comparison?.attack_f1_mean
-      ? [
-          {
-            label: "Legacy Stage 1b Leaf Noise (ε~50)",
-            value: data.deprecated_posthoc_comparison.attack_f1_mean * 100,
-            displayValue: `${(data.deprecated_posthoc_comparison.attack_f1_mean * 100).toFixed(2)}%`,
-            color: "#ef4444",
-          },
-        ]
-      : []),
   ];
 
   return (
     <>
+      {guide}
       <FederatedLightGBMPanel />
 
-      <ScopeBanner text="Earlier experiment: FedDPHistogramStrategy with pairwise X25519 Secure Aggregation and Opacus RDPAccountant (delta=1e-5) across epsilon in {1, 5, 10, inf} (5 seeds each). The federated LightGBM above replaces it. See GAPS.md." />
-
+      <details className="card" style={{ marginBottom: 16 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 15 }}>
+          Earlier version: our own secure aggregation code (WUSTL-EHMS-2020 only). Click to open.
+        </summary>
+        <p className="muted-text" style={{ margin: "8px 0" }}>
+          Before moving to Flower’s SecAgg+, the project used its own pairwise masking (X25519 keys) and the same DP
+          idea, run 5 times per privacy level. The results are close to the Flower version above. Code:{" "}
+          <span className="mono">federated_learning/dp_histogram_gbdt.py</span>,{" "}
+          <span className="mono">federated_learning/secagg.py</span>,{" "}
+          <span className="mono">federated_learning/privacy_sweep.py</span>.
+        </p>
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-header-row">
           <div>
             <h2 className="section-title" style={{ margin: 0 }}>
               <ShieldCheck size={16} aria-hidden="true" />
-              SecAgg + Differential Privacy Epsilon–Utility Sweep ({data.dataset})
+              Earlier SecAgg + Differential Privacy sweep ({data.dataset})
             </h2>
             <p className="muted-text" style={{ marginTop: 4 }}>
               Protocol: {String(data.privacy_mechanism?.secagg_protocol ?? "Pairwise X25519")} | Accountant:{" "}
@@ -144,7 +166,7 @@ export function PrivacyPage() {
           </div>
           <div className="btn-row">
             <label htmlFor="privacy-partition-select" className="muted-text" style={{ fontSize: 11.5 }}>
-              Partition:
+              Data split:
             </label>
             <select
               id="privacy-partition-select"
@@ -162,7 +184,7 @@ export function PrivacyPage() {
             >
               {partKeys.map((k) => (
                 <option key={k} value={k}>
-                  {data.partitions[k].label}
+                  {plainLabel(data.partitions[k].label)}
                 </option>
               ))}
             </select>
@@ -171,34 +193,34 @@ export function PrivacyPage() {
 
         <div className="grid-kpi" style={{ marginTop: 12 }}>
           <div className="card">
-            <p className="kpi-label">Non-Private Baseline</p>
+            <p className="kpi-label">No privacy (one-round voting)</p>
             <p className="kpi-value mono">{softRef ? `${(softRef.attack_f1 * 100).toFixed(2)}% F1` : "N/A"}</p>
-            <p className="muted-text">{softRef?.label ?? "FedSoftVoting"}</p>
+            <p className="muted-text">{plainLabel(softRef?.label) || "One-round voting"}</p>
           </div>
           <div className="card">
-            <p className="kpi-label">Hist DP (ε = 5.0, 5 Seeds)</p>
+            <p className="kpi-label">SecAgg + DP, ε = 5 (5 runs)</p>
             <p className="kpi-value mono">
               {sweep.find((s) => s.epsilon_label === "5")?.metrics?.attack_f1?.mean !== undefined
                 ? `${((sweep.find((s) => s.epsilon_label === "5")?.metrics?.attack_f1?.mean ?? 0) * 100).toFixed(2)}% F1`
                 : "N/A"}
             </p>
-            <p className="muted-text">vs. 12.46% Stage 1b leaf noise</p>
+            <p className="muted-text">Average of 5 runs</p>
           </div>
           <div className="card">
-            <p className="kpi-label">SecAgg Mask Protocol</p>
+            <p className="kpi-label">Masking method</p>
             <p className="kpi-value mono" style={{ fontSize: 14 }}>
               X25519 + SHAKE256
             </p>
-            <p className="muted-text">Additive shares mod 2^61 - 1</p>
+            <p className="muted-text">Pairwise keys, masks cancel out in the sum</p>
           </div>
           <div className="card">
-            <p className="kpi-label">LightGBM Export Diff</p>
+            <p className="kpi-label">LightGBM export check</p>
             <p className="kpi-value mono">
               {sweep.length > 0
                 ? Math.max(...sweep.map((s) => s.max_lgb_export_diff ?? 0)).toExponential(1)
                 : "N/A"}
             </p>
-            <p className="muted-text">Native Booster parity max abs error</p>
+            <p className="muted-text">Biggest difference after saving as a LightGBM file (0 = identical)</p>
           </div>
         </div>
       </div>
@@ -206,7 +228,7 @@ export function PrivacyPage() {
       <div className="grid-2" style={{ gap: 14, marginBottom: 16 }}>
         <LineChart
           title="Privacy–Utility Curve: Attack F1 vs. Epsilon"
-          subtitle={`${activePart?.label ?? activeKey} (5-seed mean across ε = 1, 5, 10, ∞)`}
+          subtitle={`${plainLabel(activePart?.label) || activeKey}. Average of 5 runs at ε = 1, 5, 10 and no DP (∞)`}
           points={f1CurvePoints}
           color="#22c55e"
           unit="%"
@@ -215,7 +237,7 @@ export function PrivacyPage() {
         />
         <LineChart
           title="Privacy–Utility Curve: ROC-AUC (×100%) vs. Epsilon"
-          subtitle={`${activePart?.label ?? activeKey} (5-seed mean across ε = 1, 5, 10, ∞)`}
+          subtitle={`${plainLabel(activePart?.label) || activeKey}. Average of 5 runs`}
           points={aucCurvePoints}
           color="#22d3ee"
           unit="%"
@@ -227,28 +249,28 @@ export function PrivacyPage() {
       <section className="card" style={{ marginBottom: 16 }} aria-label="Epsilon Sweep Results Table">
         <h3 className="section-title" style={{ marginTop: 0 }}>
           <Lock size={15} aria-hidden="true" />
-          Privacy–Utility Sweep &amp; Utility Cost vs. Non-Private Baselines ({activePart?.label})
+          Score at each privacy level, and how much is lost ({plainLabel(activePart?.label)})
         </h3>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
                 <th scope="col">Setting</th>
-                <th scope="col">Achieved (ε, δ)</th>
-                <th scope="col">Noise Mult (σ/Δ₂)</th>
+                <th scope="col">Privacy reached (ε, δ)</th>
+                <th scope="col">Noise level</th>
                 <th scope="col">Accuracy</th>
                 <th scope="col">Attack F1</th>
                 <th scope="col">ROC-AUC</th>
-                <th scope="col">F1 Drop vs Hist ε=∞</th>
-                <th scope="col">F1 Drop vs SoftVoting</th>
-                <th scope="col">Comm (KB)</th>
+                <th scope="col">F1 lost vs. no DP</th>
+                <th scope="col">F1 lost vs. no privacy</th>
+                <th scope="col">Data sent (KB)</th>
               </tr>
             </thead>
             <tbody>
               {softRef && (
                 <tr>
                   <td>
-                    <span className="badge badge-warn">{softRef.label}</span>
+                    <span className="badge badge-warn">{plainLabel(softRef.label)}</span>
                   </td>
                   <td className="mono">{softRef.epsilon}</td>
                   <td className="mono">0.00</td>
@@ -264,8 +286,8 @@ export function PrivacyPage() {
                 <tr key={row.epsilon_label}>
                   <td className="mono" style={{ fontWeight: 600 }}>
                     {row.epsilon_label === "inf"
-                      ? "SecAgg Hist (ε = ∞)"
-                      : `SecAgg + DP Hist (ε = ${row.epsilon_label})`}
+                      ? "SecAgg only (no DP)"
+                      : `SecAgg + DP (ε = ${row.epsilon_label})`}
                   </td>
                   <td className="mono">
                     {typeof row.achieved_epsilon === "number"
@@ -297,8 +319,8 @@ export function PrivacyPage() {
       </section>
 
       <MetricComparisonChart
-        title="Attack F1 Comparison: Non-Private SoftVoting vs. SecAgg+DP Histogram vs. Legacy Stage 1b"
-        subtitle={`Source: ${data.source_file} (higher is better; legacy Stage 1b is deprecated post-hoc leaf noise)`}
+        title="Attack F1: no privacy vs. SecAgg + DP"
+        subtitle={`Higher is better. Source: ${data.source_file}`}
         items={f1BarItems}
         maxValue={100}
       />
@@ -309,12 +331,13 @@ export function PrivacyPage() {
           <div>
             {data.honesty_notes.map((note, idx) => (
               <p key={idx} style={{ margin: idx === 0 ? 0 : "4px 0 0" }}>
-                {note}
+                {plainLabel(note)}
               </p>
             ))}
           </div>
         </div>
       )}
+      </details>
     </>
   );
 }

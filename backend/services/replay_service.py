@@ -93,6 +93,8 @@ class ReplayService:
         self._batch_size: Optional[int] = None
         self._interval_ms: Optional[int] = None
         self._max_records: Optional[int] = None
+        self._continuous: bool = False
+        self._passes_completed: int = 0
 
         self._processed_count: int = 0
         self._normal_count: int = 0
@@ -151,6 +153,8 @@ class ReplayService:
             "batch_size": self._batch_size,
             "interval_ms": self._interval_ms,
             "max_records": self._max_records,
+            "continuous": self._continuous,
+            "passes_completed": self._passes_completed,
             "processed_count": self._processed_count,
             "normal_count": self._normal_count,
             "attack_alert_count": self._attack_alert_count,
@@ -212,8 +216,14 @@ class ReplayService:
         batch_size: int = 25,
         interval_ms: int = 200,
         max_records: Optional[int] = None,
+        continuous: bool = False,
     ) -> Dict[str, Any]:
-        """Validates configuration and starts a single background replay worker."""
+        """Validates configuration and starts a single background replay worker.
+
+        With ``continuous=True`` the worker goes back to the first row when it
+        reaches the end of the CSV, so records keep arriving like a live
+        gateway feed until the user presses Stop (or ``max_records`` is hit).
+        """
         self.coordinator.model_service.validate_model_id(model_id)
         expected_mode = EXPECTED_SOURCE_INPUT_MODE.get(source_dataset)
         if expected_mode is None or input_mode != expected_mode:
@@ -241,6 +251,8 @@ class ReplayService:
             self._batch_size = int(batch_size)
             self._interval_ms = int(interval_ms)
             self._max_records = int(max_records) if max_records is not None else None
+            self._continuous = bool(continuous)
+            self._passes_completed = 0
 
             self._processed_count = 0
             self._normal_count = 0
@@ -258,7 +270,15 @@ class ReplayService:
             self._stop_event.clear()
             worker = threading.Thread(
                 target=self._run_worker,
-                args=(csv_path, model_id, input_mode, int(batch_size), int(interval_ms), self._max_records),
+                args=(
+                    csv_path,
+                    model_id,
+                    input_mode,
+                    int(batch_size),
+                    int(interval_ms),
+                    self._max_records,
+                    self._continuous,
+                ),
                 name="iomt-replay-worker",
                 daemon=True,
             )
@@ -316,6 +336,7 @@ class ReplayService:
         batch_size: int,
         interval_ms: int,
         max_records: Optional[int],
+        continuous: bool = False,
     ) -> None:
         sensitive_paths = [self.project_root, csv_path]
         consecutive_errors = 0
@@ -323,101 +344,78 @@ class ReplayService:
         row_offset = 0
 
         try:
-            with pd.read_csv(csv_path, chunksize=batch_size) as reader:
-                for chunk in reader:
-                    if self._stop_event.is_set():
-                        break
-                    if len(chunk) == 0:
-                        continue
-
-                    if max_records is not None:
-                        remaining = max_records - row_offset
-                        if remaining <= 0:
+            while True:
+                rows_this_pass = 0
+                with pd.read_csv(csv_path, chunksize=batch_size) as reader:
+                    for chunk in reader:
+                        if self._stop_event.is_set():
                             break
-                        if len(chunk) > remaining:
-                            chunk = chunk.iloc[:remaining]
+                        if len(chunk) == 0:
+                            continue
 
-                    # Separate ground-truth labels strictly BEFORE inference
-                    gt_labels: Optional[List[int]] = None
-                    if "Label" in chunk.columns:
+                        if max_records is not None:
+                            remaining = max_records - row_offset
+                            if remaining <= 0:
+                                break
+                            if len(chunk) > remaining:
+                                chunk = chunk.iloc[:remaining]
+
+                        # Separate ground-truth labels strictly BEFORE inference
+                        gt_labels: Optional[List[int]] = None
+                        if "Label" in chunk.columns:
+                            try:
+                                gt_labels = [int(v) for v in chunk["Label"].tolist()]
+                            except (ValueError, TypeError):
+                                gt_labels = None
+
+                        drop_gt = [c for c in GROUND_TRUTH_COLUMNS if c in chunk.columns]
+                        feature_chunk = chunk.drop(columns=drop_gt) if drop_gt else chunk
+
                         try:
-                            gt_labels = [int(v) for v in chunk["Label"].tolist()]
-                        except (ValueError, TypeError):
-                            gt_labels = None
-
-                    drop_gt = [c for c in GROUND_TRUTH_COLUMNS if c in chunk.columns]
-                    feature_chunk = chunk.drop(columns=drop_gt) if drop_gt else chunk
-
-                    try:
-                        batch_result = self.coordinator.predict_batch(
-                            feature_chunk,
-                            model_id=model_id,
-                            input_mode=input_mode,
-                        )
-                    except Exception as exc:
-                        sanitized = _sanitize_error_message(exc, sensitive_paths)
-                        consecutive_errors += 1
-                        with self._state_lock:
-                            self._error_count += 1
-                            self._last_error = sanitized
-                        row_offset += len(chunk)
-                        if consecutive_errors >= self.max_consecutive_errors:
-                            fatal_error = True
-                            break
-                        if interval_ms > 0 and not self._stop_event.is_set():
-                            self._stop_event.wait(timeout=interval_ms / 1000.0)
-                        continue
-
-                    consecutive_errors = 0
-                    batch_id = str(uuid.uuid4())
-                    now_ts = _utc_now_iso()
-                    preds = batch_result["predictions"]
-                    latency_per_sample = float(batch_result["latency_ms_per_sample"])
-
-                    new_events: List[Dict[str, Any]] = []
-                    new_alerts: List[Dict[str, Any]] = []
-                    batch_normal = 0
-                    batch_attack = 0
-                    batch_high = 0
-                    batch_medium = 0
-                    tp = fp = tn = fn = eval_n = 0
-
-                    with self._state_lock:
-                        for idx, pred_item in enumerate(preds):
-                            evt_id = str(uuid.uuid4())
-                            rec_idx = row_offset + idx
-                            pred_label = int(pred_item["predicted_label"])
-                            pred_class = str(pred_item["predicted_class"])
-                            attack_prob = float(pred_item["attack_probability"])
-
-                            new_events.append(
-                                {
-                                    "event_id": evt_id,
-                                    "batch_id": batch_id,
-                                    "record_index": rec_idx,
-                                    "timestamp": now_ts,
-                                    "timestamp_source": "replay_application_clock",
-                                    "timestamp_scope": "batch",
-                                    "model_id": model_id,
-                                    "prediction": pred_class,
-                                    "predicted_label": pred_label,
-                                    "attack_probability": attack_prob,
-                                    "inference_latency_ms": latency_per_sample,
-                                    "inference_latency_scope": "batch_amortized_per_sample",
-                                }
+                            batch_result = self.coordinator.predict_batch(
+                                feature_chunk,
+                                model_id=model_id,
+                                input_mode=input_mode,
                             )
+                        except Exception as exc:
+                            sanitized = _sanitize_error_message(exc, sensitive_paths)
+                            consecutive_errors += 1
+                            with self._state_lock:
+                                self._error_count += 1
+                                self._last_error = sanitized
+                            row_offset += len(chunk)
+                            rows_this_pass += len(chunk)
+                            if consecutive_errors >= self.max_consecutive_errors:
+                                fatal_error = True
+                                break
+                            if interval_ms > 0 and not self._stop_event.is_set():
+                                self._stop_event.wait(timeout=interval_ms / 1000.0)
+                            continue
 
-                            # Alert generated strictly from model prediction, NEVER ground truth
-                            if pred_label == 1:
-                                batch_attack += 1
-                                sev = "high" if attack_prob >= 0.85 else "medium"
-                                if sev == "high":
-                                    batch_high += 1
-                                else:
-                                    batch_medium += 1
-                                new_alerts.append(
+                        consecutive_errors = 0
+                        batch_id = str(uuid.uuid4())
+                        now_ts = _utc_now_iso()
+                        preds = batch_result["predictions"]
+                        latency_per_sample = float(batch_result["latency_ms_per_sample"])
+
+                        new_events: List[Dict[str, Any]] = []
+                        new_alerts: List[Dict[str, Any]] = []
+                        batch_normal = 0
+                        batch_attack = 0
+                        batch_high = 0
+                        batch_medium = 0
+                        tp = fp = tn = fn = eval_n = 0
+
+                        with self._state_lock:
+                            for idx, pred_item in enumerate(preds):
+                                evt_id = str(uuid.uuid4())
+                                rec_idx = row_offset + idx
+                                pred_label = int(pred_item["predicted_label"])
+                                pred_class = str(pred_item["predicted_class"])
+                                attack_prob = float(pred_item["attack_probability"])
+
+                                new_events.append(
                                     {
-                                        "alert_id": str(uuid.uuid4()),
                                         "event_id": evt_id,
                                         "batch_id": batch_id,
                                         "record_index": rec_idx,
@@ -425,56 +423,91 @@ class ReplayService:
                                         "timestamp_source": "replay_application_clock",
                                         "timestamp_scope": "batch",
                                         "model_id": model_id,
-                                        "prediction": "Attack",
+                                        "prediction": pred_class,
+                                        "predicted_label": pred_label,
                                         "attack_probability": attack_prob,
-                                        "severity": sev,
                                         "inference_latency_ms": latency_per_sample,
                                         "inference_latency_scope": "batch_amortized_per_sample",
                                     }
                                 )
-                            else:
-                                batch_normal += 1
 
-                            if gt_labels is not None and idx < len(gt_labels):
-                                eval_n += 1
-                                gt = gt_labels[idx]
-                                if gt == 1 and pred_label == 1:
-                                    tp += 1
-                                elif gt == 0 and pred_label == 1:
-                                    fp += 1
-                                elif gt == 0 and pred_label == 0:
-                                    tn += 1
-                                elif gt == 1 and pred_label == 0:
-                                    fn += 1
+                                # Alert generated strictly from model prediction, NEVER ground truth
+                                if pred_label == 1:
+                                    batch_attack += 1
+                                    sev = "high" if attack_prob >= 0.85 else "medium"
+                                    if sev == "high":
+                                        batch_high += 1
+                                    else:
+                                        batch_medium += 1
+                                    new_alerts.append(
+                                        {
+                                            "alert_id": str(uuid.uuid4()),
+                                            "event_id": evt_id,
+                                            "batch_id": batch_id,
+                                            "record_index": rec_idx,
+                                            "timestamp": now_ts,
+                                            "timestamp_source": "replay_application_clock",
+                                            "timestamp_scope": "batch",
+                                            "model_id": model_id,
+                                            "prediction": "Attack",
+                                            "attack_probability": attack_prob,
+                                            "severity": sev,
+                                            "inference_latency_ms": latency_per_sample,
+                                            "inference_latency_scope": "batch_amortized_per_sample",
+                                        }
+                                    )
+                                else:
+                                    batch_normal += 1
 
-                        self._events.extend(new_events)
-                        self._alerts.extend(new_alerts)
-                        self._processed_count += len(preds)
-                        self._normal_count += batch_normal
-                        self._attack_alert_count += batch_attack
-                        self._high_severity_count += batch_high
-                        self._medium_severity_count += batch_medium
+                                if gt_labels is not None and idx < len(gt_labels):
+                                    eval_n += 1
+                                    gt = gt_labels[idx]
+                                    if gt == 1 and pred_label == 1:
+                                        tp += 1
+                                    elif gt == 0 and pred_label == 1:
+                                        fp += 1
+                                    elif gt == 0 and pred_label == 0:
+                                        tn += 1
+                                    elif gt == 1 and pred_label == 0:
+                                        fn += 1
 
-                        if eval_n > 0:
-                            if self._eval_counts is None:
-                                self._eval_counts = {
-                                    "evaluated_records": 0,
-                                    "true_positive": 0,
-                                    "false_positive": 0,
-                                    "true_negative": 0,
-                                    "false_negative": 0,
-                                }
-                            self._eval_counts["evaluated_records"] += eval_n
-                            self._eval_counts["true_positive"] += tp
-                            self._eval_counts["false_positive"] += fp
-                            self._eval_counts["true_negative"] += tn
-                            self._eval_counts["false_negative"] += fn
+                            self._events.extend(new_events)
+                            self._alerts.extend(new_alerts)
+                            self._processed_count += len(preds)
+                            self._normal_count += batch_normal
+                            self._attack_alert_count += batch_attack
+                            self._high_severity_count += batch_high
+                            self._medium_severity_count += batch_medium
 
-                    row_offset += len(chunk)
-                    if max_records is not None and row_offset >= max_records:
-                        break
-                    if interval_ms > 0 and not self._stop_event.is_set():
-                        self._stop_event.wait(timeout=interval_ms / 1000.0)
+                            if eval_n > 0:
+                                if self._eval_counts is None:
+                                    self._eval_counts = {
+                                        "evaluated_records": 0,
+                                        "true_positive": 0,
+                                        "false_positive": 0,
+                                        "true_negative": 0,
+                                        "false_negative": 0,
+                                    }
+                                self._eval_counts["evaluated_records"] += eval_n
+                                self._eval_counts["true_positive"] += tp
+                                self._eval_counts["false_positive"] += fp
+                                self._eval_counts["true_negative"] += tn
+                                self._eval_counts["false_negative"] += fn
+
+                        row_offset += len(chunk)
+                        rows_this_pass += len(chunk)
+                        if max_records is not None and row_offset >= max_records:
+                            break
+                        if interval_ms > 0 and not self._stop_event.is_set():
+                            self._stop_event.wait(timeout=interval_ms / 1000.0)
+                if fatal_error or self._stop_event.is_set() or not continuous:
+                    break
+                if max_records is not None and row_offset >= max_records:
+                    break
+                if rows_this_pass == 0:
+                    break  # empty file: nothing to loop over
+                with self._state_lock:
+                    self._passes_completed += 1
 
         except Exception as exc:
             fatal_error = True
