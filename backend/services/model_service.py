@@ -63,6 +63,20 @@ ALL_KNOWN_MODEL_IDS = SUPPORTED_MODEL_IDS + MULTI_DATASET_MODEL_IDS
 ENSEMBLE_DECISION_THRESHOLD = 0.5
 
 
+def load_booster(path: Union[str, Path]) -> lgb.Booster:
+    """Load a LightGBM text model, tolerating Windows (CRLF) line endings.
+
+    LightGBM model files store each tree's size in bytes (``tree_sizes=``).
+    If git or an editor converts the file to CRLF on Windows, those sizes no
+    longer match and LightGBM fails with "Model format error, expect a tree
+    here". Normalising the line endings before parsing avoids that.
+    """
+    raw = Path(path).read_bytes()
+    if b"\r\n" not in raw:
+        return lgb.Booster(model_file=str(path))
+    return lgb.Booster(model_str=raw.replace(b"\r\n", b"\n").decode("utf-8"))
+
+
 class UnifiedModelService:
     """
     Cached multi-model & multi-dataset inference service preserving exact Phase 3/4
@@ -152,7 +166,7 @@ class UnifiedModelService:
                 booster_path = fed_dir / f"client_{cid}_booster.txt"
                 if not booster_path.exists():
                     raise FileNotFoundError(f"Federated booster artifact not found: {booster_path}")
-                booster = lgb.Booster(model_file=str(booster_path))
+                booster = load_booster(booster_path)
                 if booster.feature_name() != self.feature_columns:
                     raise ValueError(
                         f"Feature name/order mismatch in {booster_path}: "
@@ -208,7 +222,7 @@ class UnifiedModelService:
                 cent_path = task_dir / "centralized_baseline" / "model.txt"
                 if cent_path.exists():
                     cent_id = f"{did}__centralized_baseline" if task == "binary" else f"{did}__multiclass__centralized_baseline"
-                    booster = lgb.Booster(model_file=str(cent_path))
+                    booster = load_booster(cent_path)
                     self._multi_centralized[cent_id] = booster
                     self._multi_model_specs[cent_id] = {
                         "dataset_id": did,
@@ -247,7 +261,7 @@ class UnifiedModelService:
                         bp = fed_dir / f"client_{cid}_booster.txt"
                         if not bp.exists():
                             raise FileNotFoundError(f"Federated booster not found: {bp}")
-                        boosters_by_cid[cid] = lgb.Booster(model_file=str(bp))
+                        boosters_by_cid[cid] = load_booster(bp)
                         art_paths.append(str(bp))
                     art_paths.append(str(meta_path))
                     art_paths.append(str(prep_path))
@@ -294,7 +308,7 @@ class UnifiedModelService:
                     if not path.exists():
                         continue
                     mid = f"{did}__{variant}" if task == "binary" else f"{did}__multiclass__{variant}"
-                    self._multi_centralized[mid] = lgb.Booster(model_file=str(path))
+                    self._multi_centralized[mid] = load_booster(path)
                     self._multi_model_specs[mid] = {
                         "dataset_id": did,
                         "task_type": task,

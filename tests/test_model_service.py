@@ -366,3 +366,16 @@ if __name__ == "__main__":
         fn()
         print(f"[PASS] {tid}: {fn.__name__}")
     print(f"\nALL {len(tests)}/{len(tests)} Phase 6 Step 1 model-service tests passed!")
+
+
+def test_load_booster_tolerates_windows_line_endings(tmp_path):
+    """A model checked out with CRLF line endings on Windows must still load."""
+    from backend.services.model_service import load_booster
+
+    src = PROJECT_ROOT / "models" / "federated" / "iid" / "client_0_booster.txt"
+    crlf = tmp_path / "crlf_booster.txt"
+    crlf.write_bytes(src.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    original = load_booster(src)
+    converted = load_booster(crlf)
+    assert converted.num_trees() == original.num_trees()
+    assert converted.model_to_string() == original.model_to_string()
