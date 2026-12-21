@@ -1,0 +1,271 @@
+# Phase 5 Implementation Plan (v9): Empirical Leaf-Value Clipping and Gaussian Perturbation for Privacy-Utility Analysis
+
+**Project:** Federated Learning using LightGBM and Flower Framework for Real-time Intrusion Detection in IoMT  
+**Document Type:** Revised Technical Implementation Proposal (v9)  
+**Date:** December 2, 2026  
+**Status:** Relational Client/Ensemble Metadata Schema, Verified Pre-Scaled Phase 4 Pipeline (Anti-Double-Scaling), Partition-Specific `SeedSequence`, Standardized Serialization Tolerances — Awaiting Final Approval  
+
+---
+
+## Revision History
+
+| Version | Key Changes |
+|:---:|:---|
+| v7 | LightGBM API corrected to `dump_model()` + `set_leaf_output()`; individual vs. ensemble unit distinguished; `.txt` paths corrected. |
+| v8 | Added `num_iteration=-1` serialization; tree-count invariants; `SeedSequence`/`default_rng`; `ensemble_meta.json` Tier 1 gate; `.txt` metadata path. |
+| **v9** | **Redesigned metadata schema into linked `client_records` + `ensemble_records` (no singular scalar representing three clients); verified `dataset/processed/test.csv` is already scaled to prevent double-scaling in Tier 1 reproduction; separated clipping-function logic from `set_leaf_output()`; specified partition-specific CRN `SeedSequence([partition_code, s, k])`; standardized all numerical tolerances without contradictions.** |
+
+---
+
+## 1. Project Framing & Scope Disclaimers
+
+> **Study Designation:** "Empirical Leaf-Value Clipping and Gaussian Perturbation for Privacy-Utility Analysis"
+
+- **Nominal Epsilon:** $\epsilon$ is strictly a **nominal noise-calibration parameter under fixed-topology assumptions**. It is **not** a valid record-level sensitivity bound or DP guarantee for the released model.
+- **No Formal Record-Level, Model-Level, or Patient-Level DP:** Tree structures, split features, split thresholds, and central preprocessing parameters are derived from private data without sanitization.
+- **Conditional Sensitivity Bound:** $\Delta_2 \le 2 C_{\text{leaf}} \sqrt{L_{\text{total}}}$ applies solely to a fixed-dimension clipped leaf vector under counterfactual fixed public topology.
+- **Parallel Composition Withdrawn:** Due to central `StandardScaler` coupling in `data_processing/preprocess.py`.
+- **No Predetermined F1 Claims:** No speculative utility ranges are stated.
+
+---
+
+## 2. Booster Validation: Actual `.txt` Artifacts & Dynamic Counts
+
+All six Phase 4 client boosters exist as native LightGBM text artifacts (`.txt`). Tree counts and leaf counts **must be computed dynamically** for every artifact at runtime using `booster.dump_model()`.
+
+| `model_artifact` Path | Partition | Client | Trees ($T$) | $L_{\text{total}} = \sum L_t$ | Leaf Std |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| `models/federated/iid/client_0_booster.txt` | IID | 0 | 150 (observed) | **4,650** (observed) | 0.050 |
+| `models/federated/iid/client_1_booster.txt` | IID | 1 | 150 (observed) | **4,650** (observed) | 0.052 |
+| `models/federated/iid/client_2_booster.txt` | IID | 2 | 150 (observed) | **4,650** (observed) | 0.051 |
+| `models/federated/non_iid/client_0_booster.txt` | Non-IID | 0 | TBV | TBV | TBV |
+| `models/federated/non_iid/client_1_booster.txt` | Non-IID | 1 | TBV | TBV | TBV |
+| `models/federated/non_iid/client_2_booster.txt` | Non-IID | 2 | TBV | TBV | TBV |
+
+**Dynamic Rule:** Compute `leaves_per_tree = [count_leaves(t["tree_structure"]) for t in model_dict["tree_info"]]` and `L_total = sum(leaves_per_tree)` separately for every booster, then compute that booster's own $\Delta_2$ and $\sigma^*$. Never assume $L_{\text{total}} = 4{,}650$ or $T \times L$.
+
+---
+
+## 3. Exact Leaf Clipping, CRN Perturbation, Booster Modification & Persistence Procedure
+
+> [!IMPORTANT]
+> **Supported LightGBM API & Full-Tree Preservation:**
+> - **Do NOT** construct modified boosters by editing JSON strings.
+> - **ALWAYS pass `num_iteration=-1`** to `model_to_string(num_iteration=-1)` and `save_model(output_path, num_iteration=-1)` so all trees are preserved even when `best_iteration` is set.
+> - Assert `original.num_trees() == cloned.num_trees() == modified.num_trees() == reloaded.num_trees()`.
+> - **`set_leaf_output()` does NOT perform clipping:** All clamping is performed explicitly by the pure clipping function in `privacy/clipping.py` before calling `set_leaf_output()`.
+
+### Step A: Booster Load & Leaf Extraction via `dump_model()`
+1. Load `.txt` artifact: `original_booster = lgb.Booster(model_file=artifact_path)`.
+2. Record tree count: `T_orig = original_booster.num_trees()`.
+3. Extract dictionary: `model_dict = original_booster.dump_model()`.
+4. Assert `len(model_dict["tree_info"]) == T_orig`.
+5. Traverse `tree_structure` recursively for each tree `tree_id`: collect `(tree_id, leaf_index, leaf_value)` sorted canonically by `(tree_id, leaf_index)`.
+6. Compute per-tree counts `leaves_per_tree` and dynamic total `L_total = sum(leaves_per_tree)`.
+
+### Step B: Pure Leaf Clamping (`clip_leaf_values`)
+1. Implement pure function `clip_leaf_values(values, c_leaf=2.0)`:
+   $$\tilde{v}_l = \max(-C_{\text{leaf}}, \min(C_{\text{leaf}}, v_l)) \quad \forall l \in \{1, \dots, L_{\text{total}}\}$$
+2. Assert $\max_l |\tilde{v}_l| \le C_{\text{leaf}}$. Record clipped count and min/max bounds.
+
+### Step C: Per-Booster Dynamic Sensitivity Calculation
+Compute separately for each booster using its own dynamic `L_total`:
+$$\Delta_2 = 2 \times C_{\text{leaf}} \times \sqrt{L_{\text{total}}}$$
+
+### Step D: Analytical Gaussian Noise Calibration
+For each nominal $\epsilon \in \{1.0, 5.0, 10.0, 50.0\}$ and $\delta = 10^{-5}$:
+1. Solve for $\sigma^*(\Delta_2, \epsilon, \delta)$ via `scipy.optimize.brentq` on Balle & Wang (2018):
+   $$\Phi\!\left(\tfrac{\Delta_2}{2\sigma} - \tfrac{\epsilon\sigma}{\Delta_2}\right) - e^\epsilon\, \Phi\!\left(-\tfrac{\Delta_2}{2\sigma} - \tfrac{\epsilon\sigma}{\Delta_2}\right) = \delta$$
+2. Assert residual $|f(\sigma^*) - \delta| \le 10^{-6}$.
+3. **$\epsilon = \infty$ definition:** Set $\sigma^* = 0.0$ (Tier 2 clipped zero-noise deterministic reference; not a privacy regime).
+
+### Step E: Partition-Specific CRN via `SeedSequence` & `default_rng`
+
+> [!NOTE]
+> **CRN Policy Decision:** IID (`partition_code = 0`) and Non-IID (`partition_code = 1`) use **separate partition-specific CRN streams** because their boosters have distinct data-dependent tree topologies and potentially distinct `L_total` dimensions. CRN pairing operates strictly across $\epsilon \in \{1.0, 5.0, 10.0, 50.0\}$ within each `(partition_type, seed, client_id)`. CRN is an experimental variance-reduction technique only, not a privacy mechanism.
+
+1. Never use global `numpy.random.seed()`.
+2. Map partition type deterministically: `PARTITION_CODE = {"iid": 0, "non_iid": 1}`.
+3. Instantiate generator:
+   ```text
+   entropy = [PARTITION_CODE[partition_type], int(seed), int(client_id)]
+   rng = np.random.default_rng(np.random.SeedSequence(entropy))
+   Z = rng.standard_normal(L_total)
+   ```
+4. Reuse the exact same `Z` for all $\epsilon$ evaluated under `(partition_type, seed, client_id)`:
+   $$\mathbf{\xi}_{\epsilon} = \sigma^*(\epsilon) \cdot \mathbf{Z}, \qquad \mathbf{v}_{\epsilon} = \tilde{\mathbf{v}} + \mathbf{\xi}_{\epsilon}$$
+
+### Step F: Cloning, Leaf Modification & Structural Assertions
+1. Clone preserving all trees:
+   ```text
+   original_model_str = original_booster.model_to_string(num_iteration=-1)
+   modified_booster = lgb.Booster(model_str=original_model_str)
+   assert modified_booster.num_trees() == original_booster.num_trees()
+   ```
+2. Apply clamped or noisy values via `set_leaf_output()`:
+   ```text
+   for (tree_id, leaf_index, new_val) in target_leaves:
+       modified_booster.set_leaf_output(tree_id, leaf_index, float(new_val))
+   ```
+3. Verify in-memory leaf writes via `get_leaf_output()` against the **standardized in-memory tolerance** (`<= 1e-12`).
+4. Strip **only** `"leaf_value"` recursively from every leaf node in `original_booster.dump_model()` and `modified_booster.dump_model()`, and assert exact deep equality of the entire remaining `dump_model()` dictionary.
+
+### Step G: Persistence & Reload Validation
+1. Save modified booster preserving all trees: `modified_booster.save_model(output_path, num_iteration=-1)`.
+2. Reload: `reloaded_booster = lgb.Booster(model_file=output_path)`.
+3. Assert `reloaded_booster.num_trees() == modified_booster.num_trees() == original_booster.num_trees()`.
+4. Verify reloaded leaf outputs and predictions against the **Standardized Serialization Tolerances** (Section 4).
+
+---
+
+## 4. Standardized Numerical Tolerances
+
+All implementation checks and unit tests must enforce these exact, unified tolerances (no ad-hoc or contradictory alternatives):
+
+| Verification Step | Exact Tolerance | Technical Justification |
+|:---|:---:|:---|
+| **In-memory `set_leaf_output()` vs. `get_leaf_output()`** | `abs(actual - target) <= 1e-12` | Direct read/write of IEEE-754 `float64` values inside LightGBM C++ memory without text serialization. |
+| **In-memory modified vs. saved/reloaded leaf outputs** | `abs(reloaded - in_mem) <= 1e-6` | Accounts for decimal floating-point formatting/parsing round-trip in LightGBM `.txt` model files across multi-order leaf scales. |
+| **In-memory modified vs. saved/reloaded predictions (and untouched clone vs. original predictions)** | `max(abs(p_a - p_b)) <= 1e-6` | Binary sigmoid probabilities $p \in [0, 1]$ aggregate tree log-odds; with per-leaf text round-trip precision $\le 10^{-6}$ and logistic derivative bounded by $0.25$, probability drift stays strictly within $10^{-6}$. |
+| **Analytical Gaussian solver CDF residual** | `abs(f(sigma_star) - delta) <= 1e-6` | Root-finding accuracy target for `scipy.optimize.brentq`. |
+| **CRN normalized perturbation reuse (`xi / sigma - Z`)** | `max(abs(xi / sigma - Z)) <= 1e-12` | Exact float64 scalar multiplication/division check confirming reuse of identical `Z` array. |
+| **Phase 4 weight sum & Tier 1 baseline reproduction** | `<= 1e-6` | Exact verification of `ensemble_meta.json` weights and baseline reproduction. |
+
+---
+
+## 5. Verified Phase 4 Preprocessing & Inference Pipeline (Anti-Double-Scaling)
+
+Inspection of `data_processing/preprocess.py` (lines 66–123) and `federated_learning/ensemble.py` (lines 42–113) confirms the **exact** Phase 4 data flow:
+
+1. **Preprocessing Stage (Already Executed in Phase 2):**
+   - `data_processing/preprocess.py` encoded `Flgs` via `LabelEncoder`, fitted `StandardScaler` on `X_train` (13,054 rows), transformed `X_test` via `self.scaler.transform(X_test)`, and wrote **already-scaled feature values** directly to `dataset/processed/test.csv` (verified directly on disk: `Flgs=0.2228...`, `Sport=1.3845...`).
+   - `models/baseline/preprocessor.joblib` stores `scaler`, `flgs_encoder`, and `feature_columns` strictly for *raw* unscaled inference inputs, **not** for `dataset/processed/test.csv`.
+2. **Exact Phase 4 Inference Pipeline (`federated_learning/ensemble.py`):**
+   - Load `df_test = pd.read_csv("dataset/processed/test.csv")` (3,264 rows).
+   - Load exact 31-feature list in order from `dataset/processed/feature_names.json` (`meta["features"]`).
+   - Extract `X_test = df_test[feature_columns].copy()` and `y_test = df_test["Label"].astype(int).copy()`.
+   - **CRITICAL RULE:** **Do NOT transform `X_test` using `models/baseline/preprocessor.joblib`**. `dataset/processed/test.csv` is already scaled; calling `scaler.transform()` on it would cause **accidental double scaling** and corrupt baseline reproduction.
+   - Verify `preprocessor.joblib["feature_columns"] == feature_columns` as a schema cross-check only (read-only).
+   - Load persisted client weights from `models/federated/{iid,non_iid}/ensemble_meta.json`, assert `abs(sum(weights.values()) - 1.0) < 1e-6`.
+   - Compute per-client probabilities $P_k = \text{booster}_k.\text{predict}(X_{\text{test}})$, aggregate $P_{\text{global}} = \sum_{k=0}^{2} w_k P_k$, threshold at `0.5` (`(P_global >= 0.5).astype(int)`).
+   - Verify untouched Tier 1 reproduces `results/metrics/federated_evaluation.json` within `1e-6` before evaluating Tier 2 or Tier 3.
+
+---
+
+## 6. Redesigned Relational Reproducibility Metadata Schema
+
+To avoid representing three distinct client boosters (each with its own dynamic `tree_count`, `leaves_per_tree`, `l_total`, `sensitivity_delta2`, `sigma_star`, and `seed_sequence_entropy`) using singular scalar fields in an ensemble record, `results/metrics/privacy_utility_tradeoff.json` uses **two separate, linked collections**:
+
+### 6.1 `client_records` (One Complete Record Per Client Booster Run)
+Every single client evaluation (standalone or ensemble component) produces one entry containing:
+- `record_id` (`str`, e.g. `"iid_tier3_eps50.0_seed42_client0"`)
+- `client_id` (`int`: `0`, `1`, or `2`)
+- `partition_type` (`"iid"` | `"non_iid"`)
+- `tier` (`"tier1_untouched"` | `"tier2_clipped_zero_noise"` | `"tier3_noisy"`)
+- `model_artifact` (`str`, e.g. `"models/federated/iid/client_0_booster.txt"`)
+- `output_artifact` (`str|null`, e.g. `"models/privacy/iid/client_0_eps50.0_seed42.txt"` or `null` for Tier 1)
+- `tree_count` (`int`, dynamic)
+- `leaves_per_tree` (`list[int]`, dynamic)
+- `l_total` (`int`, `sum(leaves_per_tree)`)
+- `num_iteration_export` (`int`: `-1`)
+- `clipping_threshold` (`float`: `2.0`, or `null` for Tier 1)
+- `clipped_leaf_count` (`int`)
+- `sensitivity_delta2` (`float`, dynamic for this booster)
+- `nominal_epsilon` (`float|str`: `1.0`, `5.0`, `10.0`, `50.0`, or `"inf"`)
+- `sigma_star` (`float`, dynamic for this booster; `0.0` for Tier 1 & Tier 2)
+- `delta` (`float`: `1e-5`)
+- `seed` (`int|null`)
+- `seed_sequence_entropy` (`list[int]|null`, e.g. `[0, 42, 0]`)
+- `test_set_identifier` (`str`: `"dataset/processed/test.csv (N=3264)"`)
+- `preprocessing_mode` (`str`: `"pre_scaled_test_csv_no_retransform"`)
+- `classification_threshold` (`float`: `0.5`)
+- `evaluation_type` (`"stage1a_smoke"` | `"stage1b_feasibility"` | `"stage2_full_sweep"`)
+- `evaluation_unit` (`"client_0_individual"` | `"client_1_individual"` | `"client_2_individual"`)
+- `metrics` (`accuracy`, `attack_precision`, `attack_recall`, `attack_f1`, `macro_f1`, `roc_auc`, `fpr`, `fnr`)
+- `crn_note`, `scope_disclaimer`
+
+### 6.2 `ensemble_records` (Soft-Voting Ensemble Results Referencing Client Records)
+Every ensemble evaluation stores **only** ensemble-level fields and references the three constituent client records by ID — never collapsing three client parameters into one scalar:
+- `ensemble_record_id` (`str`, e.g. `"iid_tier3_eps50.0_seed42_ensemble"`)
+- `partition_type`, `tier`, `nominal_epsilon`, `delta`, `seed`, `evaluation_type`
+- `evaluation_unit` (`"ensemble_iid"` | `"ensemble_non_iid"`)
+- `ensemble_weights_source` (`"models/federated/{iid,non_iid}/ensemble_meta.json"`)
+- `client_weights` (`{"0": w0, "1": w1, "2": w2}`)
+- `client_record_ids` (`list[str]`, length 3 — exact foreign keys into `client_records`)
+- `test_set_identifier`, `preprocessing_mode`, `classification_threshold`
+- `metrics` (`accuracy`, `attack_precision`, `attack_recall`, `attack_f1`, `macro_f1`, `roc_auc`, `fpr`, `fnr`)
+- `crn_note`, `scope_disclaimer`
+
+### 6.3 Example Linked JSON Schema
+```json
+{
+  "client_records": [
+    {
+      "record_id": "iid_tier3_eps50.0_seed42_client0",
+      "client_id": 0,
+      "partition_type": "iid",
+      "tier": "tier3_noisy",
+      "model_artifact": "models/federated/iid/client_0_booster.txt",
+      "output_artifact": "models/privacy/iid/client_0_eps50.0_seed42.txt",
+      "tree_count": 150,
+      "leaves_per_tree": [31, "... (150 entries)"],
+      "l_total": 4650,
+      "num_iteration_export": -1,
+      "clipping_threshold": 2.0,
+      "clipped_leaf_count": 0,
+      "sensitivity_delta2": 272.7636,
+      "nominal_epsilon": 50.0,
+      "sigma_star": 40.85,
+      "delta": 1e-05,
+      "seed": 42,
+      "seed_sequence_entropy": [0, 42, 0],
+      "test_set_identifier": "dataset/processed/test.csv (N=3264)",
+      "preprocessing_mode": "pre_scaled_test_csv_no_retransform",
+      "classification_threshold": 0.5,
+      "evaluation_type": "stage2_full_sweep",
+      "evaluation_unit": "client_0_individual",
+      "metrics": {"accuracy": 0.0, "attack_f1": 0.0}
+    }
+  ],
+  "ensemble_records": [
+    {
+      "ensemble_record_id": "iid_tier3_eps50.0_seed42_ensemble",
+      "partition_type": "iid",
+      "tier": "tier3_noisy",
+      "nominal_epsilon": 50.0,
+      "delta": 1e-05,
+      "seed": 42,
+      "evaluation_type": "stage2_full_sweep",
+      "evaluation_unit": "ensemble_iid",
+      "ensemble_weights_source": "models/federated/iid/ensemble_meta.json",
+      "client_weights": {
+        "0": 0.3333844032480466,
+        "1": 0.33330779837597674,
+        "2": 0.33330779837597674
+      },
+      "client_record_ids": [
+        "iid_tier3_eps50.0_seed42_client0",
+        "iid_tier3_eps50.0_seed42_client1",
+        "iid_tier3_eps50.0_seed42_client2"
+      ],
+      "test_set_identifier": "dataset/processed/test.csv (N=3264)",
+      "preprocessing_mode": "pre_scaled_test_csv_no_retransform",
+      "classification_threshold": 0.5,
+      "metrics": {"accuracy": 0.0, "attack_f1": 0.0}
+    }
+  ]
+}
+```
+
+---
+
+## 7. Staged Feasibility Procedure & Artifact Integrity
+
+- **Stage 1a (One-Seed Smoke Test):** Client 0 (IID), seed `42`, $\epsilon = 50.0$, individual-client diagnostic. Validates full API pipeline, standardized tolerances, and metadata creation.
+- **Stage 1b (Five-Seed Feasibility Test):** Client 0 (IID), seeds `[42, 43, 44, 45, 46]`, $\epsilon = 50.0$. Preliminary mean, std, 95% Student's $t$ CI ($df=4, t=2.776$). **Stop & Report Gate** before Stage 2.
+- **Stage 2 (Full Sweep — Pending Review):** All 6 boosters across IID & Non-IID, 5 seeds via partition-specific `SeedSequence([partition_code, s, k])`, $\epsilon \in \{1.0, 5.0, 10.0, 50.0, \infty\}$, Tier 1 pre-flight reproduction + Tier 2/Tier 3 ensemble & client evaluations. Explicitly notes 5-pair two-sided Wilcoxon $p_{\min} = 0.0625 > 0.05$.
+
+**Strictly Preserved Artifacts:** `models/baseline/*`, `models/federated/{iid,non_iid}/client_{0,1,2}_booster.txt`, `models/federated/{iid,non_iid}/ensemble_meta.json`, `dataset/processed/*`, `results/metrics/federated_evaluation.json`.
+**Phase 5 New Artifacts Only:** `models/privacy/{iid,non_iid}/client_{k}_eps{e}_seed{s}.txt`, `results/metrics/privacy_utility_tradeoff.json`, `results/figures/privacy_utility_tradeoff.png`.
+
+**Stop Condition:** No implementation code will be written or executed until v8/v9 planning documents are explicitly approved.

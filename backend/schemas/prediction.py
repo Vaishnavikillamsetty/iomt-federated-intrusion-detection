@@ -34,19 +34,6 @@ ModelIdLiteral = Literal[
     "ciciomt2024__multiclass__centralized_baseline",
     "ciciomt2024__multiclass__federated_iid",
     "ciciomt2024__multiclass__federated_non_iid",
-    # Federated LightGBM via Flower + SecAgg+ (+ Differential Privacy)
-    "wustl_ehms__fedlgbm_secagg_dp",
-    "wustl_ehms__fedlgbm_secagg",
-    "ecu_ioht__fedlgbm_secagg_dp",
-    "ecu_ioht__fedlgbm_secagg",
-    "ciciomt2024__fedlgbm_secagg_dp",
-    "ciciomt2024__fedlgbm_secagg",
-    "wustl_ehms__multiclass__fedlgbm_secagg_dp",
-    "wustl_ehms__multiclass__fedlgbm_secagg",
-    "ecu_ioht__multiclass__fedlgbm_secagg_dp",
-    "ecu_ioht__multiclass__fedlgbm_secagg",
-    "ciciomt2024__multiclass__fedlgbm_secagg_dp",
-    "ciciomt2024__multiclass__fedlgbm_secagg",
 ]
 LegacyWustlModelIdLiteral = Literal[
     "centralized_baseline",

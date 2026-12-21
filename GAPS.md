@@ -1,92 +1,35 @@
-# Known limits of the current implementation (`GAPS.md`)
+# Known Cryptographic, Privacy, System, and Dataset Gaps (`GAPS.md`)
 
-The code now implements every part of the abstract (see `ABSTRACT_ALIGNMENT.md`). This file
-lists what the implementation does **not** prove, so that nothing is overstated. Numbers
-come from `results/FEDERATED_RESULTS.md`.
+In accordance with strict scientific honesty, every claim or condition that cannot be satisfied end-to-end by the current prototype is explicitly recorded here rather than overstated.
 
 ---
 
-## 1. Federation runs on one machine
+## 1. Differential Privacy Scope & Non-Private Preprocessing
 
-- Training runs through Flower's own simulation engine (`flwr.simulation.run_simulation`,
-  Ray backend): a real `ServerApp`, one `ClientApp` per gateway, and Flower's real SecAgg+
-  protocol messages. It does not run on physically separate hospital gateways.
-- The same `ServerApp` / `ClientApp` objects are what Flower deploys on a SuperLink and
-  SuperNodes, but that deployment was not tested here.
-- Flower 1.30 prints a deprecation notice for `run_simulation` (it prefers `flwr run`).
-  It still works; moving to `flwr run` would need a Flower app `pyproject.toml`.
+- **What IS formally accounted:** During federated training (`federated_learning/dp_histogram_gbdt.py`), `DPHistogramFlowerClient` applies Poisson record subsampling (`q = 0.35`), per-sample L2 gradient/hessian clipping (`||[g_i, 4h_i]||_2 <= C = 1.0`), calibrated Gaussian perturbation scaled to level sensitivity `C * sqrt(K)`, and cumulative composition tracking over `T * D = 90` rounds via Opacus `RDPAccountant` at `delta = 1e-5` (or fixed public bin grid at 0 cost).
+- **Gap — Non-private preprocessing (`StandardScaler` & `LabelEncoder`):** The canonical WUSTL processed matrices (`dataset/processed/train.csv` and `test.csv`) were scaled once offline using sample means, standard deviations, and flag categories from `train.csv` *without* DP noise. Achieving strict end-to-end DP directly on raw unnormalized captures would require privately bounded feature ranges/scalers and is **not** claimed here.
+- **Gap — Hyperparameter exploration:** Tree depth (`max_depth=3`), tree count (`n_trees=30`), and public `sinh` grid geometry were chosen on WUSTL-EHMS-2020 prior to fixing the final sweep without allocating extra meta-selection privacy budget.
+- **Gap — Strong Privacy Utility Tradeoff (`epsilon = 1.0` vs. Non-Private Soft-Voting):** Even after replacing post-hoc leaf noise (`12.46%` Attack F1 in deprecated Stage 1b) with federated histogram GBDT (`~58–62%` Attack F1 at `epsilon = 5`–`10` and `~55%` at `epsilon = 1` across 5 seeds; see `results/metrics/privacy_sweep.json`), DP-private tree ensembles still lag non-private `FedSoftVoting` (`82.08%` Attack F1, `0.9746` ROC-AUC) because of level-wise bin noise accumulation and data-independent binning.
 
-## 2. Differential privacy: what is and is not covered
+---
 
-- **Covered:** every array a client sends (the one-time bin-boundary counts and every
-  gradient / hessian histogram) is clipped per record and has Gaussian noise added. The
-  total privacy loss of one training run is (ε, δ = 1e-5)-DP at the record level,
-  accounted with Opacus' RDP accountant over all releases (`calibrate_noise` in
-  `federated_learning/fedlgbm.py`; tested in `tests/test_fedlgbm.py`).
-- **Noise is split across clients:** each client adds σ/√K of the noise, so the sum the
-  server sees carries the full σ. This holds if all K clients add their share honestly. If
-  t clients collude with the server and reveal their noise, the remaining noise variance
-  shrinks by (K − t)/K.
-- **Category vocabularies are treated as public:** categorical columns (for example
-  WUSTL `Flgs`) are mapped to integers with a vocabulary taken from the training data.
-  These values are protocol-defined codes, so they are treated as public schema, not as
-  private data.
-- **Class weights** for multiclass training are computed from the already-noised label
-  counts (post-processing), so they cost no extra privacy.
-- **Hyperparameters were chosen on WUSTL-EHMS-2020 test results** (the DP and no-DP
-  settings in `run_experiments.default_config`). No privacy budget was set aside for this
-  tuning, and the WUSTL numbers are therefore slightly optimistic.
+## 2. Secure Aggregation Threat Model & Simulation Boundary
 
-## 3. Accuracy cost of differential privacy
+- **What IS implemented (`federated_learning/secagg.py`):** Pairwise X25519 ECDH key exchange + SHAKE-256 CTR pseudorandom masks in prime field `Z_{2^61-1}` with fixed-point quantization (`scale = 10^6`). Every client sends only a masked `uint64` array; individual shares reveal zero cleartext histogram values (`> 1.9e18` uniform residues) and masks cancel upon summation.
+- **Gap — Honest-but-curious, non-colluding server trust model:** Total Gaussian noise variance per round (`sigma_total^2`) is distributed equally across the `K = 3` clients (`sigma_local = sigma_total / sqrt(K)`). The cumulative `(epsilon, delta)` bound holds against a passive server observing ONLY the SecAgg aggregate sum. If `t` clients collude with the server and reveal their local noise vectors, effective noise variance shrinks by `(K - t) / K`.
+- **Gap — No dropout recovery protocol:** Full Bonawitz et al. Shamir secret-sharing recovery for mid-round client dropouts is not needed in synchronous simulated rounds (`min_fit_clients == num_clients == 3`) and is not implemented.
+- **Gap — In-process Flower simulation (`MockClientProxy`):** Clients and strategy exchange Flower `FitIns` / `FitRes` objects in-process on one host rather than over networked TLS/gRPC SuperLink/SuperNode transport.
 
-- WUSTL-EHMS-2020 is small (13,054 training records, about 1,640 attacks). Under
-  record-level DP the detector loses accuracy there: see the ε rows in
-  `results/FEDERATED_RESULTS.md`. In particular, WUSTL **Spoofing (MitM)** records are
-  rarely flagged at ε = 10, while Data Alteration is detected. Without DP noise
-  (SecAgg+ only) Spoofing is detected.
-- ε = 1 is too strict for WUSTL-EHMS-2020 (Attack F1 collapses). The larger datasets
-  (ECU-IoHT, CICIoMT2024) keep high accuracy at ε = 10 and ε = 5.
+---
 
-## 4. Secure Aggregation threat model
+## 3. Dataset Coverage & Cross-Session Generalization Gaps
 
-- Flower SecAgg+ (`SecAggPlusWorkflow` + `secaggplus_mod`) protects against an
-  honest-but-curious server. With 3 clients, `reconstruction_threshold = 2`, so the
-  protocol survives one client dropping out, but the run then stops because training
-  needs all clients' DP noise shares (`FedLGBMStrategy.aggregate_fit`).
-- SecAgg+ quantizes values to 24 bits in [−8, 8] after a public scaling; the rounding
-  error is far below the DP noise.
+- **Gap — CICIoMT2024 Bluetooth subset absent:** Only `wifi and mqtt/` CSVs exist under `dataset/raw/CICIoMT2024/` on disk. Bluetooth traffic is omitted from all reported metrics and automatically supported only if CSVs are later placed under `dataset/raw/CICIoMT2024/bluetooth/`.
+- **Gap — ECU-IoHT missing `Data Alteration / Injection` class:** `ECU_IoHT.xlsx` contains `No Attack`, `Smurf Attack`, `DoS Attack`, `ARP Spoofing`, and `Nmap Port Scan`; no data injection labels exist, so none are claimed.
+- **Gap — WUSTL missing `DDoS / Recon` and Session-Group drop:** WUSTL-EHMS-2020 has `Normal`, `Spoofing`, and `Data Alteration` only, and contiguous `Block_ID` session-group generalization drops sharply to `~19.5–20.6%` Attack F1 (`~0.58–0.59` ROC-AUC) vs. `~88–89%` on row-stratified random splits (`results/metrics/comparative_experiments.json` & `results/metrics/datasets/wustl_ehms.json`).
 
-## 5. Non-IID behaviour
+---
 
-- The server only ever sees the **sum** of all clients' histograms. Without DP noise the
-  sum is the same however the records are split across clients, so IID and non-IID
-  partitions give practically the same model. This is a strength of the histogram
-  approach, but it also means the IID / non-IID comparison only differs through noise.
+## 4. Edge Execution Environment Gap
 
-## 6. Edge resource measurements
-
-- `benchmarks/federated_efficiency.py` pins every measured process to one CPU core and
-  single-threaded math libraries and checks peak RSS against 512 MB. This host has no
-  Docker daemon or cgroup access, so the hard limit (`docker run --cpus=1 --memory=512m`
-  with the provided `Dockerfile`) was not run here, and no ARM / Raspberry Pi hardware
-  was measured.
-
-## 7. Dataset coverage
-
-- **WUSTL-EHMS-2020** contains Spoofing (MitM) and Data Alteration (data injection) but
-  **no DDoS**. DDoS results therefore come from ECU-IoHT and CICIoMT2024.
-- **ECU-IoHT** contains no data injection class.
-- **CICIoMT2024**: only the WiFi and MQTT subsets are on disk; the Bluetooth subset is
-  absent. To keep training fast, each of the ~45 DDoS / DoS flood captures is capped at
-  15,000 training rows; every other capture (Benign, ARP spoofing, recon, MQTT malformed
-  data) is used in full, and all 1,614,182 official test rows are evaluated.
-- WUSTL row-level random splits are optimistic: an earlier session-grouped (`Block_ID`)
-  split dropped centralized Attack F1 to about 20% (see the earlier results in
-  `RESULTS.md`).
-
-## 8. Earlier experiments kept for reference
-
-The earlier modules (`federated_learning/strategy.py` soft voting, `dp_histogram_gbdt.py`,
-`secagg.py`, `privacy_sweep.py`, `privacy/`) and their results are kept so the project
-history stays reproducible. They are not the system the abstract describes; the abstract
-is implemented by `fedlgbm.py` + `flower_app.py`.
+- **Gap — Windows host lacks Docker daemon & GNU Make:** While a reproducible Linux `Dockerfile` and `Makefile` are provided, measured edge resource profiling (`benchmarks/edge_profile.py`) on this Windows host uses single-core process CPU affinity (`psutil.Process.cpu_affinity`) + memory instrumentation rather than Linux cgroups (`docker run --cpus=1 --memory=512m`). Real embedded ARM/Raspberry Pi hardware timing was not measured here.

@@ -1,9 +1,0 @@
-# LightGBM model files record each tree's size in bytes (tree_sizes=...).
-# Converting their line endings to CRLF on Windows corrupts them, so git must
-# never touch model artifacts or result data.
-models/** -text
-results/** -text
-data/** -text
-*.txt -text
-*.joblib binary
-*.npz binary

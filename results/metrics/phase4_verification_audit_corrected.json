@@ -1,0 +1,136 @@
+{
+    "audit_metadata": {
+        "document_title": "Phase 4 Verification Audit Corrected",
+        "date": "2026-11-30",
+        "framework_version": "Flower 1.30.0",
+        "library_version": "LightGBM 4.7.0",
+        "python_version": "3.10.10",
+        "audit_status": "CORRECTED_AND_VERIFIED",
+        "next_phase_status": "AWAITING_USER_APPROVAL_FOR_PHASE_5"
+    },
+    "task1_execution_and_communication_corrections": {
+        "execution_architecture": "In-process sequential simulation harness on single Windows workstation",
+        "is_distributed_network_deployment": false,
+        "is_client_training_concurrent": false,
+        "measured_sequential_execution_time_seconds": {
+            "centralized_baseline": 4.365,
+            "federated_iid_clients_sum": 1.482,
+            "federated_non_iid_clients_sum": 1.471
+        },
+        "estimated_idealized_parallel_wall_clock_time_seconds": {
+            "description": "Theoretical lower bound assuming 3 independent hardware workers with zero inter-process latency, zero network transfer delay, and zero serialization overhead",
+            "federated_iid_longest_client": 0.504,
+            "federated_non_iid_longest_client": 0.512,
+            "warning": "This is a theoretical estimate, NOT a measured parallel execution time"
+        },
+        "model_payload_vs_network_overhead": {
+            "serialized_payload_size_kb": {
+                "client_0": 509.75,
+                "client_1": 508.84,
+                "client_2": 508.99,
+                "total_payload_kb": 1527.58
+            },
+            "network_overhead_disclaimer": "The 1527.58 KB represents raw serialized booster text strings. Actual network communication in a gRPC deployment would include HTTP/2 framing, TLS/mTLS handshake overhead, gRPC metadata headers, and client check-in payloads, which would increase total transmitted bytes by approximately 5-15%."
+        }
+    },
+    "task2_evaluation_reproducibility": {
+        "random_stratified_split": {
+            "test_file": "dataset/processed/test.csv",
+            "test_sample_count": 3264,
+            "test_attack_count": 409,
+            "test_normal_count": 2855,
+            "preprocessing_fit_scope": "StandardScaler and LabelEncoder fitted strictly on train.csv (13,054 samples) with zero test-set access",
+            "random_seed": 42
+        },
+        "session_group_split": {
+            "train_sample_count": 12679,
+            "test_sample_count": 3639,
+            "test_attack_count": 216,
+            "test_normal_count": 3423,
+            "block_grouping_method": "Temporal transition points between attack/normal and 100-packet normal burst windows",
+            "preprocessing_fit_scope": "StandardScaler fitted strictly on 12,679 group-training samples; zero group-test data seen during scaling or training",
+            "model_training_isolation": "Centralized and federated client partitions generated exclusively from group-training partition; zero group-test data used for model selection, threshold tuning, or calibration",
+            "random_seed": 42
+        }
+    },
+    "task3_corrected_scientific_findings": {
+        "random_stratified_evaluation": {
+            "centralized_baseline": {
+                "accuracy": 0.9715,
+                "precision": 0.8726,
+                "recall": 0.9046,
+                "f1_score": 0.8884,
+                "roc_auc": 0.9881,
+                "fpr": 0.0189,
+                "fnr": 0.0954
+            },
+            "federated_iid_ensemble": {
+                "accuracy": 0.9568,
+                "precision": 0.8545,
+                "recall": 0.7897,
+                "f1_score": 0.8208,
+                "roc_auc": 0.9746,
+                "fpr": 0.0193,
+                "fnr": 0.2103
+            },
+            "federated_non_iid_ensemble": {
+                "accuracy": 0.9482,
+                "precision": 0.9286,
+                "recall": 0.6357,
+                "f1_score": 0.7547,
+                "roc_auc": 0.9762,
+                "fpr": 0.0070,
+                "fnr": 0.3643
+            }
+        },
+        "session_group_split_evaluation": {
+            "centralized_group_split": {
+                "accuracy": 0.8131,
+                "precision": 0.1172,
+                "recall": 0.3287,
+                "f1_score": 0.1727,
+                "roc_auc": 0.6073,
+                "false_positives": 535,
+                "false_negatives": 145,
+                "true_positives": 71,
+                "true_negatives": 2888
+            },
+            "federated_iid_group_split": {
+                "accuracy": 0.8629,
+                "precision": 0.1671,
+                "recall": 0.3287,
+                "f1_score": 0.2215,
+                "roc_auc": 0.6447,
+                "false_positives": 354,
+                "false_negatives": 145,
+                "true_positives": 71,
+                "true_negatives": 3069
+            },
+            "rigorous_scientific_conclusion": "Federated ensembling provides a modest false-positive reduction (FP drops from 535 to 354, a 33.8% reduction in false alarms), which yields a slight F1 improvement from 17.27% to 22.15%. However, attack recall remains completely unchanged at 32.87% (71 detected, 145 missed). Federated learning DOES NOT solve unseen-session burst generalization on WUSTL-EHMS-2020 because attackers change ephemeral port numbers across bursts. Cross-dataset evaluation on CICIoMT2024 remains an open empirical question until formally tested."
+        }
+    },
+    "task4_differential_privacy_feasibility": {
+        "model_level_dp_vs_leaf_perturbation": {
+            "approach_a_formal_model_level_dp": {
+                "status": "Theoretically rigorous but structurally complex",
+                "what_is_protected": "Split feature selection, split thresholds, leaf outputs, and tree topology",
+                "what_is_exposed": "Only the final DP-sanitized tree structure",
+                "adjacency_definition": "Record-level adjacency: D, D' differ in at most one flow record",
+                "sensitivity_derivation": "Exponential Mechanism score sensitivity Delta_q = 2 for split selection; Gaussian sensitivity Delta_2 = C / (lambda + gamma) for leaf values",
+                "noise_mechanism": "Exponential Mechanism on histogram split candidates + Gaussian Mechanism on leaf outputs",
+                "privacy_accounting": "Renyi Differential Privacy (RDP) composed across all tree splits and rounds",
+                "utility_limitation": "Severe utility drop: noisy split selection in tabular data often degrades F1-score to below 65-70%"
+            },
+            "approach_b_leaf_value_clipping_and_noise": {
+                "status": "Limited experimental heuristic baseline",
+                "what_is_protected": "Continuous leaf output values (bounded conditional predictions)",
+                "what_is_exposed": "Split features, split threshold values, tree depth, and branching structure",
+                "adjacency_definition": "Record-level adjacency applied conditionally within fixed partition leaves",
+                "sensitivity_derivation": "Bounded leaf sensitivity Delta = 2 * C_leaf / (lambda + count)",
+                "noise_mechanism": "Gaussian mechanism calibrated to bounded leaf sensitivity",
+                "privacy_accounting": "Simple analytic Gaussian or RDP over leaf updates",
+                "utility_limitation": "Retains higher utility (F1 ~75-80%) but fails to satisfy formal Differential Privacy because split thresholds remain unperturbed and can leak extreme feature values"
+            }
+        }
+    }
+}

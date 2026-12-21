@@ -24,7 +24,7 @@ router = APIRouter(tags=["Metrics"])
         403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
         503: {"model": ErrorResponse, "description": "Metrics artifacts unavailable"},
     },
-    summary="Saved results of the earlier WUSTL-EHMS-2020 experiments",
+    summary="Read-only historical Phase 3, 4, and 5 experimental metrics overview",
 )
 async def get_metrics_overview(request: Request):
     """Returns consolidated read-only experimental metrics from archived JSON files."""
@@ -166,26 +166,3 @@ async def get_metrics_edge(request: Request):
         ) from exc
 
     return EdgeProfileResponse(success=True, **edge)
-
-
-@router.get(
-    "/metrics/federated",
-    dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
-    responses={
-        401: {"model": ErrorResponse, "description": "Authentication required"},
-        403: {"model": ErrorResponse, "description": "Insufficient role permissions"},
-        503: {"model": ErrorResponse, "description": "Federated LightGBM results unavailable"},
-    },
-    summary="Read-only federated LightGBM (Flower + SecAgg+ + DP) results and edge benchmark",
-)
-async def get_metrics_federated(request: Request):
-    """Returns every dataset / task / partition / epsilon run plus the edge efficiency benchmark."""
-    metrics_service = getattr(request.app.state, "metrics_service", None)
-    if metrics_service is None:
-        detail = getattr(request.app.state, "metrics_load_error", "Metrics service unavailable.")
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail)
-    try:
-        payload = await run_in_threadpool(metrics_service.get_federated_lightgbm)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    return {"success": True, **payload}

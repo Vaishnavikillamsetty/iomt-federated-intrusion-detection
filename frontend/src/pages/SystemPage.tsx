@@ -5,8 +5,6 @@ import type { HealthResponse, SystemMonitoringResponse } from "../api/types";
 import { LineChart, type LinePoint } from "../components/charts/LineChart";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ScopeBanner } from "../components/ScopeBanner";
-import { PageGuide } from "../components/PageGuide";
-import { CODE_MAP } from "../content/projectInfo";
 
 interface SystemPageProps {
   health?: HealthResponse | null;
@@ -99,15 +97,6 @@ export function SystemPage({
 
   return (
     <>
-      <PageGuide
-        summary="This page checks that the backend server is healthy: which models it has loaded, and how much CPU and memory the computer running it is using. It measures the laptop or server running the backend, not the medical devices."
-        points={[
-          "Green “healthy” means every trained model file was found and loaded.",
-          "CPU and RAM numbers are read live from the operating system every few seconds while this page is open.",
-          "Only the Admin role can open this page. The login uses roles (admin, analyst, viewer) and signed tokens (JWT).",
-        ]}
-        code={CODE_MAP.system}
-      />
       <ScopeBanner
         text={
           sysData?.note ??
@@ -136,7 +125,7 @@ export function SystemPage({
         <div className="card-header-row">
           <h2 className="section-title" style={{ margin: 0 }}>
             <Server size={18} className="brand-accent" aria-hidden="true" />
-            Backend health and loaded models
+            Backend Health &amp; Loaded Models
           </h2>
           {healthData?.models_loaded ? (
             <span className="badge badge-normal">
@@ -163,18 +152,18 @@ export function SystemPage({
       <div className="grid-kpi">
         <div className="card">
           <div className="card-header-row">
-            <p className="kpi-label">CPU in use</p>
+            <p className="kpi-label">Host CPU Utilization</p>
             <Cpu size={16} className="brand-accent" aria-hidden="true" />
           </div>
           <p className="kpi-value mono">
             {sysData ? `${sysData.cpu_usage_percent.toFixed(1)}%` : "N/A"}
           </p>
-          <p className="muted-text">Of the computer running the backend</p>
+          <p className="muted-text">Host OS CPU measurement</p>
         </div>
 
         <div className="card">
           <div className="card-header-row">
-            <p className="kpi-label">Memory (RAM) in use</p>
+            <p className="kpi-label">Host RAM Utilization</p>
             <HardDrive size={16} className="brand-accent" aria-hidden="true" />
           </div>
           <p className="kpi-value mono">
@@ -189,18 +178,18 @@ export function SystemPage({
 
         <div className="card">
           <div className="card-header-row">
-            <p className="kpi-label">Memory (RAM) free</p>
+            <p className="kpi-label">Host RAM Available</p>
             <HardDrive size={16} className="brand-accent" aria-hidden="true" />
           </div>
           <p className="kpi-value mono">
             {sysData ? `${sysData.ram_available_mb.toFixed(0)} MB` : "N/A"}
           </p>
-          <p className="muted-text">Still available on this computer</p>
+          <p className="muted-text">Free application-host memory</p>
         </div>
 
         <div className="card">
           <div className="card-header-row">
-            <p className="kpi-label">Backend running for</p>
+            <p className="kpi-label">Backend Uptime</p>
             <Server size={16} className="brand-accent" aria-hidden="true" />
           </div>
           <p className="kpi-value mono">
@@ -233,25 +222,26 @@ export function SystemPage({
       </div>
 
       <section className="card">
-        <h2 className="section-title">Security and limits</h2>
+        <h2 className="section-title">Deployment &amp; Security Scope</h2>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           <li>
-            <strong>What is measured:</strong> CPU and memory of the computer running the backend
-            (FastAPI), not the medical devices.
+            <strong>Host Telemetry Disclaimer:</strong> CPU and memory metrics reflect the
+            application host running FastAPI, not physical IoMT medical hardware.
           </li>
           <li>
-            <strong>Login and roles (JWT and RBAC):</strong> every page needs a signed login token (<span className="mono">/auth/login</span>,{" "}
+            <strong>Implemented JWT &amp; RBAC Controls:</strong> All operational endpoints require
+            HS256 Bearer authentication (<span className="mono">/auth/login</span>,{" "}
             <span className="mono">/auth/me</span>). System telemetry and replay control require{" "}
             <span className="mono">admin</span>; prediction inference permits{" "}
             <span className="mono">admin</span> and <span className="mono">analyst</span>;{" "}
             <span className="mono">viewer</span> is strictly read-only.
           </li>
           <li>
-            <strong>Browser check (CORS):</strong> only this website may call the backend from a browser.
-            This is extra to the login, not a replacement.
+            <strong>CORS Notice:</strong> Browser origin restriction complements but never replaces
+            JWT authentication.
           </li>
           <li>
-            <strong>Before using it in a real hospital:</strong> Enforce HTTPS/TLS termination with
+            <strong>Production Launch Prerequisites:</strong> Enforce HTTPS/TLS termination with
             HSTS, configure <span className="mono">IOMT_ENV=production</span> with a 32+ char{" "}
             <span className="mono">IOMT_JWT_SECRET</span> and{" "}
             <span className="mono">IOMT_USERS_JSON</span> (disabling demo auth), enforce per-IP

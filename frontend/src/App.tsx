@@ -10,7 +10,6 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { PredictPage } from "./pages/PredictPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { ReplayPage } from "./pages/ReplayPage";
-import { ResultsPage } from "./pages/ResultsPage";
 import { SystemPage } from "./pages/SystemPage";
 
 export interface AppProps {
@@ -22,7 +21,6 @@ const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
   "/replay": ["admin", "analyst", "viewer"],
   "/predict": ["admin", "analyst"],
   "/privacy": ["admin", "analyst", "viewer"],
-  "/results": ["admin", "analyst", "viewer"],
   "/system": ["admin"],
 };
 
@@ -96,7 +94,7 @@ function AppContent() {
       return;
     }
 
-    const knownRoutes = ["/overview", "/replay", "/predict", "/privacy", "/results", "/system", "/access-denied"];
+    const knownRoutes = ["/overview", "/replay", "/predict", "/privacy", "/system", "/access-denied"];
     if (!knownRoutes.includes(pathname)) {
       navigate("/overview", { replace: true });
     }
@@ -111,7 +109,7 @@ function AppContent() {
         style={{ alignItems: "center", justifyContent: "center" }}
       >
         <div className="card" style={{ maxWidth: 380, textAlign: "center" }}>
-          <h1 className="page-title">IoMT Intrusion Detection System</h1>
+          <h1 className="page-title">IoMT SOC</h1>
           <p className="muted-text">Verifying authenticated session...</p>
         </div>
       </div>
@@ -132,7 +130,7 @@ function AppContent() {
   const effectivePath =
     pathname === "/" || pathname === "/login"
       ? "/overview"
-      : ["/overview", "/replay", "/predict", "/privacy", "/results", "/system", "/access-denied"].includes(pathname)
+      : ["/overview", "/replay", "/predict", "/privacy", "/system", "/access-denied"].includes(pathname)
       ? pathname
       : "/overview";
 
@@ -149,7 +147,7 @@ function AppContent() {
     const allowedRoles = ROUTE_ALLOWED_ROLES[effectivePath];
     if (allowedRoles && !allowedRoles.includes(validRole)) {
       const requiredLabel =
-        effectivePath === "/system" ? "Administrator (admin)" : "Admin or Analyst";
+        effectivePath === "/system" ? "Administrator (admin)" : "Admin or SOC Analyst";
       return (
         <AccessDeniedPage
           attemptedPath={effectivePath}
@@ -165,15 +163,6 @@ function AppContent() {
         return <PredictPage />;
       case "/privacy":
         return <PrivacyPage />;
-      case "/results":
-        return (
-          <ResultsPage
-            health={health}
-            healthError={healthError}
-            healthChecking={healthChecking}
-            onRetryHealth={checkHealth}
-          />
-        );
       case "/system":
         return <SystemPage health={health} healthError={healthError} />;
       case "/overview":

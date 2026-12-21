@@ -13,8 +13,7 @@ import type {
 import { DonutChart } from "../components/charts/DonutChart";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { MetricComparisonChart } from "../components/MetricComparisonChart";
-import { PageGuide } from "../components/PageGuide";
-import { CODE_MAP } from "../content/projectInfo";
+import { ScopeBanner } from "../components/ScopeBanner";
 
 type FeatureObject = Record<string, string | number>;
 
@@ -122,34 +121,33 @@ const SAMPLE_RAW_NORMAL: FeatureObject = {
   ST: 0.0,
 };
 
-// Row 106 of wustl-ehms-2020_with_attacks_categories.csv (Attack Category: Data Alteration).
 const SAMPLE_RAW_ATTACK: FeatureObject = {
   Flgs: "M",
-  Sport: "58391",
+  Sport: "58388",
   SrcBytes: 496,
   DstBytes: 186,
-  SrcLoad: 20074.0,
-  DstLoad: 6691.0,
-  SIntPkt: 49.416,
-  DIntPkt: 44.197,
+  SrcLoad: 21394.0,
+  DstLoad: 7131.0,
+  SIntPkt: 46.368,
+  DIntPkt: 41.8805,
   SIntPktAct: 0.0,
-  SrcJitter: 10.082495,
-  DstJitter: 44.191,
+  SrcJitter: 6.425858,
+  DstJitter: 41.7855,
   sMaxPktSz: 310,
   dMaxPktSz: 66,
   sMinPktSz: 60,
-  Dur: 0.148248,
+  Dur: 0.139104,
   TotPkts: 7,
   TotBytes: 682,
-  Load: 26766.0,
+  Load: 28525.0,
   Loss: 0,
   pLoss: 0.0,
   pSrcLoss: 0.0,
   pDstLoss: 0.0,
-  Rate: 40.473,
-  Temp: 28.3,
-  SpO2: 98,
-  Pulse_Rate: 84,
+  Rate: 43.133,
+  Temp: 28.9,
+  SpO2: 97,
+  Pulse_Rate: 83,
   SYS: 138,
   DIA: 78,
   Heart_rate: 90,
@@ -168,17 +166,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-type ModelVariant =
-  | "centralized_baseline"
-  | "federated_iid"
-  | "federated_non_iid"
-  | "fedlgbm_secagg_dp"
-  | "fedlgbm_secagg";
-
-// Federated LightGBM (Flower + SecAgg+ / DP) models read raw feature values, not scaled ones.
-function isRawFeatureVariant(variant: ModelVariant): boolean {
-  return variant === "fedlgbm_secagg_dp" || variant === "fedlgbm_secagg";
-}
+type ModelVariant = "centralized_baseline" | "federated_iid" | "federated_non_iid";
 
 const DATASET_LABELS: Record<DatasetId, string> = {
   wustl_ehms: "WUSTL-EHMS-2020 (31 features)",
@@ -193,7 +181,7 @@ const DATASET_FEATURE_COUNTS: Record<DatasetId, number> = {
 };
 
 function resolveBackendModelId(dataset: DatasetId, task: TaskType, variant: ModelVariant): ModelId {
-  if (dataset === "wustl_ehms" && task === "binary" && !isRawFeatureVariant(variant)) {
+  if (dataset === "wustl_ehms" && task === "binary") {
     return variant;
   }
   return task === "binary" ? `${dataset}__${variant}` : `${dataset}__multiclass__${variant}`;
@@ -202,9 +190,8 @@ function resolveBackendModelId(dataset: DatasetId, task: TaskType, variant: Mode
 export function PredictPage() {
   const [datasetId, setDatasetId] = useState<DatasetId>("wustl_ehms");
   const [taskType, setTaskType] = useState<TaskType>("binary");
-  // Default to the main model of the project: federated LightGBM with SecAgg+ and DP (reads raw values).
-  const [modelVariant, setModelVariant] = useState<ModelVariant>("fedlgbm_secagg_dp");
-  const [inputMode, setInputMode] = useState<InputMode>("raw_wustl");
+  const [modelVariant, setModelVariant] = useState<ModelVariant>("federated_iid");
+  const [inputMode, setInputMode] = useState<InputMode>("prescaled_processed");
   const [isBatch, setIsBatch] = useState(false);
   const [rawJson, setRawJson] = useState("");
   const [datasetsMeta, setDatasetsMeta] = useState<MultiDatasetMetricsResponse | null>(null);
@@ -407,17 +394,7 @@ export function PredictPage() {
 
   return (
     <>
-      <PageGuide
-        summary="Use this page to test the trained models by hand. You give the backend one network record (or a small batch), and it tells you whether the model thinks it is normal or an attack, and how sure it is."
-        points={[
-          "1. Pick the dataset. Each dataset has its own features: WUSTL-EHMS-2020 has 31, ECU-IoHT has 14, CICIoMT2024 has 45.",
-          "2. Pick Binary (attack or normal) or Multiclass (which attack type).",
-          "3. Pick the model. The first one is the main model of the project (federated LightGBM with SecAgg+ and DP, ε = 10).",
-          "4. Press “Load Sample Attack Record” or “Load Sample Normal Record” to fill in a real record from the dataset, then press Submit.",
-          "Input format: “raw values” means the numbers as they are in the dataset file. “already scaled” means the numbers were standardised first (only for the earlier models).",
-        ]}
-        code={CODE_MAP.predict}
-      />
+      <ScopeBanner text="Prediction Lab sends explicit single or batch feature payloads to the FastAPI backend with strict per-dataset schema validation (WUSTL-EHMS-2020: 31, ECU-IoHT: 14, CICIoMT2024: 45). Backend Pydantic validation is authoritative." />
 
       {error && <ErrorBanner title="Prediction Validation / API Error" message={error} />}
 
@@ -427,10 +404,10 @@ export function PredictPage() {
           <div className="card-header-row">
             <h2 className="section-title" style={{ margin: 0 }}>
               <Terminal size={16} aria-hidden="true" />
-              Send a record to the model
+              Run Inference (POST /predict or POST /predict/batch)
             </h2>
             <span className="muted-text mono">
-              {activeFeatureCount} features, model id: {modelId}
+              {activeFeatureCount} {datasetId} features ({modelId})
             </span>
           </div>
 
@@ -488,46 +465,36 @@ export function PredictPage() {
                   value={taskType}
                   onChange={(e) => setTaskType(e.target.value as TaskType)}
                 >
-                  <option value="binary">Binary (normal or attack)</option>
-                  <option value="multiclass">Multiclass (which attack type)</option>
+                  <option value="binary">Binary (Normal vs Attack)</option>
+                  <option value="multiclass">Multi-Class Attack Families</option>
                 </select>
               </div>
 
               <div className="field">
-                <label htmlFor="pred-model">Model</label>
+                <label htmlFor="pred-model">Authoritative Model</label>
                 <select
                   id="pred-model"
                   value={modelVariant}
-                  onChange={(e) => {
-                    const next = e.target.value as ModelVariant;
-                    setModelVariant(next);
-                    if (isRawFeatureVariant(next) && inputMode === "prescaled_processed") {
-                      handleInputModeChange(datasetId === "wustl_ehms" ? "raw_wustl" : "raw_dataset");
-                    }
-                  }}
+                  onChange={(e) => setModelVariant(e.target.value as ModelVariant)}
                 >
-                  <option value="fedlgbm_secagg_dp">Federated LightGBM, SecAgg+ and DP ε = 10 (main)</option>
-                  <option value="fedlgbm_secagg">Federated LightGBM, SecAgg+ only (no DP)</option>
-                  <option value="centralized_baseline">Centralized LightGBM (reference)</option>
-                  <option value="federated_iid">Earlier one-round voting, IID split</option>
-                  <option value="federated_non_iid">Earlier one-round voting, Non-IID split</option>
+                  <option value="centralized_baseline">centralized_baseline</option>
+                  <option value="federated_iid">federated_iid</option>
+                  <option value="federated_non_iid">federated_non_iid</option>
                 </select>
               </div>
 
               <div className="field">
-                <label htmlFor="pred-mode">Input format</label>
+                <label htmlFor="pred-mode">Explicit Input Mode</label>
                 <select
                   id="pred-mode"
                   value={inputMode}
                   onChange={(e) => handleInputModeChange(e.target.value as InputMode)}
                 >
-                  {!isRawFeatureVariant(modelVariant) ? (
-                    <option value="prescaled_processed">Already scaled numbers</option>
-                  ) : null}
+                  <option value="prescaled_processed">prescaled_processed</option>
                   {datasetId === "wustl_ehms" ? (
-                    <option value="raw_wustl">Raw values from the WUSTL file</option>
+                    <option value="raw_wustl">raw_wustl</option>
                   ) : (
-                    <option value="raw_dataset">Raw values from the dataset file</option>
+                    <option value="raw_dataset">raw_dataset</option>
                   )}
                 </select>
               </div>
@@ -539,8 +506,8 @@ export function PredictPage() {
                   value={isBatch ? "batch" : "single"}
                   onChange={(e) => handleRequestModeChange(e.target.value === "batch")}
                 >
-                  <option value="single">One record</option>
-                  <option value="batch">Batch (up to 500 records)</option>
+                  <option value="single">Single Record (POST /predict)</option>
+                  <option value="batch">Batch (POST /predict/batch, max 500)</option>
                 </select>
               </div>
             </div>
@@ -583,7 +550,7 @@ export function PredictPage() {
                 ? "Single Prediction Result"
                 : batchResult
                 ? "Batch Inference Inspector"
-                : "Result"}
+                : "Response Inspector"}
             </h2>
             {singleResult && (
               <span
@@ -604,8 +571,8 @@ export function PredictPage() {
           {!singleResult && !batchResult && (
             <div className="banner banner-info" role="status">
               <span>
-                Load a sample record (or paste your own), then press Submit Prediction. The answer, the attack
-                probability and the full reply from the backend will show here.
+                Load a sample telemetry vector or paste a 31-feature JSON payload and submit to inspect
+                detector probabilities, federated client soft-votes, and raw response JSON.
               </span>
             </div>
           )}
@@ -624,13 +591,13 @@ export function PredictPage() {
                   <p className="kpi-value mono">{singleResult.attack_probability.toFixed(6)}</p>
                 </div>
                 <div>
-                  <p className="kpi-label">Time taken</p>
+                  <p className="kpi-label">Inference Latency</p>
                   <p className="kpi-value mono">
                     {singleResult.inference_latency_ms.toFixed(3)} ms
                   </p>
                 </div>
                 <div>
-                  <p className="kpi-label">Alert if probability above</p>
+                  <p className="kpi-label">Decision Threshold</p>
                   <p className="kpi-value mono">0.50</p>
                 </div>
               </div>
@@ -665,7 +632,7 @@ export function PredictPage() {
 
               <div>
                 <p className="kpi-label" style={{ marginBottom: 8 }}>
-                  What each gateway model said (earlier one-round voting models only)
+                  Federated Client Probability Breakdown
                 </p>
                 {singleResult.client_probabilities ? (
                   <div className="grid-3">
@@ -698,10 +665,7 @@ export function PredictPage() {
                     })}
                   </div>
                 ) : (
-                  <p className="muted-text">
-                    Not shown: this model is one shared model (the federated LightGBM is merged into a single model
-                    during training), so there are no separate gateway votes.
-                  </p>
+                  <p className="muted-text">N/A (centralized single-model detector)</p>
                 )}
               </div>
 
@@ -791,7 +755,7 @@ export function PredictPage() {
               <div className="banner banner-info" role="note">
                 <span>
                   Per-category probabilities are unavailable in binary mode; switch Classification
-                  Task to Multiclass (which attack type) to see the probability of each attack type.
+                  Task to Multi-Class Attack Families to inspect full per-class probabilities.
                 </span>
               </div>
             )}

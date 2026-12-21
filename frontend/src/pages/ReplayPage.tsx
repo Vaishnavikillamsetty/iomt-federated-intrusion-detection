@@ -17,8 +17,7 @@ import { DonutChart } from "../components/charts/DonutChart";
 import { LineChart } from "../components/charts/LineChart";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { MetricComparisonChart } from "../components/MetricComparisonChart";
-import { PageGuide } from "../components/PageGuide";
-import { CODE_MAP } from "../content/projectInfo";
+import { ScopeBanner } from "../components/ScopeBanner";
 import { useAuth } from "../context/AuthContext";
 
 const STATUS_BADGE_MAP: Record<string, string> = {
@@ -35,14 +34,11 @@ export function ReplayPage() {
   const isViewer = role === "viewer";
   const isAnalyst = role === "analyst";
 
-  // Defaults: the main model of the project (federated LightGBM, SecAgg+ and DP at ε = 10),
-  // streaming the raw WUSTL-EHMS-2020 recording a few records at a time until Stop is pressed.
-  const [modelId, setModelId] = useState<ModelId>("wustl_ehms__fedlgbm_secagg_dp");
-  const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_raw");
-  const [batchSize, setBatchSize] = useState<string>("10");
-  const [intervalMs, setIntervalMs] = useState<string>("500");
-  const [maxRecords, setMaxRecords] = useState<string>("");
-  const [continuous, setContinuous] = useState<boolean>(true);
+  const [modelId, setModelId] = useState<ModelId>("federated_iid");
+  const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_processed_test");
+  const [batchSize, setBatchSize] = useState<string>("25");
+  const [intervalMs, setIntervalMs] = useState<string>("200");
+  const [maxRecords, setMaxRecords] = useState<string>("200");
 
   const [statusData, setStatusData] = useState<ReplayStatusResponse | null>(null);
   const [events, setEvents] = useState<PredictionEventItem[]>([]);
@@ -139,7 +135,6 @@ export function ReplayPage() {
       batch_size: parsedBatch,
       interval_ms: parsedInterval,
       max_records: parsedMax,
-      continuous,
     };
 
     const clientErr = validateReplayStartInput(payload);
@@ -251,16 +246,11 @@ export function ReplayPage() {
 
   return (
     <>
-      <PageGuide
-        summary="This page shows real-time detection. It plays the recorded WUSTL-EHMS-2020 hospital traffic through the trained model a few records at a time, the way an edge gateway would receive it, and raises an alert for every record the model thinks is an attack."
-        points={[
-          "Press Start. Every step the backend reads the next records from the file, removes the true label, asks the model, and stores the result. The page updates about three times a second.",
-          "“Keep streaming” is on by default: at the end of the file it starts again from the top, so data keeps flowing until you press Stop. Turn it off to play the file once.",
-          "The default model is the main one from the abstract: federated LightGBM trained with Flower, SecAgg+ and DP (ε = 10).",
-          "The true labels are only used afterwards, in the “How correct is it?” box, to count right and wrong answers. They never create or hide an alert.",
-          "This is recorded traffic played back, not a live hospital network. Only the Admin role can start or stop it.",
-        ]}
-        code={CODE_MAP.replay}
+      <ScopeBanner
+        text={
+          statusData?.simulation_note ??
+          "Simulated replay of recorded WUSTL-EHMS-2020 CSV traffic, NOT live medical-device network capture. Timestamps use the replay application clock."
+        }
       />
 
       {error && <ErrorBanner title="Replay Error" message={error} />}
@@ -277,7 +267,7 @@ export function ReplayPage() {
       <section className="card">
         <div className="card-header-row">
           <h2 className="section-title" style={{ margin: 0 }}>
-            Stream controls
+            Recorded Traffic Replay Toolbar
           </h2>
           <div className="btn-row">
             {isViewer && (
@@ -298,43 +288,34 @@ export function ReplayPage() {
         <form onSubmit={handleStart}>
           <div className="toolbar-row">
             <div className="field">
-              <label htmlFor="replay-model">Detection model</label>
+              <label htmlFor="replay-model">Authoritative Model</label>
               <select
                 id="replay-model"
                 value={modelId}
                 disabled={controlsLocked}
-                onChange={(e) => {
-                  const next = e.target.value as ModelId;
-                  setModelId(next);
-                  // Federated LightGBM models read raw feature values, so replay the raw capture.
-                  if (next.includes("fedlgbm")) setSourceDataset("wustl_raw");
-                }}
+                onChange={(e) => setModelId(e.target.value as ModelId)}
               >
-                <option value="wustl_ehms__fedlgbm_secagg_dp">Federated LightGBM, SecAgg+ and DP ε = 10 (main)</option>
-                <option value="wustl_ehms__fedlgbm_secagg">Federated LightGBM, SecAgg+ only (no DP)</option>
-                <option value="centralized_baseline">Centralized LightGBM (reference)</option>
-                <option value="federated_iid">Earlier one-round voting, IID split</option>
-                <option value="federated_non_iid">Earlier one-round voting, Non-IID split</option>
+                <option value="centralized_baseline">centralized_baseline</option>
+                <option value="federated_iid">federated_iid</option>
+                <option value="federated_non_iid">federated_non_iid</option>
               </select>
             </div>
 
             <div className="field">
-              <label htmlFor="replay-source">Traffic source</label>
+              <label htmlFor="replay-source">Recorded Dataset</label>
               <select
                 id="replay-source"
                 value={sourceDataset}
                 disabled={controlsLocked}
                 onChange={(e) => setSourceDataset(e.target.value as SourceDataset)}
               >
-                <option value="wustl_processed_test" disabled={modelId.includes("fedlgbm")}>
-                  WUSTL-EHMS-2020 test part (already scaled, 3,264 rows)
-                </option>
-                <option value="wustl_raw">WUSTL-EHMS-2020 full recording (raw values, 16,318 rows)</option>
+                <option value="wustl_processed_test">wustl_processed_test (prescaled)</option>
+                <option value="wustl_raw">wustl_raw (raw_wustl)</option>
               </select>
             </div>
 
             <div className="field">
-              <label htmlFor="replay-batch">Records per step (1–100)</label>
+              <label htmlFor="replay-batch">Batch (1–100)</label>
               <input
                 id="replay-batch"
                 type="number"
@@ -347,7 +328,7 @@ export function ReplayPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="replay-interval">Wait between steps (ms)</label>
+              <label htmlFor="replay-interval">Interval ms (0–10000)</label>
               <input
                 id="replay-interval"
                 type="number"
@@ -360,29 +341,16 @@ export function ReplayPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="replay-max">Stop after (records)</label>
+              <label htmlFor="replay-max">Max Records</label>
               <input
                 id="replay-max"
                 type="number"
                 min={1}
-                placeholder="empty = never"
+                placeholder="e.g. 50"
                 value={maxRecords}
                 disabled={controlsLocked}
                 onChange={(e) => setMaxRecords(e.target.value)}
               />
-            </div>
-
-            <div className="field" style={{ justifyContent: "flex-end" }}>
-              <label className="check-field" htmlFor="replay-continuous">
-                <input
-                  id="replay-continuous"
-                  type="checkbox"
-                  checked={continuous}
-                  disabled={controlsLocked}
-                  onChange={(e) => setContinuous(e.target.checked)}
-                />
-                Keep streaming (start again at the end)
-              </label>
             </div>
 
             <div className="btn-row">
@@ -460,7 +428,7 @@ export function ReplayPage() {
       {/* Telemetry Strip */}
       <div className="grid-kpi" aria-live="polite">
         <div className="card">
-          <p className="kpi-label">Records checked</p>
+          <p className="kpi-label">Processed Records</p>
           <p className="kpi-value mono">
             {statusData?.processed_count ?? "N/A"}
             {statusData?.max_records ? (
@@ -472,28 +440,26 @@ export function ReplayPage() {
           <p className="muted-text">
             {statusData?.max_records
               ? `Stream progress: ${Math.min(100, Math.round(((statusData.processed_count ?? 0) / statusData.max_records) * 100))}%`
-              : statusData?.continuous && statusData?.status === "running"
-                ? `Streaming. File played ${(statusData.passes_completed ?? 0) + 1} time(s)`
-                : "Records the model has looked at"}
+              : "Scored operational records"}
           </p>
         </div>
         <div className="card">
-          <p className="kpi-label">Predicted normal</p>
+          <p className="kpi-label">Predicted Normal</p>
           <p className="kpi-value mono">{statusData?.normal_count ?? "N/A"}</p>
-          <p className="muted-text">Records the model let through</p>
+          <p className="muted-text">Benign classifications</p>
         </div>
         <div className="card">
-          <p className="kpi-label">Attack alerts</p>
+          <p className="kpi-label">Attack Alerts Generated</p>
           <p className="kpi-value mono">{statusData?.attack_alert_count ?? "N/A"}</p>
           <p className="muted-text mono">
             High: {highSeverityCount} | Medium: {medSeverityCount}
           </p>
         </div>
         <div className="card">
-          <p className="kpi-label">Errors</p>
+          <p className="kpi-label">Failed Inference Batches</p>
           <p className="kpi-value mono">{statusData?.error_count ?? "N/A"}</p>
           <p className="muted-text">
-            {statusData?.last_error ? `Last: ${statusData.last_error}` : "No errors"}
+            {statusData?.last_error ? `Last: ${statusData.last_error}` : "No batch errors"}
           </p>
         </div>
       </div>
@@ -501,77 +467,65 @@ export function ReplayPage() {
       {/* Chart Row: Class Distribution + Sequential Attack Probability Timeline */}
       <div className="grid-2">
         <DonutChart
-          title="Normal vs. attack, so far"
-          subtitle="How the model labelled every record checked in this session"
+          title="Predicted Class Distribution"
+          subtitle="Operational replay classifications (normal_count vs. attack_alert_count)"
           slices={predictedSlices}
           centerLabel="Scored"
         />
 
         <LineChart
-          title="Attack probability of the latest records"
-          subtitle="Each point is one record (by its row number). Above 50% the record is flagged as an attack."
+          title="Sequential Replay Attack Probability Timeline"
+          subtitle="Buffered sequential record_index vs. predicted attack probability (%)"
           points={timelinePoints}
           color="#22d3ee"
           unit="%"
           minY={0}
           maxY={100}
-          emptyMessage="Press Start to see records arrive."
+          emptyMessage="Start a replay session to observe sequential prediction probabilities."
         />
       </div>
 
       {/* Severity Breakdown & Optional Post-Hoc Ground-Truth Summary */}
       <div className="grid-2">
         <MetricComparisonChart
-          title="How sure the model is about its alerts"
-          subtitle="High = attack probability 85% or more. Medium = between 50% and 85%."
+          title="Buffered Alert Severity Breakdown"
+          subtitle="High (>=0.85) vs. Medium (<0.85) severity of generated alerts (binary attack output only)"
           items={severityItems}
           maxValue={maxSev}
         />
 
         <section className="card">
-          <h2 className="section-title">How correct is it? (checked against the true labels)</h2>
+          <h2 className="section-title">Optional Ground-Truth Evaluation (Separate from Alerts)</h2>
           <p className="muted-text">
-            The file has the real answer for every record. It is removed before the model sees the record and only
-            compared afterwards, here.
+            Ground-truth labels are stripped prior to inference and never trigger or suppress alerts.
           </p>
           {statusData?.evaluation_summary ? (
             <div className="grid-2" style={{ gap: 10 }}>
               <div>
-                <p className="kpi-label">Correct so far</p>
-                <p className="kpi-value mono">
-                  {statusData.evaluation_summary.evaluated_records > 0
-                    ? `${(
-                        ((statusData.evaluation_summary.true_positive + statusData.evaluation_summary.true_negative) /
-                          statusData.evaluation_summary.evaluated_records) *
-                        100
-                      ).toFixed(1)}%`
-                    : "N/A"}
-                </p>
-                <p className="muted-text">of {statusData.evaluation_summary.evaluated_records} records</p>
+                <p className="kpi-label">Evaluated Records</p>
+                <p className="kpi-value mono">{statusData.evaluation_summary.evaluated_records}</p>
               </div>
               <div>
-                <p className="kpi-label">Attacks caught / false alarms</p>
+                <p className="kpi-label">True Pos / False Pos</p>
                 <p className="kpi-value mono">
                   {statusData.evaluation_summary.true_positive} /{" "}
                   {statusData.evaluation_summary.false_positive}
                 </p>
               </div>
               <div>
-                <p className="kpi-label">Normal passed / attacks missed</p>
+                <p className="kpi-label">True Neg / False Neg</p>
                 <p className="kpi-value mono">
                   {statusData.evaluation_summary.true_negative} /{" "}
                   {statusData.evaluation_summary.false_negative}
                 </p>
               </div>
               <div>
-                <p className="kpi-label">Clock used</p>
-                <p className="muted-text" style={{ margin: 0 }}>
-                  Time when the backend checked the record (the file has no real timestamps)
-                </p>
+                <p className="kpi-label">Timestamp Source</p>
+                <p className="mono" style={{ margin: 0 }}>{statusData.timestamp_source}</p>
               </div>
             </div>
           ) : (
-            <p className="muted-text">N/A (start the stream first)</p>
+            <p className="muted-text">N/A (no evaluation summary recorded yet)</p>
           )}
         </section>
       </div>
@@ -580,7 +534,7 @@ export function ReplayPage() {
       <section className="card">
         <div className="card-header-row">
           <h2 className="section-title" style={{ margin: 0 }}>
-            Recent attack alerts ({filteredAlerts.length} / {alerts.length})
+            Recent Attack Alerts ({filteredAlerts.length} / {alerts.length})
           </h2>
           <div className="btn-row">
             <select
@@ -620,18 +574,18 @@ export function ReplayPage() {
           </div>
         </div>
         {filteredAlerts.length === 0 ? (
-          <p className="muted-text">No attack alerts yet.</p>
+          <p className="muted-text">No matching attack alerts in the current replay buffer.</p>
         ) : (
-          <div className="table-wrap" style={{ maxHeight: 360, overflowY: "auto" }}>
+          <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th scope="col">Alert ID</th>
                   <th scope="col">Batch ID</th>
-                  <th scope="col">Row in file</th>
+                  <th scope="col">Index</th>
                   <th scope="col">Severity</th>
-                  <th scope="col">Attack probability</th>
-                  <th scope="col">Time checked</th>
+                  <th scope="col">Attack Prob</th>
+                  <th scope="col">Timestamp (App Clock)</th>
                   <th scope="col">Latency</th>
                 </tr>
               </thead>
@@ -648,7 +602,7 @@ export function ReplayPage() {
                         {a.severity}
                       </span>
                     </td>
-                    <td className="mono">{(a.attack_probability * 100).toFixed(1)}%</td>
+                    <td className="mono">{a.attack_probability.toFixed(4)}</td>
                     <td className="mono">{a.timestamp}</td>
                     <td className="mono">{a.inference_latency_ms.toFixed(3)} ms</td>
                   </tr>
@@ -663,7 +617,7 @@ export function ReplayPage() {
       <section className="card">
         <div className="card-header-row">
           <h2 className="section-title" style={{ margin: 0 }}>
-            Every record checked, newest first ({filteredEvents.length} / {events.length})
+            Recent Prediction Events ({filteredEvents.length} / {events.length})
           </h2>
           <div className="btn-row">
             <select
@@ -703,18 +657,18 @@ export function ReplayPage() {
           </div>
         </div>
         {filteredEvents.length === 0 ? (
-          <p className="muted-text">No records checked yet.</p>
+          <p className="muted-text">No matching prediction events buffered yet.</p>
         ) : (
-          <div className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
+          <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th scope="col">Event ID</th>
                   <th scope="col">Batch ID</th>
-                  <th scope="col">Row in file</th>
+                  <th scope="col">Index</th>
                   <th scope="col">Prediction</th>
-                  <th scope="col">Attack probability</th>
-                  <th scope="col">Time checked</th>
+                  <th scope="col">Attack Prob</th>
+                  <th scope="col">Timestamp (App Clock)</th>
                   <th scope="col">Latency</th>
                 </tr>
               </thead>
@@ -733,7 +687,7 @@ export function ReplayPage() {
                         {ev.prediction}
                       </span>
                     </td>
-                    <td className="mono">{(ev.attack_probability * 100).toFixed(1)}%</td>
+                    <td className="mono">{ev.attack_probability.toFixed(4)}</td>
                     <td className="mono">{ev.timestamp}</td>
                     <td className="mono">{ev.inference_latency_ms.toFixed(3)} ms</td>
                   </tr>
