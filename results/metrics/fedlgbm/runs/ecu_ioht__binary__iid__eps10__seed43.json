@@ -1,0 +1,101 @@
+{
+  "key": "ecu_ioht__binary__iid__eps10__seed43",
+  "dataset": "ecu_ioht",
+  "task": "binary",
+  "partition": "iid",
+  "epsilon": "10",
+  "seed": 43,
+  "metrics": {
+    "accuracy": 0.9978415047795252,
+    "precision": 1.0,
+    "recall": 0.9975025272046144,
+    "f1_score": 0.9987497023100739,
+    "macro_f1": 0.9954304484503036,
+    "roc_auc": 0.9989890956386721,
+    "pr_auc": 0.9998504699595339,
+    "fpr": 0.0,
+    "fnr": 0.0024974727953856217,
+    "latency_ms_per_sample": 0.00017856747867317326,
+    "confusion_matrix": {
+      "true_negative": 2641,
+      "false_positive": 0,
+      "false_negative": 42,
+      "true_positive": 16775
+    }
+  },
+  "per_attack": {
+    "ARP Spoofing": {
+      "support": 572,
+      "metric": "detection_rate",
+      "value": 1.0
+    },
+    "DoS Attack": {
+      "support": 68,
+      "metric": "detection_rate",
+      "value": 1.0
+    },
+    "Nmap Port Scan": {
+      "support": 1076,
+      "metric": "detection_rate",
+      "value": 1.0
+    },
+    "No Attack": {
+      "support": 2641,
+      "metric": "false_alarm_rate",
+      "value": 0.0
+    },
+    "Smurf Attack": {
+      "support": 15101,
+      "metric": "detection_rate",
+      "value": 0.9972187272366069
+    }
+  },
+  "model_file": "models/fedlgbm/ecu_ioht/binary/iid/eps10_seed43.txt",
+  "model_file_kb": 35.3,
+  "meta": {
+    "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
+    "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
+    "differential_privacy": {
+      "enabled": true,
+      "target_epsilon": 10.0,
+      "achieved_epsilon": 9.999999999999998,
+      "delta": 1e-05,
+      "accountant": "opacus.accountants.RDPAccountant",
+      "noise_multiplier": 5.322396722357255,
+      "sigma_tree_total": 15.054011258175478,
+      "sigma_bins_total": 20.61355386759859,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "releases": 101
+    },
+    "federated_rounds": 101,
+    "client_partition_sizes": [
+      30585,
+      30583,
+      30581
+    ],
+    "n_bins_used": 30,
+    "communication_kb": {
+      "server_to_clients": 6104.1,
+      "clients_to_server_before_secagg": 9855.0
+    },
+    "wall_time_sec": 55.6,
+    "mean_client_compute_ms_per_round": 10.362,
+    "config": {
+      "num_iterations": 20,
+      "max_depth": 5,
+      "learning_rate": 0.3,
+      "n_bins": 255,
+      "features_per_level": 8,
+      "reg_lambda": 20.0,
+      "min_child_hess": 20.0,
+      "max_abs_leaf": 2.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "target_epsilon": 10.0,
+      "class_weighting": "sqrt_balanced_multiclass",
+      "delta": 1e-05,
+      "seed": 43
+    }
+  }
+}

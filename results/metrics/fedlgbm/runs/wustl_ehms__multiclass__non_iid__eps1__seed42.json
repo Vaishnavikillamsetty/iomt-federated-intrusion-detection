@@ -1,0 +1,131 @@
+{
+  "key": "wustl_ehms__multiclass__non_iid__eps1__seed42",
+  "dataset": "wustl_ehms",
+  "task": "multiclass",
+  "partition": "non_iid",
+  "epsilon": "1",
+  "seed": 42,
+  "metrics": {
+    "accuracy": 0.8783700980392157,
+    "macro_precision": 0.5719772744612235,
+    "macro_recall": 0.4083612810251811,
+    "macro_f1": 0.43068693408784986,
+    "weighted_f1": 0.8405894942241418,
+    "roc_auc_ovr_macro": 0.7372644930748851,
+    "latency_ms_per_sample": 0.0016313305759835578,
+    "class_names": [
+      "Normal",
+      "Spoofing",
+      "Data Alteration"
+    ],
+    "per_class_metrics": {
+      "Normal": {
+        "precision": 0.8910640985159457,
+        "recall": 0.9884413309982487,
+        "f1_score": 0.9372301560943208,
+        "support": 2855
+      },
+      "Spoofing": {
+        "precision": 0.2962962962962963,
+        "recall": 0.035555555555555556,
+        "f1_score": 0.06349206349206349,
+        "support": 225
+      },
+      "Data Alteration": {
+        "precision": 0.5285714285714286,
+        "recall": 0.20108695652173914,
+        "f1_score": 0.29133858267716534,
+        "support": 184
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Normal",
+        "Spoofing",
+        "Data Alteration"
+      ],
+      "matrix": [
+        [
+          2822,
+          16,
+          17
+        ],
+        [
+          201,
+          8,
+          16
+        ],
+        [
+          144,
+          3,
+          37
+        ]
+      ]
+    }
+  },
+  "per_attack": {
+    "Data Alteration": {
+      "support": 184,
+      "metric": "correct_family_rate",
+      "value": 0.20108695652173914
+    },
+    "Spoofing": {
+      "support": 225,
+      "metric": "correct_family_rate",
+      "value": 0.035555555555555556
+    },
+    "normal": {
+      "support": 2855,
+      "metric": "correct_family_rate",
+      "value": 0.9884413309982487
+    }
+  },
+  "model_file": "models/fedlgbm/wustl_ehms/multiclass/non_iid/eps1_seed42.txt",
+  "model_file_kb": 121.1,
+  "meta": {
+    "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
+    "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
+    "differential_privacy": {
+      "enabled": true,
+      "target_epsilon": 1.0,
+      "achieved_epsilon": 0.9999999999999999,
+      "delta": 1e-05,
+      "accountant": "opacus.accountants.RDPAccountant",
+      "noise_multiplier": 40.655619796495934,
+      "sigma_tree_total": 114.99145780577729,
+      "sigma_bins_total": 229.98291561155457,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "releases": 101
+    },
+    "federated_rounds": 101,
+    "client_partition_sizes": [
+      6083,
+      783,
+      6188
+    ],
+    "n_bins_used": 18,
+    "communication_kb": {
+      "server_to_clients": 19304.7,
+      "clients_to_server_before_secagg": 18699.0
+    },
+    "wall_time_sec": 53.65,
+    "mean_client_compute_ms_per_round": 4.446,
+    "config": {
+      "num_iterations": 20,
+      "max_depth": 5,
+      "learning_rate": 0.3,
+      "n_bins": 255,
+      "features_per_level": 8,
+      "reg_lambda": 20.0,
+      "min_child_hess": 20.0,
+      "max_abs_leaf": 2.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "target_epsilon": 1.0,
+      "class_weighting": "sqrt_balanced_multiclass",
+      "delta": 1e-05,
+      "seed": 42
+    }
+  }
+}

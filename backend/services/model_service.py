@@ -9,6 +9,11 @@ Loads and caches:
    - '{dataset_id}__{centralized_baseline,federated_iid,federated_non_iid}'
    - '{dataset_id}__multiclass__{centralized_baseline,federated_iid,federated_non_iid}'
    where dataset_id in ('wustl_ehms', 'ecu_ioht', 'ciciomt2024').
+3. Federated LightGBM models trained with Flower + SecAgg+ (+ Differential Privacy) under
+   models/fedlgbm/{dataset_id}/{binary,multiclass}/iid/ (see federated_learning/flower_app.py):
+   - '{dataset_id}__fedlgbm_secagg_dp'  (SecAgg+ and (10, 1e-5)-DP, the abstract's setting)
+   - '{dataset_id}__fedlgbm_secagg'     (SecAgg+ only, no DP noise)
+   and the same with '__multiclass__'. These read raw (unscaled) feature values.
 
 Strictly validates per-dataset feature schemas and rejects unknown or mismatched inputs.
 """
@@ -39,6 +44,9 @@ ALL_INPUT_MODES = (INPUT_MODE_RAW, INPUT_MODE_RAW_DATASET, INPUT_MODE_PRESCALED)
 MODEL_CENTRALIZED = "centralized_baseline"
 MODEL_FEDERATED_IID = "federated_iid"
 MODEL_FEDERATED_NON_IID = "federated_non_iid"
+MODEL_FEDLGBM_DP = "fedlgbm_secagg_dp"
+MODEL_FEDLGBM = "fedlgbm_secagg"
+FEDLGBM_MODEL_FILES = {MODEL_FEDLGBM_DP: "eps10_seed42.txt", MODEL_FEDLGBM: "epsinf_seed42.txt"}
 SUPPORTED_MODEL_IDS = (
     MODEL_CENTRALIZED,
     MODEL_FEDERATED_IID,
@@ -46,13 +54,27 @@ SUPPORTED_MODEL_IDS = (
 )
 
 MULTI_DATASET_IDS = ("wustl_ehms", "ecu_ioht", "ciciomt2024")
-_VARIANTS = (MODEL_CENTRALIZED, MODEL_FEDERATED_IID, MODEL_FEDERATED_NON_IID)
+_VARIANTS = (MODEL_CENTRALIZED, MODEL_FEDERATED_IID, MODEL_FEDERATED_NON_IID, MODEL_FEDLGBM_DP, MODEL_FEDLGBM)
 MULTI_DATASET_MODEL_IDS = tuple(
     [f"{did}__{var}" for did in MULTI_DATASET_IDS for var in _VARIANTS]
     + [f"{did}__multiclass__{var}" for did in MULTI_DATASET_IDS for var in _VARIANTS]
 )
 ALL_KNOWN_MODEL_IDS = SUPPORTED_MODEL_IDS + MULTI_DATASET_MODEL_IDS
 ENSEMBLE_DECISION_THRESHOLD = 0.5
+
+
+def load_booster(path: Union[str, Path]) -> lgb.Booster:
+    """Load a LightGBM text model, tolerating Windows (CRLF) line endings.
+
+    LightGBM model files store each tree's size in bytes (``tree_sizes=``).
+    If git or an editor converts the file to CRLF on Windows, those sizes no
+    longer match and LightGBM fails with "Model format error, expect a tree
+    here". Normalising the line endings before parsing avoids that.
+    """
+    raw = Path(path).read_bytes()
+    if b"\r\n" not in raw:
+        return lgb.Booster(model_file=str(path))
+    return lgb.Booster(model_str=raw.replace(b"\r\n", b"\n").decode("utf-8"))
 
 
 class UnifiedModelService:
@@ -84,9 +106,11 @@ class UnifiedModelService:
         self._multi_federated_boosters: Dict[str, Dict[int, lgb.Booster]] = {}
         self._multi_federated_weights: Dict[str, Dict[int, float]] = {}
         self._multi_model_specs: Dict[str, Dict[str, Any]] = {}
+        self._fedlgbm_preprocessors: Dict[str, Dict[str, Any]] = {}
 
         self._load_and_cache_all_models()
         self._load_multi_dataset_models()
+        self._load_fedlgbm_models()
 
     def _load_and_cache_all_models(self) -> None:
         """Loads and caches centralized baseline and Phase 4 federated ensembles at startup."""
@@ -142,7 +166,7 @@ class UnifiedModelService:
                 booster_path = fed_dir / f"client_{cid}_booster.txt"
                 if not booster_path.exists():
                     raise FileNotFoundError(f"Federated booster artifact not found: {booster_path}")
-                booster = lgb.Booster(model_file=str(booster_path))
+                booster = load_booster(booster_path)
                 if booster.feature_name() != self.feature_columns:
                     raise ValueError(
                         f"Feature name/order mismatch in {booster_path}: "
@@ -198,7 +222,7 @@ class UnifiedModelService:
                 cent_path = task_dir / "centralized_baseline" / "model.txt"
                 if cent_path.exists():
                     cent_id = f"{did}__centralized_baseline" if task == "binary" else f"{did}__multiclass__centralized_baseline"
-                    booster = lgb.Booster(model_file=str(cent_path))
+                    booster = load_booster(cent_path)
                     self._multi_centralized[cent_id] = booster
                     self._multi_model_specs[cent_id] = {
                         "dataset_id": did,
@@ -237,7 +261,7 @@ class UnifiedModelService:
                         bp = fed_dir / f"client_{cid}_booster.txt"
                         if not bp.exists():
                             raise FileNotFoundError(f"Federated booster not found: {bp}")
-                        boosters_by_cid[cid] = lgb.Booster(model_file=str(bp))
+                        boosters_by_cid[cid] = load_booster(bp)
                         art_paths.append(str(bp))
                     art_paths.append(str(meta_path))
                     art_paths.append(str(prep_path))
@@ -263,6 +287,46 @@ class UnifiedModelService:
                         "num_features": len(features),
                         "feature_names": list(features),
                         "class_names": ordered_names,
+                    }
+
+    def _load_fedlgbm_models(self) -> None:
+        """Loads the Flower + SecAgg+ (+DP) federated LightGBM models when present."""
+        root = self.project_root / "models" / "fedlgbm"
+        for did in MULTI_DATASET_IDS:
+            prep_path = root / did / "preprocessor.joblib"
+            if not prep_path.exists():
+                continue
+            prep = joblib.load(prep_path)
+            self._fedlgbm_preprocessors[did] = prep
+            features = list(prep["features"])
+            display_name = str(prep.get("display_name", did))
+            for task in ("binary", "multiclass"):
+                class_map_raw = prep["binary_label_names"] if task == "binary" else prep["multiclass_names"]
+                class_map = {int(k): str(v) for k, v in class_map_raw.items()}
+                for variant, fname in FEDLGBM_MODEL_FILES.items():
+                    path = root / did / task / "iid" / fname
+                    if not path.exists():
+                        continue
+                    mid = f"{did}__{variant}" if task == "binary" else f"{did}__multiclass__{variant}"
+                    self._multi_centralized[mid] = load_booster(path)
+                    self._multi_model_specs[mid] = {
+                        "dataset_id": did,
+                        "task_type": task,
+                        "variant": variant,
+                        "class_names": class_map,
+                        "raw_features": True,
+                    }
+                    privacy = "SecAgg+ and (10, 1e-5)-DP" if variant == MODEL_FEDLGBM_DP else "SecAgg+, no DP"
+                    self._model_artifacts[mid] = {
+                        "model_id": mid,
+                        "model_type": f"Federated LightGBM via Flower ({display_name}, IID, {task}, {privacy})",
+                        "dataset_id": did,
+                        "task_type": task,
+                        "artifact_paths": [str(path), str(prep_path)],
+                        "num_features": len(features),
+                        "feature_names": features,
+                        "class_names": [class_map[i] for i in sorted(class_map)],
+                        "decision_threshold": ENSEMBLE_DECISION_THRESHOLD if task == "binary" else None,
                     }
 
     def validate_model_id(self, model_id: str) -> str:
@@ -319,6 +383,7 @@ class UnifiedModelService:
         data: Union[List[Dict[str, Any]], pd.DataFrame],
         dataset_id: str,
         input_mode: str,
+        raw_features: bool = False,
     ) -> np.ndarray:
         """Validates exact feature schema for a prefixed dataset model and prepares float32 matrix."""
         if not isinstance(input_mode, str) or input_mode not in ALL_INPUT_MODES:
@@ -329,15 +394,18 @@ class UnifiedModelService:
                 f"use '{INPUT_MODE_RAW_DATASET}' or '{INPUT_MODE_PRESCALED}' for dataset '{dataset_id}'."
             )
 
-        prep = self._dataset_preprocessors[dataset_id]
+        prep = (self._fedlgbm_preprocessors if raw_features else self._dataset_preprocessors)[dataset_id]
         expected_features: List[str] = list(prep["features"])
         cat_features: List[str] = list(prep.get("categorical_features", []))
         encoder = prep.get("categorical_encoder")
         scaler = prep.get("scaler")
 
         df = self.preprocessor._to_dataframe(data)
-        cols = list(df.columns)
         optional = set(KNOWN_TARGET_COLUMNS)
+        if raw_features and input_mode == INPUT_MODE_RAW:
+            # Raw WUSTL captures also carry addresses, MACs and labels the model never uses.
+            df = df[[c for c in df.columns if c in expected_features]]
+        cols = list(df.columns)
         non_optional = [c for c in cols if c not in optional]
         extra_cols = [c for c in non_optional if c not in expected_features]
         if extra_cols:
@@ -544,7 +612,9 @@ class UnifiedModelService:
         class_map: Dict[int, str] = spec["class_names"]
 
         start_t = time.perf_counter()
-        X_mat = self._preprocess_multi_dataset(data, dataset_id=did, input_mode=input_mode)
+        X_mat = self._preprocess_multi_dataset(
+            data, dataset_id=did, input_mode=input_mode, raw_features=bool(spec.get("raw_features", False))
+        )
         preds, atk_probs, class_prob_mat, client_probs = self._run_multi_dataset_inference(X_mat, mid)
         elapsed_ms = (time.perf_counter() - start_t) * 1000.0
 

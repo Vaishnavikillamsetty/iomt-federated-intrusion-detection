@@ -3,6 +3,7 @@ import { Lock, Shield, ShieldCheck } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
 import type { PrivacySweepResponse } from "../api/types";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { FederatedLightGBMPanel } from "../components/FederatedLightGBMPanel";
 import { MetricComparisonChart } from "../components/MetricComparisonChart";
 import { ScopeBanner } from "../components/ScopeBanner";
 import { LineChart } from "../components/charts/LineChart";
@@ -125,7 +126,9 @@ export function PrivacyPage() {
 
   return (
     <>
-      <ScopeBanner text="Evaluates FedDPHistogramStrategy with pairwise X25519 Secure Aggregation and Opacus RDPAccountant (delta=1e-5) across epsilon in {1, 5, 10, inf} (5 seeds each). See GAPS.md for trust-model and scaling assumptions." />
+      <FederatedLightGBMPanel />
+
+      <ScopeBanner text="Earlier experiment: FedDPHistogramStrategy with pairwise X25519 Secure Aggregation and Opacus RDPAccountant (delta=1e-5) across epsilon in {1, 5, 10, inf} (5 seeds each). The federated LightGBM above replaces it. See GAPS.md." />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-header-row">

@@ -1,0 +1,177 @@
+{
+  "key": "ecu_ioht__multiclass__non_iid__eps10__seed42",
+  "dataset": "ecu_ioht",
+  "task": "multiclass",
+  "partition": "non_iid",
+  "epsilon": "10",
+  "seed": 42,
+  "metrics": {
+    "accuracy": 0.9978415047795252,
+    "macro_precision": 0.996869176295192,
+    "macro_recall": 0.9994437454473214,
+    "macro_f1": 0.9981437243292473,
+    "weighted_f1": 0.9978485158228887,
+    "roc_auc_ovr_macro": 0.9996047119413003,
+    "latency_ms_per_sample": 0.0008733751670271886,
+    "class_names": [
+      "No Attack",
+      "Smurf Attack",
+      "DoS Attack",
+      "ARP Spoofing",
+      "Nmap Port Scan"
+    ],
+    "per_class_metrics": {
+      "No Attack": {
+        "precision": 0.9843458814759597,
+        "recall": 1.0,
+        "f1_score": 0.9921111945905334,
+        "support": 2641
+      },
+      "Smurf Attack": {
+        "precision": 1.0,
+        "recall": 0.9972187272366069,
+        "f1_score": 0.9986074270557029,
+        "support": 15101
+      },
+      "DoS Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 68
+      },
+      "ARP Spoofing": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 572
+      },
+      "Nmap Port Scan": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 1076
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "No Attack",
+        "Smurf Attack",
+        "DoS Attack",
+        "ARP Spoofing",
+        "Nmap Port Scan"
+      ],
+      "matrix": [
+        [
+          2641,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          42,
+          15059,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          68,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          572,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1076
+        ]
+      ]
+    }
+  },
+  "per_attack": {
+    "ARP Spoofing": {
+      "support": 572,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "DoS Attack": {
+      "support": 68,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "Nmap Port Scan": {
+      "support": 1076,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "No Attack": {
+      "support": 2641,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "Smurf Attack": {
+      "support": 15101,
+      "metric": "correct_family_rate",
+      "value": 0.9972187272366069
+    }
+  },
+  "model_file": "models/fedlgbm/ecu_ioht/multiclass/non_iid/eps10_seed42.txt",
+  "model_file_kb": 197.8,
+  "meta": {
+    "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
+    "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
+    "differential_privacy": {
+      "enabled": true,
+      "target_epsilon": 10.0,
+      "achieved_epsilon": 9.999999999999998,
+      "delta": 1e-05,
+      "accountant": "opacus.accountants.RDPAccountant",
+      "noise_multiplier": 5.322396722357255,
+      "sigma_tree_total": 15.054011258175478,
+      "sigma_bins_total": 20.61355386759859,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "releases": 101
+    },
+    "federated_rounds": 101,
+    "client_partition_sizes": [
+      57705,
+      27262,
+      6782
+    ],
+    "n_bins_used": 35,
+    "communication_kb": {
+      "server_to_clients": 29915.4,
+      "clients_to_server_before_secagg": 43567.5
+    },
+    "wall_time_sec": 60.99,
+    "mean_client_compute_ms_per_round": 35.825,
+    "config": {
+      "num_iterations": 20,
+      "max_depth": 5,
+      "learning_rate": 0.3,
+      "n_bins": 255,
+      "features_per_level": 8,
+      "reg_lambda": 20.0,
+      "min_child_hess": 20.0,
+      "max_abs_leaf": 2.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "target_epsilon": 10.0,
+      "class_weighting": "sqrt_balanced_multiclass",
+      "delta": 1e-05,
+      "seed": 42
+    }
+  }
+}

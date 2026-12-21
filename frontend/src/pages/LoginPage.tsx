@@ -135,16 +135,16 @@ export function LoginPage({
             <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>
               IoMT SOC Monitor
             </span>
-            <span className="badge badge-info">WUSTL-EHMS-2020</span>
+            <span className="badge badge-info">WUSTL-EHMS-2020 · ECU-IoHT · CICIoMT2024</span>
           </div>
 
           <h1 className="login-heading">
             Federated LightGBM Intrusion Detection for IoMT Networks
           </h1>
           <p className="muted-text" style={{ fontSize: 13.5, maxWidth: 520, lineHeight: 1.6 }}>
-            Enterprise security console combining a Centralized LightGBM baseline (Phase 3) and
-            Flower single-round soft-voting federated ensembles (Phase 4 IID &amp; Non-IID) across
-            31 clinical network-flow and physiological vital features.
+            Security console for a LightGBM intrusion detector trained across IoMT edge gateways
+            with the Flower federated framework. Gateways share only model weight adjustments,
+            protected by Flower SecAgg+ secure aggregation and differential privacy.
           </p>
 
           <div
@@ -192,9 +192,8 @@ export function LoginPage({
         <div className="scope-strip" role="note" style={{ maxWidth: 520 }}>
           <span>
             <strong>Research Prototype Disclaimer:</strong> Replay streams archived WUSTL-EHMS-2020
-            CSVs (not live hospital traffic). Legacy Phase 5 post-hoc leaf-noise models are
-            excluded; see the Privacy page and GAPS.md for the SecAgg + RDP-DP histogram sweep and
-            trust-model bounds.
+            CSVs (not live hospital traffic). Federated training runs in Flower's simulation engine on
+            one machine. See the Privacy page and GAPS.md for privacy levels and limits.
           </span>
         </div>
       </section>

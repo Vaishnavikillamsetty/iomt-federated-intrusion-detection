@@ -1,0 +1,177 @@
+{
+  "key": "ecu_ioht__multiclass__iid__epsinf__seed42",
+  "dataset": "ecu_ioht",
+  "task": "multiclass",
+  "partition": "iid",
+  "epsilon": "inf",
+  "seed": 42,
+  "metrics": {
+    "accuracy": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "macro_f1": 1.0,
+    "weighted_f1": 1.0,
+    "roc_auc_ovr_macro": 1.0,
+    "latency_ms_per_sample": 0.0008178525542048069,
+    "class_names": [
+      "No Attack",
+      "Smurf Attack",
+      "DoS Attack",
+      "ARP Spoofing",
+      "Nmap Port Scan"
+    ],
+    "per_class_metrics": {
+      "No Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 2641
+      },
+      "Smurf Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 15101
+      },
+      "DoS Attack": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 68
+      },
+      "ARP Spoofing": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 572
+      },
+      "Nmap Port Scan": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "support": 1076
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "No Attack",
+        "Smurf Attack",
+        "DoS Attack",
+        "ARP Spoofing",
+        "Nmap Port Scan"
+      ],
+      "matrix": [
+        [
+          2641,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          15101,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          68,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          572,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1076
+        ]
+      ]
+    }
+  },
+  "per_attack": {
+    "ARP Spoofing": {
+      "support": 572,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "DoS Attack": {
+      "support": 68,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "Nmap Port Scan": {
+      "support": 1076,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "No Attack": {
+      "support": 2641,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    },
+    "Smurf Attack": {
+      "support": 15101,
+      "metric": "correct_family_rate",
+      "value": 1.0
+    }
+  },
+  "model_file": "models/fedlgbm/ecu_ioht/multiclass/iid/epsinf_seed42.txt",
+  "model_file_kb": 69.3,
+  "meta": {
+    "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
+    "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
+    "differential_privacy": {
+      "enabled": false,
+      "target_epsilon": "inf",
+      "achieved_epsilon": "inf",
+      "delta": 1e-05,
+      "accountant": "opacus.accountants.RDPAccountant",
+      "noise_multiplier": 0.0,
+      "sigma_tree_total": 0.0,
+      "sigma_bins_total": 0.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "releases": 481
+    },
+    "federated_rounds": 481,
+    "client_partition_sizes": [
+      30585,
+      30583,
+      30581
+    ],
+    "n_bins_used": 18,
+    "communication_kb": {
+      "server_to_clients": 58636.4,
+      "clients_to_server_before_secagg": 300555.0
+    },
+    "wall_time_sec": 237.16,
+    "mean_client_compute_ms_per_round": 22.844,
+    "config": {
+      "num_iterations": 80,
+      "max_depth": 6,
+      "learning_rate": 0.3,
+      "n_bins": 255,
+      "features_per_level": 16,
+      "reg_lambda": 1.0,
+      "min_child_hess": 1.0,
+      "max_abs_leaf": 2.0,
+      "clip_norm": 1.0,
+      "sample_rate": 1.0,
+      "target_epsilon": "inf",
+      "class_weighting": "sqrt_balanced_multiclass",
+      "delta": 1e-05,
+      "seed": 42
+    }
+  }
+}

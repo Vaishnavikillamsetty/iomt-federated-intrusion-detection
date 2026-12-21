@@ -3,6 +3,10 @@
 Cross-platform Task Runner for IoMT Intrusion Detection (Windows / Linux / macOS).
 
 Usage:
+    python tasks.py prepare-data     # cache the 3 datasets for federated training
+    python tasks.py federated        # Flower + SecAgg+ + DP federated LightGBM, full grid
+    python tasks.py federated-quick  # one short federated run (WUSTL, binary, eps=10)
+    python tasks.py fed-benchmark    # edge efficiency: federated LightGBM vs other tree models
     python tasks.py benchmark
     python tasks.py train-all
     python tasks.py privacy-sweep
@@ -37,6 +41,22 @@ def _run(cmd: list[str], cwd: Path = PROJECT_ROOT) -> int:
     return int(proc.returncode)
 
 
+def cmd_prepare_data() -> int:
+    return _run([_python(), "-u", "federated_learning/fl_data.py"])
+
+
+def cmd_federated() -> int:
+    return _run([_python(), "-u", "federated_learning/run_experiments.py", "--secagg-ablation"])
+
+
+def cmd_federated_quick() -> int:
+    return _run([_python(), "-u", "federated_learning/run_experiments.py", "--quick"])
+
+
+def cmd_fed_benchmark() -> int:
+    return _run([_python(), "-u", "benchmarks/federated_efficiency.py"])
+
+
 def cmd_benchmark() -> int:
     return _run([_python(), "-u", "benchmarks/model_efficiency.py"])
 
@@ -61,6 +81,7 @@ def cmd_test() -> int:
             "-m",
             "pytest",
             "tests/test_dataset_loaders.py",
+            "tests/test_fedlgbm.py",
             "tests/test_secagg_dp_privacy.py",
             "tests/test_api_contracts.py",
             "-v",
@@ -87,6 +108,10 @@ def cmd_serve() -> int:
 
 
 COMMANDS = {
+    "prepare-data": cmd_prepare_data,
+    "federated": cmd_federated,
+    "federated-quick": cmd_federated_quick,
+    "fed-benchmark": cmd_fed_benchmark,
     "benchmark": cmd_benchmark,
     "train-all": cmd_train_all,
     "privacy-sweep": cmd_privacy_sweep,

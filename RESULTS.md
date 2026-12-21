@@ -1,5 +1,18 @@
 # Measured Experimental Results (`IoMT_Intrusion_Detection`)
 
+## Current system: federated LightGBM + Flower + SecAgg+ + DP
+
+The results for the system described in the abstract are generated into
+[`results/FEDERATED_RESULTS.md`](results/FEDERATED_RESULTS.md) by
+`python federated_learning/report.py`, from the per-run files in `results/metrics/fedlgbm/runs/`
+and the edge benchmark in `results/federated_efficiency.json`. The claim-by-claim summary is
+in [`ABSTRACT_ALIGNMENT.md`](ABSTRACT_ALIGNMENT.md).
+
+The sections below are **earlier experiments** (centralized benchmark, soft-voting
+federation, the first DP histogram prototype). They are kept for comparison and history.
+
+---
+
 Every metric in this document is taken verbatim from an executed run and its saved JSON/CSV artifact in this repository. No numbers are hardcoded, interpolated, or fabricated.
 
 ---
