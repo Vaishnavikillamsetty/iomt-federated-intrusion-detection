@@ -696,6 +696,22 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
+  it("starts on the SecAgg+ and DP model with raw input in PredictPage", async () => {
+    const spy = vi.spyOn(apiClient, "predictSingle").mockRejectedValueOnce(new Error("stop"));
+    render(<PredictPage />);
+    fireEvent.click(screen.getByRole("button", { name: /Load Sample Attack Record/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Submit Prediction/i }));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({ model_id: "wustl_ehms__fedlgbm_secagg_dp", input_mode: "raw_wustl" })
+    );
+    const attack = (screen.getByLabelText(/JSON Object of 31 WUSTL Features/i) as HTMLTextAreaElement).value;
+    fireEvent.click(screen.getByRole("button", { name: /Load Missed Attack Example/i }));
+    expect(
+      (screen.getByLabelText(/JSON Object of 31 WUSTL Features/i) as HTMLTextAreaElement).value
+    ).not.toEqual(attack);
+  });
+
   it("renders batch class distribution donut on batch prediction", async () => {
     render(<PredictPage />);
     fireEvent.change(screen.getByLabelText("Request Mode"), { target: { value: "batch" } });
@@ -1138,7 +1154,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     await waitFor(() => expect(screen.getByText(/DDoS_DoS \(label=1\)/i)).toBeTruthy());
     expect(predictSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        model_id: "ciciomt2024__multiclass__federated_iid",
+        model_id: "ciciomt2024__multiclass__fedlgbm_secagg_dp",
         input_mode: "raw_dataset",
       })
     );

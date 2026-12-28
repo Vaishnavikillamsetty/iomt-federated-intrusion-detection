@@ -53,38 +53,39 @@ const SAMPLE_PRESCALED_NORMAL: FeatureObject = {
   ST: 0.9870175815732662,
 };
 
+// The same record as SAMPLE_RAW_ATTACK, already scaled.
 const SAMPLE_PRESCALED_ATTACK: FeatureObject = {
-  Flgs: 0.2228296532484159,
-  Sport: 0.913557795590084,
-  SrcBytes: -0.0204489018844798,
-  DstBytes: -0.0563093026259323,
-  SrcLoad: 0.4059548966810014,
-  DstLoad: 0.2095012686976284,
-  SIntPkt: -0.0642419414644829,
-  DIntPkt: -0.101500718254728,
+  Flgs: -3.992849032990459,
+  Sport: 1.4556877496362426,
+  SrcBytes: -7.309179601708382,
+  DstBytes: -3.4405709807056857,
+  SrcLoad: -2.662119382683575,
+  DstLoad: -1.438378523468646,
+  SIntPkt: 27.931732050054816,
+  DIntPkt: 28.45943275504745,
   SIntPktAct: -0.0195747534793249,
-  SrcJitter: -0.0224740651389822,
-  DstJitter: -0.1090473655540754,
+  SrcJitter: -0.0242937400562716,
+  DstJitter: 16.102664148818775,
   sMaxPktSz: -0.0195747573227828,
   dMaxPktSz: 0.0087527561846182,
-  sMinPktSz: -0.0151613799869202,
-  Dur: -0.1085060526038962,
-  TotPkts: -0.0518984598366253,
-  TotBytes: -0.0404780490201451,
-  Load: 0.3771904877512985,
+  sMinPktSz: 65.95705673643522,
+  Dur: 2.7386263080541497,
+  TotPkts: -12.715122659973376,
+  TotBytes: -6.590896874338053,
+  Load: -2.501431916530528,
   Loss: -0.026914631268523,
   pLoss: -0.0293690166893478,
   pSrcLoss: -0.0289376054687953,
   pDstLoss: -0.0239567814540818,
-  Rate: 0.2772652728459905,
-  Temp: 1.5192123615941433,
-  SpO2: 0.1440328916970008,
-  Pulse_Rate: 0.3032322601985555,
-  SYS: 0.4942505065260761,
-  DIA: 0.8046862881946829,
-  Heart_rate: 0.2284045235040372,
-  Resp_Rate: -2.677662679937985,
-  ST: -1.1344319844731887,
+  Rate: -1.8730352439680804,
+  Temp: 0.216452936281434,
+  SpO2: -0.6020803496572368,
+  Pulse_Rate: 3.0087164544654765,
+  SYS: 0.1375989184482048,
+  DIA: -0.3451279986333663,
+  Heart_rate: 4.77628837008991,
+  Resp_Rate: -0.0893500392287598,
+  ST: -0.1701367271793456,
 };
 
 const SAMPLE_RAW_NORMAL: FeatureObject = {
@@ -121,38 +122,75 @@ const SAMPLE_RAW_NORMAL: FeatureObject = {
   ST: 0.0,
 };
 
+// A Data Alteration record from the unseen test rows that every WUSTL model detects.
 const SAMPLE_RAW_ATTACK: FeatureObject = {
   Flgs: "M",
-  Sport: "58388",
+  Sport: "64273",
+  SrcBytes: 310,
+  DstBytes: 126,
+  SrcLoad: 0,
+  DstLoad: 717.769,
+  SIntPkt: 3039.511,
+  DIntPkt: 1519.72,
+  SIntPktAct: 0,
+  SrcJitter: 0,
+  DstJitter: 817.544,
+  sMaxPktSz: 310,
+  dMaxPktSz: 66,
+  sMinPktSz: 310,
+  Dur: 0.702176,
+  TotPkts: 3,
+  TotBytes: 436,
+  Load: 717.769,
+  Loss: 0,
+  pLoss: 0,
+  pSrcLoss: 0,
+  pDstLoss: 0,
+  Rate: 2.848,
+  Temp: 27.1,
+  SpO2: 97,
+  Pulse_Rate: 99,
+  SYS: 144,
+  DIA: 78,
+  Heart_rate: 107,
+  Resp_Rate: 19,
+  ST: 0.24,
+};
+
+// A Spoofing record from the unseen test rows. The model without noise detects it, the privacy model
+// misses it. It shows the cost of the privacy noise.
+const SAMPLE_RAW_MISSED_ATTACK: FeatureObject = {
+  Flgs: "eR",
+  Sport: "54393",
   SrcBytes: 496,
   DstBytes: 186,
-  SrcLoad: 21394.0,
-  DstLoad: 7131.0,
-  SIntPkt: 46.368,
-  DIntPkt: 41.8805,
-  SIntPktAct: 0.0,
-  SrcJitter: 6.425858,
-  DstJitter: 41.7855,
+  SrcLoad: 252546,
+  DstLoad: 84182,
+  SIntPkt: 3.928,
+  DIntPkt: 2.4865,
+  SIntPktAct: 0,
+  SrcJitter: 2.893152,
+  DstJitter: 2.4345,
   sMaxPktSz: 310,
   dMaxPktSz: 66,
   sMinPktSz: 60,
-  Dur: 0.139104,
+  Dur: 0.011784,
   TotPkts: 7,
   TotBytes: 682,
-  Load: 28525.0,
+  Load: 336728,
   Loss: 0,
-  pLoss: 0.0,
-  pSrcLoss: 0.0,
-  pDstLoss: 0.0,
-  Rate: 43.133,
-  Temp: 28.9,
-  SpO2: 97,
-  Pulse_Rate: 83,
-  SYS: 138,
-  DIA: 78,
-  Heart_rate: 90,
-  Resp_Rate: 13,
-  ST: 0.44,
+  pLoss: 0,
+  pSrcLoss: 0,
+  pDstLoss: 0,
+  Rate: 509.165,
+  Temp: 27.9,
+  SpO2: 98,
+  Pulse_Rate: 73,
+  SYS: 148,
+  DIA: 84,
+  Heart_rate: 73,
+  Resp_Rate: 19,
+  ST: 0.3,
 };
 
 function getSamplePayload(mode: InputMode, kind: "normal" | "attack"): FeatureObject {
@@ -200,8 +238,8 @@ function resolveBackendModelId(dataset: DatasetId, task: TaskType, variant: Mode
 export function PredictPage() {
   const [datasetId, setDatasetId] = useState<DatasetId>("wustl_ehms");
   const [taskType, setTaskType] = useState<TaskType>("binary");
-  const [modelVariant, setModelVariant] = useState<ModelVariant>("federated_iid");
-  const [inputMode, setInputMode] = useState<InputMode>("prescaled_processed");
+  const [modelVariant, setModelVariant] = useState<ModelVariant>("fedlgbm_secagg_dp");
+  const [inputMode, setInputMode] = useState<InputMode>("raw_wustl");
   const [isBatch, setIsBatch] = useState(false);
   const [rawJson, setRawJson] = useState("");
   const [datasetsMeta, setDatasetsMeta] = useState<MultiDatasetMetricsResponse | null>(null);
@@ -242,6 +280,11 @@ export function PredictPage() {
       return;
     }
     setError(`Sample ${kind} record for ${datasetId} is unavailable from /metrics/datasets.`);
+  };
+
+  const loadMissedAttack = () => {
+    setError(null);
+    setRawJson(JSON.stringify(isBatch ? [SAMPLE_RAW_MISSED_ATTACK] : SAMPLE_RAW_MISSED_ATTACK, null, 2));
   };
 
   const handleDatasetChange = (nextDs: DatasetId) => {
@@ -440,6 +483,18 @@ export function PredictPage() {
               <ShieldAlert size={14} aria-hidden="true" />
               Load Sample Attack Record
             </button>
+            {datasetId === "wustl_ehms" && inputMode === "raw_wustl" ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={loadMissedAttack}
+                disabled={loading}
+                title="A real Spoofing record that the privacy model misses and the model without noise detects"
+              >
+                <ShieldAlert size={14} aria-hidden="true" />
+                Load Missed Attack Example
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-secondary"

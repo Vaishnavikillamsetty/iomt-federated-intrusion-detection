@@ -34,8 +34,8 @@ export function ReplayPage() {
   const isViewer = role === "viewer";
   const isAnalyst = role === "analyst";
 
-  const [modelId, setModelId] = useState<ModelId>("federated_iid");
-  const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_processed_test");
+  const [modelId, setModelId] = useState<ModelId>("wustl_ehms__fedlgbm_secagg_dp");
+  const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_raw_test");
   const [batchSize, setBatchSize] = useState<string>("25");
   const [intervalMs, setIntervalMs] = useState<string>("200");
   const [maxRecords, setMaxRecords] = useState<string>("200");
@@ -296,8 +296,10 @@ export function ReplayPage() {
                 onChange={(e) => {
                   const next = e.target.value as ModelId;
                   setModelId(next);
-                  // Federated LightGBM models read raw feature values, so replay the raw capture.
-                  if (next.includes("fedlgbm")) setSourceDataset("wustl_raw");
+                  // Federated LightGBM models read raw feature values, so replay the raw test rows.
+                  if (next.includes("fedlgbm") && sourceDataset === "wustl_processed_test") {
+                    setSourceDataset("wustl_raw_test");
+                  }
                 }}
               >
                 <option value="wustl_ehms__fedlgbm_secagg_dp">wustl_ehms__fedlgbm_secagg_dp (Flower + SecAgg+ + DP)</option>
@@ -316,10 +318,11 @@ export function ReplayPage() {
                 disabled={controlsLocked}
                 onChange={(e) => setSourceDataset(e.target.value as SourceDataset)}
               >
+                <option value="wustl_raw_test">wustl_raw_test (3,264 unseen test records)</option>
                 <option value="wustl_processed_test" disabled={modelId.includes("fedlgbm")}>
-                  wustl_processed_test (prescaled)
+                  wustl_processed_test (same records, prescaled)
                 </option>
-                <option value="wustl_raw">wustl_raw (raw_wustl)</option>
+                <option value="wustl_raw">wustl_raw (full capture, includes training records)</option>
               </select>
             </div>
 

@@ -29,6 +29,7 @@ export const MAX_PREDICT_BATCH_SIZE = 500;
 export const MAX_REPLAY_BATCH_SIZE = 100;
 
 export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
+  wustl_raw_test: "raw_wustl",
   wustl_processed_test: "prescaled_processed",
   wustl_raw: "raw_wustl",
 };

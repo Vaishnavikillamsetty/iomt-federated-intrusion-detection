@@ -2,7 +2,7 @@ export type DatasetId = "wustl_ehms" | "ecu_ioht" | "ciciomt2024";
 export type TaskType = "binary" | "multiclass";
 export type ModelId = string;
 export type InputMode = "raw_wustl" | "raw_dataset" | "prescaled_processed";
-export type SourceDataset = "wustl_processed_test" | "wustl_raw";
+export type SourceDataset = "wustl_raw_test" | "wustl_processed_test" | "wustl_raw";
 export type ReplayState = "stopped" | "running" | "stopping" | "completed" | "error";
 export type UserRole = "admin" | "analyst" | "viewer";
 
