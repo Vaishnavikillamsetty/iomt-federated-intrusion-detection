@@ -23,6 +23,7 @@ DATASETS_OVERVIEW_FILE = "results/metrics/datasets_overview.json"
 PRIVACY_SWEEP_FILE = "results/metrics/privacy_sweep.json"
 EDGE_PROFILE_FILE = "results/edge_profile.json"
 FEDLGBM_SUMMARY_FILE = "results/metrics/fedlgbm/summary.json"
+FEDLGBM_GROUPED_FILE = "results/metrics/fedlgbm/grouped_split.json"
 FEDERATED_EFFICIENCY_FILE = "results/federated_efficiency.json"
 
 
@@ -138,7 +139,11 @@ class MetricsService:
     def get_federated_lightgbm(self) -> Dict[str, Any]:
         """Returns the Flower + SecAgg+ + DP federated LightGBM results and edge benchmark."""
         out: Dict[str, Any] = {"source_files": []}
-        for key, rel in (("experiments", FEDLGBM_SUMMARY_FILE), ("edge_efficiency", FEDERATED_EFFICIENCY_FILE)):
+        for key, rel in (
+            ("experiments", FEDLGBM_SUMMARY_FILE),
+            ("grouped_split", FEDLGBM_GROUPED_FILE),
+            ("edge_efficiency", FEDERATED_EFFICIENCY_FILE),
+        ):
             path = self.project_root / rel
             if path.exists():
                 with open(path, "r", encoding="utf-8") as f:

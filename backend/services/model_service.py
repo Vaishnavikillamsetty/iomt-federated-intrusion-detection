@@ -28,10 +28,10 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-from data_processing.cleaner import PORT_NAME_MAP
 from backend.services.preprocessing_service import (
     INPUT_MODE_PRESCALED,
     INPUT_MODE_RAW,
+    KNOWN_RAW_METADATA_COLUMNS,
     KNOWN_TARGET_COLUMNS,
     PreprocessingService,
 )
@@ -394,6 +394,13 @@ class UnifiedModelService:
                 f"use '{INPUT_MODE_RAW_DATASET}' or '{INPUT_MODE_PRESCALED}' for dataset '{dataset_id}'."
             )
 
+        if raw_features and input_mode == INPUT_MODE_PRESCALED:
+            raise ValueError(
+                f"input_mode '{INPUT_MODE_PRESCALED}' is not valid for federated LightGBM (fedlgbm) models: "
+                f"they were trained on raw feature values. Use "
+                f"'{INPUT_MODE_RAW if dataset_id == 'wustl_ehms' else INPUT_MODE_RAW_DATASET}'."
+            )
+
         prep = (self._fedlgbm_preprocessors if raw_features else self._dataset_preprocessors)[dataset_id]
         expected_features: List[str] = list(prep["features"])
         cat_features: List[str] = list(prep.get("categorical_features", []))
@@ -404,7 +411,8 @@ class UnifiedModelService:
         optional = set(KNOWN_TARGET_COLUMNS)
         if raw_features and input_mode == INPUT_MODE_RAW:
             # Raw WUSTL captures also carry addresses, MACs and labels the model never uses.
-            df = df[[c for c in df.columns if c in expected_features]]
+            # Only those known columns are dropped; anything else is rejected below.
+            df = df[[c for c in df.columns if c in expected_features or c not in KNOWN_RAW_METADATA_COLUMNS]]
         cols = list(df.columns)
         non_optional = [c for c in cols if c not in optional]
         extra_cols = [c for c in non_optional if c not in expected_features]
@@ -436,18 +444,8 @@ class UnifiedModelService:
 
         # raw_dataset or raw_wustl
         if dataset_id == "wustl_ehms" and "Sport" in ordered.columns:
-            def _parse_sport(val: Any) -> float:
-                if isinstance(val, (int, float, np.integer, np.floating)):
-                    return float(val)
-                s = str(val).strip()
-                if s in PORT_NAME_MAP:
-                    return float(PORT_NAME_MAP[s])
-                return float(s)
-
-            try:
-                ordered["Sport"] = ordered["Sport"].apply(_parse_sport)
-            except (ValueError, TypeError) as exc:
-                raise ValueError(f"Invalid Sport value for WUSTL record: {exc}") from exc
+            # Same port rules as the original WUSTL models: whole numbers from 0 to 65535.
+            ordered["Sport"] = self.preprocessor._validate_and_normalize_sport(ordered["Sport"])
 
         if cat_features and encoder is not None:
             for col in cat_features:

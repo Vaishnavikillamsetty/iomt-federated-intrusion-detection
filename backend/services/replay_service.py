@@ -68,6 +68,8 @@ class ReplayService:
         self.max_consecutive_errors = int(max_consecutive_errors)
 
         self._approved_sources: Dict[str, Path] = {
+            # Held-out test rows with raw values (built by data_processing/make_raw_test_split.py).
+            "wustl_raw_test": (self.project_root / "dataset" / "processed" / "wustl_raw_test.csv").resolve(),
             "wustl_processed_test": (self.project_root / "dataset" / "processed" / "test.csv").resolve(),
             "wustl_raw": (
                 self.project_root

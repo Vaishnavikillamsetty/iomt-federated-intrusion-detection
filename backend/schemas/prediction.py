@@ -62,6 +62,11 @@ InputModeLiteral = Literal[
 MAX_BATCH_SIZE = 500
 MAX_FEATURE_KEYS = 64
 MAX_STRING_VALUE_LEN = 128
+ATTACK_PROBABILITY_NOTE = (
+    "Binary models: the label is Attack when this is 0.5 or more. Multiclass models: this is 1 minus the "
+    "Normal probability, while the label is the single most likely class. The two can therefore disagree "
+    "near 0.5 (for example Normal 0.45, Spoofing 0.30, Data Alteration 0.25 gives label Normal and 0.55 here)."
+)
 
 
 def _reject_non_finite_mapping(mapping: Dict[str, Any]) -> Dict[str, Any]:
@@ -105,7 +110,7 @@ class SinglePredictionRequest(BaseModel):
     model_id: ModelIdLiteral = Field(
         ...,
         description="Detector model identifier (legacy WUSTL ID or dataset-prefixed ID).",
-        examples=["federated_iid"],
+        examples=["wustl_ehms__fedlgbm_secagg_dp"],
     )
     input_mode: InputModeLiteral = Field(
         ...,
@@ -131,12 +136,12 @@ class BatchPredictionRequest(BaseModel):
     model_id: ModelIdLiteral = Field(
         ...,
         description="Detector model identifier (legacy WUSTL ID or dataset-prefixed ID).",
-        examples=["federated_non_iid"],
+        examples=["wustl_ehms__fedlgbm_secagg_dp"],
     )
     input_mode: InputModeLiteral = Field(
         ...,
         description="Explicit preprocessing mode ('raw_wustl', 'raw_dataset', or 'prescaled_processed').",
-        examples=["prescaled_processed"],
+        examples=["raw_wustl"],
     )
     features: List[Dict[str, Any]] = Field(
         ...,
@@ -167,7 +172,7 @@ class SinglePredictionResponse(BaseModel):
     prediction: str
     predicted_label: int = Field(..., ge=0)
     is_intrusion: bool
-    attack_probability: float = Field(..., ge=0.0, le=1.0)
+    attack_probability: float = Field(..., ge=0.0, le=1.0, description=ATTACK_PROBABILITY_NOTE)
     inference_latency_ms: float = Field(..., ge=0.0)
     client_probabilities: Optional[Dict[str, float]] = None
     class_probabilities: Optional[Dict[str, float]] = None
@@ -179,7 +184,7 @@ class BatchPredictionItem(BaseModel):
     prediction: str
     predicted_label: int = Field(..., ge=0)
     is_intrusion: bool
-    attack_probability: float = Field(..., ge=0.0, le=1.0)
+    attack_probability: float = Field(..., ge=0.0, le=1.0, description=ATTACK_PROBABILITY_NOTE)
     client_probabilities: Optional[Dict[str, float]] = None
     class_probabilities: Optional[Dict[str, float]] = None
 

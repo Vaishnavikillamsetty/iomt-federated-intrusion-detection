@@ -111,6 +111,9 @@ record** with **1.5 MB** of RAM, against 1.03 ms / 9.4 MB for federated XGBoost 
 20–22 ms / 69–162 MB for RandomForest and ExtraTrees. Exceptions are listed in
 `ABSTRACT_ALIGNMENT.md`.
 
+These WUSTL scores use a row-by-row split. With whole attack bursts kept apart, WUSTL Attack F1
+is 62.1% at ε = 10 and 57.8% without DP. Report both.
+
 ---
 
 ## 5. Quick start (federated pipeline)
@@ -122,6 +125,8 @@ pip install -r requirements.txt
 python tasks.py prepare-data      # cache the 3 datasets (CICIoMT2024 takes a few minutes)
 python tasks.py federated-quick   # one Flower + SecAgg+ + DP run (WUSTL, binary, eps=10)
 python tasks.py federated         # full grid, about 3 hours on 4 cores
+python federated_learning/grouped_evaluation.py   # WUSTL test with whole attack bursts kept apart
+python data_processing/make_raw_test_split.py     # rebuild the test-only replay file
 python tasks.py fed-benchmark     # edge efficiency benchmark (1 core)
 python federated_learning/report.py   # rebuild results/FEDERATED_RESULTS.md
 ```
@@ -158,7 +163,7 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `GET` | `/health` | Public | Returns startup health, loaded model IDs (`centralized_baseline`, `federated_iid`, `federated_non_iid`), uptime, or HTTP `503` with path-redacted startup error details. |
 | `GET` | `/auth/mode` | Public | Reports active environment (`development` / `production`) and whether local development demo credentials are enabled (never exposes secrets). |
 | `POST` | `/auth/token` | Public | OAuth2 Password token endpoint (`application/x-www-form-urlencoded`, treating `username` as the user's email address) used by Swagger UI Authorize to auto-issue and attach `HS256` Bearer JWTs. |
-| `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. |
+| `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. Returns `429` after 5 failed tries for one account from one address, for one minute. |
 | `GET` | `/auth/me` | `admin`, `analyst`, `viewer` | Validates the OAuth2 Bearer JWT and returns the authenticated user's `email`, `name`, and `role`. |
 | `GET` | `/models` | `admin`, `analyst`, `viewer` | Lists available authoritative Phase 3/4 models, normalized weights, `decision_threshold`, `max_batch_size` (`500`), 31 feature names, and relative `artifact_paths`. |
 | `GET` | `/metrics/overview` | `admin`, `analyst`, `viewer` | Read-only consolidated metrics across `baseline_evaluation.json`, `federated_evaluation.json`, `comparative_experiments.json`, Stage 1b, and Option C summaries. |
@@ -167,7 +172,7 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `GET` | `/replay/status` | `admin`, `analyst`, `viewer` | Returns replay lifecycle state (`stopped`, `running`, `stopping`, `completed`, `error`), operational counters, and post-hoc evaluation summary. |
 | `GET` | `/replay/events` | `admin`, `analyst`, `viewer` | Returns recent bounded (`<= 500`) scored prediction events. |
 | `GET` | `/replay/alerts` | `admin`, `analyst`, `viewer` | Returns recent bounded (`<= 200`) model-predicted attack alerts (`high` / `medium`), strictly independent of CSV ground-truth labels. |
-| `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_processed_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
+| `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_raw_test` by default, `wustl_processed_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
 | `POST` | `/replay/stop` | `admin` only | Signals deterministic worker shutdown cleanly. |
 | `GET` | `/monitoring/system` | `admin` only | Host-machine CPU %, RAM %, and backend uptime via `psutil` (`measurement_scope: host_application_machine_only_not_iomt_medical_device`). |
 | `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with OAuth2 Password (`OAuth2PasswordBearer`) Authorize support via email/password (disabled when `IOMT_DISABLE_DOCS=1`). |

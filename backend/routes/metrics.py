@@ -5,6 +5,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.schemas.responses import (
     EdgeProfileResponse,
     ErrorResponse,
+    FederatedLightGBMMetricsResponse,
     MetricsEfficiencyResponse,
     MetricsOverviewResponse,
     MultiDatasetMetricsResponse,
@@ -170,6 +171,7 @@ async def get_metrics_edge(request: Request):
 
 @router.get(
     "/metrics/federated",
+    response_model=FederatedLightGBMMetricsResponse,
     dependencies=[Depends(require_roles("admin", "analyst", "viewer"))],
     responses={
         401: {"model": ErrorResponse, "description": "Authentication required"},
@@ -188,4 +190,4 @@ async def get_metrics_federated(request: Request):
         payload = await run_in_threadpool(metrics_service.get_federated_lightgbm)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    return {"success": True, **payload}
+    return FederatedLightGBMMetricsResponse(success=True, **payload)

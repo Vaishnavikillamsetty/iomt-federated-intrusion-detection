@@ -12,16 +12,17 @@ ReplayModelIdLiteral = Literal[
     "centralized_baseline",
     "federated_iid",
     "federated_non_iid",
-    # Federated LightGBM via Flower + SecAgg+ (+DP); reads raw values -> requires 'wustl_raw'.
+    # Federated LightGBM via Flower + SecAgg+ (+DP); reads raw values -> requires a raw source.
     "wustl_ehms__fedlgbm_secagg_dp",
     "wustl_ehms__fedlgbm_secagg",
 ]
 
 
-SourceDatasetLiteral = Literal["wustl_processed_test", "wustl_raw"]
+SourceDatasetLiteral = Literal["wustl_raw_test", "wustl_processed_test", "wustl_raw"]
 ReplayStateLiteral = Literal["stopped", "running", "stopping", "completed", "error"]
 
 EXPECTED_SOURCE_INPUT_MODE = {
+    "wustl_raw_test": "raw_wustl",
     "wustl_processed_test": "prescaled_processed",
     "wustl_raw": "raw_wustl",
 }
@@ -33,15 +34,19 @@ class ReplayStartRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model_id: ReplayModelIdLiteral = Field(
-        default="federated_iid",
+        default="wustl_ehms__fedlgbm_secagg_dp",
         description="Authoritative detector model identifier.",
     )
     source_dataset: SourceDatasetLiteral = Field(
-        default="wustl_processed_test",
-        description="Approved WUSTL dataset source ('wustl_processed_test' or 'wustl_raw').",
+        default="wustl_raw_test",
+        description=(
+            "Approved WUSTL source: 'wustl_raw_test' (raw values, 3,264 held-out test rows), "
+            "'wustl_processed_test' (the same rows, already scaled) or 'wustl_raw' (the full capture; "
+            "80% of it was used for training, so its scores are too high)."
+        ),
     )
     input_mode: InputModeLiteral = Field(
-        default="prescaled_processed",
+        default="raw_wustl",
         description="Must match the selected source_dataset.",
     )
     batch_size: int = Field(
@@ -70,8 +75,11 @@ class ReplayStartRequest(BaseModel):
                 f"source_dataset '{self.source_dataset}' requires input_mode '{expected_mode}', "
                 f"got '{self.input_mode}'."
             )
-        if "fedlgbm" in self.model_id and self.source_dataset != "wustl_raw":
-            raise ValueError(f"model '{self.model_id}' reads raw feature values; use source_dataset 'wustl_raw'.")
+        if "fedlgbm" in self.model_id and expected_mode != "raw_wustl":
+            raise ValueError(
+                f"model '{self.model_id}' reads raw feature values; "
+                f"use source_dataset 'wustl_raw_test' or 'wustl_raw'."
+            )
         return self
 
 

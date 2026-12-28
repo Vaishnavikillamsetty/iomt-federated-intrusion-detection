@@ -16,8 +16,9 @@ import json
 import logging
 import os
 import secrets
+import threading
 import time
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request, Security, status
@@ -27,6 +28,65 @@ import jwt
 from backend.schemas.auth import AuthenticatedUser, RoleLiteral
 
 logger = logging.getLogger("backend.auth")
+
+LOGIN_MAX_FAILURES = 5
+LOGIN_MAX_FAILURES_PER_ADDRESS = 30
+LOGIN_BLOCK_SECONDS = 60.0
+
+
+class LoginRateLimiter:
+    """
+    Blocks password guessing: after 5 failed logins for one account from one address, further
+    tries are refused until a minute after the last one. A higher limit per address covers
+    guessing across many accounts. Counts are kept in memory, per backend process.
+    """
+
+    def __init__(
+        self,
+        max_failures: int = LOGIN_MAX_FAILURES,
+        max_failures_per_address: int = LOGIN_MAX_FAILURES_PER_ADDRESS,
+        block_seconds: float = LOGIN_BLOCK_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self.max_failures = max_failures
+        self.max_failures_per_address = max_failures_per_address
+        self.block_seconds = block_seconds
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._attempts: Dict[Tuple[str, str], List[float]] = {}
+
+    def _limits(self, address: str, email: str) -> Tuple[Tuple[Tuple[str, str], int], ...]:
+        account = email.strip().lower()[:120]
+        return (((address, f"account:{account}"), self.max_failures), ((address, "all"), self.max_failures_per_address))
+
+    def begin(self, address: str, email: str) -> float:
+        """
+        Counts an attempt before the password is checked, so parallel guesses are limited too.
+        Returns 0 when the attempt may go on, otherwise the seconds left to wait.
+        """
+        with self._lock:
+            now = self._clock()
+            for key in [k for k, t in self._attempts.items() if now - t[-1] >= self.block_seconds]:
+                del self._attempts[key]
+            limits = self._limits(address, email)
+            for key, limit in limits:
+                times = self._attempts.get(key, [])
+                if len(times) >= limit:
+                    return self.block_seconds - (now - times[-1])
+            for key, _ in limits:
+                self._attempts.setdefault(key, []).append(now)
+            return 0.0
+
+    def succeeded(self, address: str, email: str) -> None:
+        """A correct password clears the account's failures and takes back this attempt."""
+        with self._lock:
+            (account_key, _), (address_key, _) = self._limits(address, email)
+            self._attempts.pop(account_key, None)
+            times = self._attempts.get(address_key, [])
+            if times:
+                times.pop()
+            if not times:
+                self._attempts.pop(address_key, None)
 
 JWT_ALGORITHM = "HS256"
 VALID_ROLES: Tuple[RoleLiteral, ...] = ("admin", "analyst", "viewer")
@@ -185,6 +245,7 @@ class AuthService:
                 # Ephemeral cryptographically random key in local dev when IOMT_JWT_SECRET is unset.
                 self._jwt_secret = secrets.token_urlsafe(48)
 
+        self.login_limiter = LoginRateLimiter()
         self._users_by_email: Dict[str, AuthUserRecord] = {}
         self._users_by_username: Dict[str, AuthUserRecord] = {}
         self._load_users(users_json=users_json)

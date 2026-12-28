@@ -122,6 +122,22 @@ class PrivacySweepResponse(BaseModel):
     honesty_notes: List[str]
 
 
+class FederatedLightGBMMetricsResponse(BaseModel):
+    """Federated LightGBM results (Flower + SecAgg+ + Differential Privacy)."""
+
+    success: bool = True
+    source_files: List[str]
+    experiments: Optional[Dict[str, Any]] = Field(
+        None, description="Every dataset / task / partition / epsilon run, plus detection per attack type."
+    )
+    grouped_split: Optional[Dict[str, Any]] = Field(
+        None, description="WUSTL-EHMS-2020 scores when whole attack bursts are kept out of training."
+    )
+    edge_efficiency: Optional[Dict[str, Any]] = Field(
+        None, description="Memory, speed and size compared with other tree models on one CPU core."
+    )
+
+
 class EdgeProfileResponse(BaseModel):
     """Read-only constrained edge device (1 CPU core / 512 MB budget) profile."""
 

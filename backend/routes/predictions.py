@@ -49,7 +49,7 @@ async def predict_single(payload: SinglePredictionRequest, request: Request):
             payload.model_id,
             payload.input_mode,
         )
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
@@ -94,7 +94,7 @@ async def predict_batch(payload: BatchPredictionRequest, request: Request):
             payload.model_id,
             payload.input_mode,
         )
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),

@@ -255,9 +255,14 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
     app_instance = FastAPI(
         title="IoMT Intrusion Detection API",
         description=(
-            "Unified FastAPI backend serving authoritative Phase 3 centralized and Phase 4 "
-            "federated LightGBM intrusion detection models on WUSTL-EHMS-2020 features. "
-            "Excludes Phase 5 noisy experimental models and makes no Differential Privacy claims."
+            "Detects attacks in Internet of Medical Things (IoMT) traffic with LightGBM models. "
+            "The main models were trained with federated learning in Flower: SecAgg+ hides each gateway's "
+            "update, and record-level Differential Privacy (epsilon = 10, delta = 1e-5) protects the training "
+            "records. Their IDs end in 'fedlgbm_secagg_dp'. Models without privacy noise "
+            "('fedlgbm_secagg'), older soft-voting federated models and centralized models are kept for "
+            "comparison and carry no Differential Privacy guarantee. "
+            "Datasets: WUSTL-EHMS-2020 (main), ECU-IoHT and CICIoMT2024. "
+            "Replay uses recorded traffic, not a live hospital network."
         ),
         version="1.0.0",
         docs_url=None if disable_docs else "/docs",

@@ -1,5 +1,7 @@
 """Authentication endpoints for login, OAuth2 password token issuance, session check, and demo mode discovery."""
 
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -16,9 +18,20 @@ from backend.services.auth import get_auth_service, get_current_user
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+# The two login routes are plain `def`, not `async def`: bcrypt is slow on purpose, so FastAPI must
+# run it in a worker thread or every other request would wait for it.
 def _authenticate_and_issue_token(request: Request, email: str, password: str) -> LoginResponse:
     """Single authentication and HS256 JWT issuance helper shared across JSON and OAuth2 endpoints."""
     auth_svc = get_auth_service(request)
+    address = request.client.host if request.client else "unknown"
+    wait_seconds = auth_svc.login_limiter.begin(address, email)
+    if wait_seconds > 0:
+        retry_after = max(1, math.ceil(wait_seconds))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed logins. Try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
     user_record = auth_svc.authenticate(email, password)
     if user_record is None:
         raise HTTPException(
@@ -26,6 +39,7 @@ def _authenticate_and_issue_token(request: Request, email: str, password: str) -
             detail="Invalid email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    auth_svc.login_limiter.succeeded(address, email)
     token, expires_in = auth_svc.create_access_token(user_record)
     return LoginResponse(
         success=True,
@@ -57,11 +71,12 @@ async def get_auth_mode(request: Request):
     response_model=LoginResponse,
     responses={
         401: {"model": ErrorResponse, "description": "Invalid email or password"},
+        429: {"model": ErrorResponse, "description": "Too many failed logins"},
         503: {"model": ErrorResponse, "description": "Authentication service unavailable"},
     },
     summary="OAuth2 Password token endpoint (enter email in username field)",
 )
-async def issue_oauth2_token(
+def issue_oauth2_token(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
 ):
@@ -74,11 +89,12 @@ async def issue_oauth2_token(
     response_model=LoginResponse,
     responses={
         401: {"model": ErrorResponse, "description": "Invalid credentials"},
+        429: {"model": ErrorResponse, "description": "Too many failed logins"},
         503: {"model": ErrorResponse, "description": "Authentication service unavailable"},
     },
     summary="Authenticate with JSON email and password to receive a Bearer JWT",
 )
-async def login(payload: LoginRequest, request: Request):
+def login(payload: LoginRequest, request: Request):
     """Validates JSON email/password credentials against salted bcrypt digests and returns a signed HS256 JWT."""
     return _authenticate_and_issue_token(request, payload.email, payload.password)
 
