@@ -39,7 +39,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from federated_learning.dp_histogram_gbdt import DEFAULT_DELTA, run_dp_federated_gbdt
-from federated_learning.multi_dataset import partition_dirichlet_non_iid, partition_iid_stratified
+from federated_learning.splits import partition_dirichlet_non_iid, partition_iid_stratified
 
 SEEDS = (42, 43, 44, 45, 46)
 EPSILON_GRID: Tuple[Optional[float], ...] = (1.0, 5.0, 10.0, None)  # None -> inf

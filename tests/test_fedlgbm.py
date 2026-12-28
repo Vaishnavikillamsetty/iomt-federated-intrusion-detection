@@ -98,7 +98,7 @@ def test_federated_binary_model_learns_and_exports_to_lightgbm():
     c0 = clients[0]
     c0.sync_global_model(grower.model.to_lightgbm_text(), grower.model.num_iterations, grower.model.init_score)
     raw = booster.predict(c0.X, raw_score=True)
-    np.testing.assert_allclose(raw, c0.raw[:, 0], atol=1e-9)
+    np.testing.assert_allclose(raw, c0.raw_scores[:, 0], atol=1e-9)
 
 
 def test_federated_multiclass_model_learns():

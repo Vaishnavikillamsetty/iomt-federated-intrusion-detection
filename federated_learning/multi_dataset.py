@@ -22,15 +22,6 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from flwr.common import FitRes, ndarrays_to_parameters, parameters_to_ndarrays
-from sklearn.metrics import (
-    accuracy_score,
-    average_precision_score,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.utils.class_weight import compute_sample_weight
 
@@ -39,76 +30,21 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from data.loaders import DatasetBundle, fit_transform_split, load_dataset
+from federated_learning.scores import binary_scores, multiclass_scores
 from federated_learning.server import MockClientProxy
+from federated_learning.splits import (
+    MAX_FLOOD_ROWS_PER_FILE,
+    partition_dirichlet_non_iid,
+    partition_iid_stratified,
+    split_ecu,
+    split_wustl,
+)
 from federated_learning.strategy import FedSoftVotingStrategy
 
 DEFAULT_DATASETS = ("wustl_ehms", "ecu_ioht", "ciciomt2024")
 DEFAULT_NUM_CLIENTS = 3
 DEFAULT_DIRICHLET_ALPHA = 0.5
 DEFAULT_RANDOM_STATE = 42
-
-
-def partition_iid_stratified(y: np.ndarray, num_clients: int = 3, random_state: int = 42) -> List[np.ndarray]:
-    """Uniformly distributes sample indices across clients while stratifying class ratios."""
-    rng = np.random.RandomState(random_state)
-    buckets: List[List[int]] = [[] for _ in range(num_clients)]
-    for cls in np.unique(y):
-        cls_idx = np.where(y == cls)[0]
-        rng.shuffle(cls_idx)
-        splits = np.array_split(cls_idx, num_clients)
-        for cid, part in enumerate(splits):
-            buckets[cid].extend(part.tolist())
-
-    out: List[np.ndarray] = []
-    for cid in range(num_clients):
-        arr = np.asarray(buckets[cid], dtype=np.int64)
-        rng.shuffle(arr)
-        out.append(arr)
-    return out
-
-
-def partition_dirichlet_non_iid(
-    y_multi: np.ndarray,
-    y_bin: np.ndarray,
-    num_clients: int = 3,
-    alpha: float = DEFAULT_DIRICHLET_ALPHA,
-    random_state: int = 42,
-    min_samples_per_client: int = 50,
-) -> List[np.ndarray]:
-    """
-    Partitions training indices across `num_clients` using per-class symmetric
-    Dirichlet(alpha) draws on multi-class labels. Guarantees every client receives
-    at least `min_samples_per_client` samples and both binary classes (0 and 1).
-    """
-    unique_classes = np.unique(y_multi)
-    for attempt in range(25):
-        rng = np.random.RandomState(random_state + attempt * 17)
-        client_lists: List[List[int]] = [[] for _ in range(num_clients)]
-        for cls in unique_classes:
-            cls_idx = np.where(y_multi == cls)[0]
-            rng.shuffle(cls_idx)
-            probs = rng.dirichlet(np.full(num_clients, alpha, dtype=np.float64))
-            counts = rng.multinomial(len(cls_idx), probs)
-            cursor = 0
-            for cid in range(num_clients):
-                c = int(counts[cid])
-                if c > 0:
-                    client_lists[cid].extend(cls_idx[cursor : cursor + c].tolist())
-                    cursor += c
-
-        valid = all(
-            len(lst) >= min_samples_per_client and len(np.unique(y_bin[np.asarray(lst, dtype=np.int64)])) >= 2
-            for lst in client_lists
-        )
-        if valid:
-            out: List[np.ndarray] = []
-            for lst in client_lists:
-                arr = np.asarray(lst, dtype=np.int64)
-                rng.shuffle(arr)
-                out.append(arr)
-            return out
-
-    raise RuntimeError(f"Failed to draw balanced Dirichlet(alpha={alpha}) partition across {num_clients} clients.")
 
 
 class MultiDatasetFlowerClient(fl.client.NumPyClient):
@@ -176,86 +112,6 @@ class MultiDatasetFlowerClient(fl.client.NumPyClient):
             "model_size_bytes": int(len(model_bytes)),
         }
         return [model_bytes], self.num_samples, metrics
-
-
-def _compute_binary_metrics(
-    y_true: np.ndarray,
-    y_prob: np.ndarray,
-    pred_elapsed_sec: float,
-) -> Dict[str, Any]:
-    y_pred = (y_prob >= 0.5).astype(np.int32)
-    cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
-    tn, fp, fn, tp = (int(x) for x in cm.ravel())
-    fpr = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
-    fnr = float(fn / (fn + tp)) if (fn + tp) > 0 else 0.0
-    return {
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "precision": float(precision_score(y_true, y_pred, pos_label=1, zero_division=0)),
-        "recall": float(recall_score(y_true, y_pred, pos_label=1, zero_division=0)),
-        "f1_score": float(f1_score(y_true, y_pred, pos_label=1, zero_division=0)),
-        "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
-        "roc_auc": float(roc_auc_score(y_true, y_prob)),
-        "pr_auc": float(average_precision_score(y_true, y_prob)),
-        "fpr": fpr,
-        "fnr": fnr,
-        "latency_ms_per_sample": float((pred_elapsed_sec / max(1, len(y_true))) * 1000.0),
-        "confusion_matrix": {
-            "true_negative": tn,
-            "false_positive": fp,
-            "false_negative": fn,
-            "true_positive": tp,
-        },
-    }
-
-
-def _compute_multiclass_metrics(
-    y_true: np.ndarray,
-    y_prob: np.ndarray,
-    class_names: Dict[int, str],
-    pred_elapsed_sec: float,
-) -> Dict[str, Any]:
-    y_pred = np.argmax(y_prob, axis=1).astype(np.int32)
-    label_ids = sorted(class_names.keys())
-    cm = confusion_matrix(y_true, y_pred, labels=label_ids)
-
-    per_class_f1_arr = f1_score(y_true, y_pred, labels=label_ids, average=None, zero_division=0)
-    per_class_rec_arr = recall_score(y_true, y_pred, labels=label_ids, average=None, zero_division=0)
-    per_class_prec_arr = precision_score(y_true, y_pred, labels=label_ids, average=None, zero_division=0)
-    per_class = {}
-    for idx, cid in enumerate(label_ids):
-        cname = class_names[cid]
-        per_class[cname] = {
-            "precision": float(per_class_prec_arr[idx]),
-            "recall": float(per_class_rec_arr[idx]),
-            "f1_score": float(per_class_f1_arr[idx]),
-            "support": int(np.sum(y_true == cid)),
-        }
-
-    roc_ovr: Optional[float]
-    try:
-        present = np.unique(y_true)
-        if len(present) == len(label_ids) and len(label_ids) > 2:
-            roc_ovr = float(roc_auc_score(y_true, y_prob, multi_class="ovr", average="macro"))
-        else:
-            roc_ovr = None
-    except ValueError:
-        roc_ovr = None
-
-    return {
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "macro_precision": float(precision_score(y_true, y_pred, average="macro", zero_division=0)),
-        "macro_recall": float(recall_score(y_true, y_pred, average="macro", zero_division=0)),
-        "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
-        "weighted_f1": float(f1_score(y_true, y_pred, average="weighted", zero_division=0)),
-        "roc_auc_ovr_macro": roc_ovr,
-        "latency_ms_per_sample": float((pred_elapsed_sec / max(1, len(y_true))) * 1000.0),
-        "class_names": [class_names[cid] for cid in label_ids],
-        "per_class_metrics": per_class,
-        "confusion_matrix": {
-            "labels": [class_names[cid] for cid in label_ids],
-            "matrix": [[int(v) for v in row] for row in cm.tolist()],
-        },
-    }
 
 
 def _train_centralized_booster(
@@ -391,16 +247,16 @@ def _run_federated_soft_voting(
         c_elapsed = time.perf_counter() - t_c0
         ens_prob += w * p_c
         if task == "binary":
-            c_met = _compute_binary_metrics(y_test, p_c, c_elapsed)
+            c_met = binary_scores(y_test, p_c, c_elapsed)
         else:
-            c_met = _compute_multiclass_metrics(y_test, p_c, class_names, c_elapsed)
+            c_met = multiclass_scores(y_test, p_c, class_names, c_elapsed)
         per_client_eval[str(cid)] = c_met
 
     ens_elapsed = time.perf_counter() - t_pred0
     if task == "binary":
-        ens_metrics = _compute_binary_metrics(y_test, ens_prob, ens_elapsed)
+        ens_metrics = binary_scores(y_test, ens_prob, ens_elapsed)
     else:
-        ens_metrics = _compute_multiclass_metrics(y_test, ens_prob, class_names, ens_elapsed)
+        ens_metrics = multiclass_scores(y_test, ens_prob, class_names, ens_elapsed)
 
     meta = {
         "partition_type": partition_type,
@@ -423,164 +279,110 @@ def _run_federated_soft_voting(
     return ens_metrics
 
 
-def _prepare_dataset_split(
-    bundle: DatasetBundle,
-    dataset_id: str,
-    random_state: int = DEFAULT_RANDOM_STATE,
-) -> Tuple[
-    pd.DataFrame,
-    pd.DataFrame,
-    pd.DataFrame,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    Dict[str, Any],
-    Optional[Dict[str, Any]],
-]:
-    """Creates zero-leakage dataset splits preserving exact scientific semantics."""
-    n = bundle.num_samples
-    indices = np.arange(n, dtype=np.int64)
-    session_group_info: Optional[Dict[str, Any]] = None
-
+def _split_for_this_method(
+    bundle: DatasetBundle, dataset_id: str, random_state: int
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict[str, Any]]:
+    """
+    PURPOSE: Row numbers for training, validation and test, plus a description for the report.
+    WHY:     The split functions themselves are in splits.py. Only CICIoMT2024 is different
+             here: this older method keeps at most 15,000 rows of EVERY training file.
+    """
     if dataset_id == "wustl_ehms":
-        # Reproduce exact canonical Phase 2/3 stratified split (random_state=42)
-        tr_full_idx, te_idx = train_test_split(
-            indices, test_size=0.20, stratify=bundle.multiclass_labels, random_state=random_state
-        )
-        tr_idx, val_idx = train_test_split(
-            tr_full_idx,
-            test_size=0.20,
-            stratify=bundle.binary_labels[tr_full_idx],
-            random_state=random_state,
-        )
-        split_protocol = {
+        train, val, test = split_wustl(bundle, random_state)
+        protocol = {
             "primary_split": "canonical_row_stratified_80_20",
-            "train_samples": int(len(tr_idx)),
-            "val_samples": int(len(val_idx)),
-            "test_samples": int(len(te_idx)),
+            "train_samples": int(len(train)),
+            "val_samples": int(len(val)),
+            "test_samples": int(len(test)),
             "note": (
                 "Matches Phase 2/3 WUSTL stratified split (10,443 train / 2,611 val / 3,264 test). "
                 "Accompanied by an explicit Block_ID GroupShuffleSplit robustness check."
             ),
         }
+        return train, val, test, protocol
 
-        # Group-aware Block_ID split (same logic explaining ~19.5% Attack F1 drop)
-        gss = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=random_state)
-        g_tr_full, g_te = next(gss.split(indices, bundle.binary_labels, groups=bundle.groups))
-        g_tr, g_val = train_test_split(
-            g_tr_full,
-            test_size=0.20,
-            stratify=bundle.binary_labels[g_tr_full],
-            random_state=random_state,
-        )
-        X_g_tr_raw = bundle.X.iloc[g_tr].reset_index(drop=True)
-        X_g_tr_sc, [X_g_val_sc, X_g_te_sc], _ = fit_transform_split(
-            X_g_tr_raw,
-            [bundle.X.iloc[g_val].reset_index(drop=True), bundle.X.iloc[g_te].reset_index(drop=True)],
-            bundle.features,
-            bundle.categorical_features,
-            scale_numeric=True,
-        )
-        grp_booster, grp_fit_sec, _ = _train_centralized_booster(
-            X_g_tr_sc,
-            bundle.binary_labels[g_tr],
-            X_g_val_sc,
-            bundle.binary_labels[g_val],
-            bundle.features,
-            "binary",
-            2,
-            300,
-            random_state,
-        )
-        t_gp = time.perf_counter()
-        grp_prob = np.asarray(grp_booster.predict(X_g_te_sc.to_numpy(dtype=np.float32)), dtype=np.float64)
-        grp_elapsed = time.perf_counter() - t_gp
-        session_group_info = _compute_binary_metrics(bundle.binary_labels[g_te], grp_prob, grp_elapsed)
-        session_group_info["training_time_sec"] = float(grp_fit_sec)
-        session_group_info["split_type"] = "Block_ID_GroupShuffleSplit_80_20"
-        session_group_info["train_samples"] = int(len(g_tr))
-        session_group_info["test_samples"] = int(len(g_te))
-        session_group_info["why_lower_than_random_split"] = bundle.metadata.get("session_group_note")
-
-    elif dataset_id == "ecu_ioht":
-        # Strictly group-aware split over 30s chronological capture windows
-        gss_te = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=random_state)
-        tr_full_idx, te_idx = next(gss_te.split(indices, bundle.multiclass_labels, groups=bundle.groups))
-        gss_val = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=random_state)
-        sub_tr_pos, sub_val_pos = next(
-            gss_val.split(tr_full_idx, bundle.multiclass_labels[tr_full_idx], groups=bundle.groups[tr_full_idx])
-        )
-        tr_idx = tr_full_idx[sub_tr_pos]
-        val_idx = tr_full_idx[sub_val_pos]
-        split_protocol = {
+    if dataset_id == "ecu_ioht":
+        train, val, test = split_ecu(bundle, random_state)
+        train_and_val = np.concatenate([train, val])
+        protocol = {
             "primary_split": "time_window_30s_GroupShuffleSplit",
-            "train_samples": int(len(tr_idx)),
-            "val_samples": int(len(val_idx)),
-            "test_samples": int(len(te_idx)),
-            "train_groups": int(len(np.unique(bundle.groups[tr_full_idx]))),
-            "test_groups": int(len(np.unique(bundle.groups[te_idx]))),
+            "train_samples": int(len(train)),
+            "val_samples": int(len(val)),
+            "test_samples": int(len(test)),
+            "train_groups": int(len(np.unique(bundle.groups[train_and_val]))),
+            "test_groups": int(len(np.unique(bundle.groups[test]))),
             "note": "Chronological 30s capture windows held out via GroupShuffleSplit to eliminate adjacent-packet leakage.",
         }
+        return train, val, test, protocol
 
-    elif dataset_id == "ciciomt2024":
-        # Official capture-disjoint train/*.csv vs test/*.csv split
-        tr_full_idx = np.where(bundle.predefined_split == "train")[0]
-        te_idx = np.where(bundle.predefined_split == "test")[0]
-        # Subsample only huge flood train CSVs deterministically for FL runtime while retaining 100% of test rows
-        rng = np.random.RandomState(random_state)
-        capped_tr_parts: List[np.ndarray] = []
-        max_per_group = 15000
-        grp_series = pd.Series(bundle.groups[tr_full_idx], index=tr_full_idx)
-        for _, grp_idxs in grp_series.groupby(grp_series).groups.items():
-            idx_arr = np.asarray(list(grp_idxs), dtype=np.int64)
-            if len(idx_arr) > max_per_group:
-                idx_arr = np.sort(rng.choice(idx_arr, size=max_per_group, replace=False))
-            capped_tr_parts.append(idx_arr)
-        tr_capped_idx = np.sort(np.concatenate(capped_tr_parts))
-        tr_idx, val_idx = train_test_split(
-            tr_capped_idx,
-            test_size=0.15,
-            stratify=bundle.multiclass_labels[tr_capped_idx],
-            random_state=random_state,
-        )
-        split_protocol = {
-            "primary_split": "official_capture_disjoint_train_test_csvs",
-            "raw_train_rows": int(len(tr_full_idx)),
-            "train_samples": int(len(tr_idx)),
-            "val_samples": int(len(val_idx)),
-            "test_samples": int(len(te_idx)),
-            "train_sampling": (
-                f"Deterministic capture-stratified cap <= {max_per_group:,} rows per train CSV "
-                f"(retaining 100% of rare attack CSVs); evaluated on ALL {len(te_idx):,} official test rows."
-            ),
-            "bluetooth_present": bool(bundle.metadata.get("bluetooth_present", False)),
-            "note": bundle.metadata.get("note"),
-        }
-    else:
+    if dataset_id != "ciciomt2024":
         raise ValueError(f"Unsupported dataset_id: {dataset_id}")
 
-    X_tr_raw = bundle.X.iloc[tr_idx].reset_index(drop=True)
-    X_val_raw = bundle.X.iloc[val_idx].reset_index(drop=True)
-    X_te_raw = bundle.X.iloc[te_idx].reset_index(drop=True)
-
-    return (
-        X_tr_raw,
-        X_val_raw,
-        X_te_raw,
-        bundle.binary_labels[tr_idx],
-        bundle.binary_labels[val_idx],
-        bundle.binary_labels[te_idx],
-        bundle.multiclass_labels[tr_idx],
-        bundle.multiclass_labels[val_idx],
-        bundle.multiclass_labels[te_idx],
-        bundle.original_labels[tr_idx],
-        split_protocol,
-        session_group_info,
+    all_train = np.where(bundle.predefined_split == "train")[0]
+    test = np.where(bundle.predefined_split == "test")[0]
+    random = np.random.RandomState(random_state)
+    kept_rows: List[np.ndarray] = []
+    for file_name in np.unique(bundle.groups[all_train]):
+        rows = all_train[bundle.groups[all_train] == file_name]
+        if len(rows) > MAX_FLOOD_ROWS_PER_FILE:
+            rows = np.sort(random.choice(rows, size=MAX_FLOOD_ROWS_PER_FILE, replace=False))
+        kept_rows.append(rows)
+    train_and_val = np.sort(np.concatenate(kept_rows))
+    train, val = train_test_split(
+        train_and_val,
+        test_size=0.15,
+        stratify=bundle.multiclass_labels[train_and_val],
+        random_state=random_state,
     )
+    protocol = {
+        "primary_split": "official_capture_disjoint_train_test_csvs",
+        "raw_train_rows": int(len(all_train)),
+        "train_samples": int(len(train)),
+        "val_samples": int(len(val)),
+        "test_samples": int(len(test)),
+        "train_sampling": (
+            f"Deterministic capture-stratified cap <= {MAX_FLOOD_ROWS_PER_FILE:,} rows per train CSV "
+            f"(retaining 100% of rare attack CSVs); evaluated on ALL {len(test):,} official test rows."
+        ),
+        "bluetooth_present": bool(bundle.metadata.get("bluetooth_present", False)),
+        "note": bundle.metadata.get("note"),
+    }
+    return train, val, test, protocol
+
+
+def _score_with_bursts_kept_apart(bundle: DatasetBundle, random_state: int) -> Dict[str, Any]:
+    """
+    PURPOSE: A harder WUSTL test. All records of one attack burst (same Block_ID) are either
+             in training or in the test, never in both.
+    WHY:     It shows how well the model does on attack bursts that it has never seen.
+    OUTPUT:  The scores of a normal LightGBM model on this harder split.
+    """
+    labels = bundle.binary_labels
+    rows = np.arange(bundle.num_samples, dtype=np.int64)
+    splitter = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=random_state)
+    train_and_val, test = next(splitter.split(rows, labels, groups=bundle.groups))
+    train, val = train_test_split(
+        train_and_val, test_size=0.20, stratify=labels[train_and_val], random_state=random_state
+    )
+    X_train, [X_val, X_test], _ = fit_transform_split(
+        bundle.X.iloc[train].reset_index(drop=True),
+        [bundle.X.iloc[val].reset_index(drop=True), bundle.X.iloc[test].reset_index(drop=True)],
+        bundle.features,
+        bundle.categorical_features,
+        scale_numeric=True,
+    )
+    booster, training_seconds, _ = _train_centralized_booster(
+        X_train, labels[train], X_val, labels[val], bundle.features, "binary", 2, 300, random_state
+    )
+    start = time.perf_counter()
+    probability = np.asarray(booster.predict(X_test.to_numpy(dtype=np.float32)), dtype=np.float64)
+    scores = binary_scores(labels[test], probability, time.perf_counter() - start)
+    scores["training_time_sec"] = float(training_seconds)
+    scores["split_type"] = "Block_ID_GroupShuffleSplit_80_20"
+    scores["train_samples"] = int(len(train))
+    scores["test_samples"] = int(len(test))
+    scores["why_lower_than_random_split"] = bundle.metadata.get("session_group_note")
+    return scores
 
 
 def _extract_real_test_samples(
@@ -618,20 +420,16 @@ def run_dataset_pipeline(
     print(f"\n{'=' * 70}\n[MultiDataset] Loading {dataset_id}...\n{'=' * 70}")
     bundle = load_dataset(dataset_id, project_root=project_root)
 
-    (
-        X_tr_raw,
-        X_val_raw,
-        X_te_raw,
-        y_tr_bin,
-        y_val_bin,
-        y_te_bin,
-        y_tr_multi,
-        y_val_multi,
-        y_te_multi,
-        orig_tr_labels,
-        split_protocol,
-        session_group_info,
-    ) = _prepare_dataset_split(bundle, dataset_id, random_state=random_state)
+    train_rows, val_rows, test_rows, split_protocol = _split_for_this_method(bundle, dataset_id, random_state)
+    session_group_info = _score_with_bursts_kept_apart(bundle, random_state) if dataset_id == "wustl_ehms" else None
+
+    X_tr_raw = bundle.X.iloc[train_rows].reset_index(drop=True)
+    X_val_raw = bundle.X.iloc[val_rows].reset_index(drop=True)
+    X_te_raw = bundle.X.iloc[test_rows].reset_index(drop=True)
+    y_tr_bin, y_tr_multi = bundle.binary_labels[train_rows], bundle.multiclass_labels[train_rows]
+    y_val_bin, y_val_multi = bundle.binary_labels[val_rows], bundle.multiclass_labels[val_rows]
+    y_te_bin, y_te_multi = bundle.binary_labels[test_rows], bundle.multiclass_labels[test_rows]
+    orig_tr_labels = bundle.original_labels[train_rows]
 
     # Fit encoder & scaler strictly on training split (never on val/test)
     X_tr, [X_val, X_te], prep_artifacts = fit_transform_split(
@@ -696,9 +494,9 @@ def run_dataset_pipeline(
         cent_prob = np.asarray(cent_booster.predict(X_te_np), dtype=np.float64)
         cent_pred_sec = time.perf_counter() - t_p0
         if task == "binary":
-            cent_metrics = _compute_binary_metrics(y_te_t, cent_prob, cent_pred_sec)
+            cent_metrics = binary_scores(y_te_t, cent_prob, cent_pred_sec)
         else:
-            cent_metrics = _compute_multiclass_metrics(y_te_t, cent_prob, class_names, cent_pred_sec)
+            cent_metrics = multiclass_scores(y_te_t, cent_prob, class_names, cent_pred_sec)
         cent_metrics["training_time_sec"] = float(cent_fit_sec)
         cent_metrics["best_iteration"] = int(best_iter)
         cent_metrics["communication_kb"] = 0.0

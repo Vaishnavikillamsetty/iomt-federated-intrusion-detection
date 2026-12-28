@@ -1,19 +1,20 @@
 """
-Runs the full experiment grid for the federated LightGBM + Flower IDS described in the abstract.
+PURPOSE: Trains and tests every federated model of the project, one after another.
+WHY:     The result tables need the same test for all datasets, splits and privacy levels.
+HOW:     For each dataset, each task (binary, multiclass), each split (IID, Non-IID) and each
+         epsilon (1, 5, 10, no noise):
+         1. train with Flower and SecAgg+
+         2. test on unseen records
+         3. save the model in models/fedlgbm/ and the scores in results/metrics/fedlgbm/runs/
+         A run that is already saved is skipped, so a stopped run can be continued.
+         At the end everything is collected in results/metrics/fedlgbm/summary.json.
 
-For every dataset (WUSTL-EHMS-2020 primary, ECU-IoHT and CICIoMT2024 cross-domain),
-task (binary, multiclass), client partition (IID, non-IID Dirichlet 0.5) and privacy level
-(epsilon = 1, 5, 10 and no DP), it trains a model with Flower + SecAgg+ and records:
-accuracy / F1 / ROC-AUC, per-attack detection, the privacy guarantee, communication
-and timing. It also trains a centralized LightGBM on the same split as a reference.
+RUN:
+    python federated_learning/run_experiments.py                 # everything (slow)
+    python federated_learning/run_experiments.py --quick         # one short run (WUSTL)
 
-Every run is saved to `results/metrics/fedlgbm/runs/<key>.json` and skipped if it exists,
-so an interrupted sweep can be resumed. The summary goes to
-`results/metrics/fedlgbm/summary.json`.
-
-Usage:
-    python federated_learning/run_experiments.py                 # full grid
-    python federated_learning/run_experiments.py --quick         # WUSTL only, IID, eps 10
+VIVA: What do you compare the federated model with?
+      With a normal LightGBM trained on all records in one place, using the same test records.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import numpy as np
 
@@ -36,8 +37,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from federated_learning.fedlgbm import FedLGBMModel, TrainingConfig, evaluate_model  # noqa: E402
+from federated_learning.fedlgbm import FedLGBMModel, default_config, evaluate_model  # noqa: E402
 from federated_learning.fl_data import DATASETS, PreparedDataset, prepare_dataset  # noqa: E402
+from federated_learning.scores import binary_scores, multiclass_scores  # noqa: E402
 
 OUT_DIR = PROJECT_ROOT / "results" / "metrics" / "fedlgbm"
 RUNS_DIR = OUT_DIR / "runs"
@@ -45,7 +47,8 @@ MODELS_DIR = PROJECT_ROOT / "models" / "fedlgbm"
 HEADLINE_EPSILON = 10.0
 EPSILONS = (1.0, 5.0, 10.0, math.inf)
 
-# Abstract attack vectors -> the real labels each dataset contains (see data/LABEL_MAP.md).
+# The three attacks named in the abstract, and the label each dataset uses for them.
+# An empty list means the dataset does not contain this attack (see data/LABEL_MAP.md).
 ABSTRACT_ATTACKS: Dict[str, Dict[str, List[str]]] = {
     "DDoS": {
         "wustl_ehms": [],
@@ -78,116 +81,105 @@ ABSTRACT_ATTACKS: Dict[str, Dict[str, List[str]]] = {
 }
 
 
-def default_config(epsilon: float, seed: int = 42) -> TrainingConfig:
-    """Tuned settings. Under DP, fewer and shallower trees spend the privacy budget better."""
-    if math.isfinite(epsilon):
-        return TrainingConfig(
-            num_iterations=20,
-            max_depth=5,
-            features_per_level=8,
-            n_bins=255,
-            learning_rate=0.3,
-            reg_lambda=20.0,
-            min_child_hess=20.0,
-            sample_rate=1.0,
-            target_epsilon=float(epsilon),
-            seed=seed,
-        )
-    return TrainingConfig(
-        num_iterations=80,
-        max_depth=6,
-        features_per_level=16,
-        n_bins=255,
-        learning_rate=0.3,
-        reg_lambda=1.0,
-        min_child_hess=1.0,
-        sample_rate=1.0,
-        target_epsilon=None,
-        seed=seed,
-    )
-
-
 def eps_label(eps: float) -> str:
+    """PURPOSE: Epsilon as text for file names, for example "10" or "inf" (no noise)."""
     return "inf" if not math.isfinite(eps) else f"{eps:g}"
 
 
 def run_key(ds: str, task: str, partition: str, eps: float, seed: int, secagg: bool = True) -> str:
+    """PURPOSE: The name of one run. It is also the name of its result file."""
     return f"{ds}__{task}__{partition}__eps{eps_label(eps)}__seed{seed}" + ("" if secagg else "__nosecagg")
 
 
 def per_attack_detection(model: FedLGBMModel, data: PreparedDataset, task: str) -> Dict[str, Any]:
-    """Share of each original attack label that the model flags as an attack (binary) or
-    assigns to the right attack family (multiclass)."""
+    """
+    PURPOSE: Shows how well the model finds EACH attack type, not only the average.
+    OUTPUT:  For every label in the test data: number of records and a rate.
+             - binary, attack records: share that was found (detection_rate)
+             - binary, normal records: share that was wrongly called an attack (false_alarm_rate)
+             - multiclass: share that got the correct type (correct_family_rate)
+    """
     if len(data.test_original_labels) != len(data.X_test):
         return {}
-    prob = model.predict_proba(data.X_test)
-    if task == "binary":
-        flagged = prob >= 0.5
-    else:
-        pred = np.argmax(prob, axis=1)
-    out: Dict[str, Any] = {}
+    probability = model.predict_proba(data.X_test)
+
+    rates: Dict[str, Any] = {}
     for label in sorted(set(data.test_original_labels.tolist())):
-        m = data.test_original_labels == label
-        n = int(m.sum())
+        rows = data.test_original_labels == label
         if task == "binary":
-            rate = float(np.mean(flagged[m]))
-            is_normal = bool(np.all(data.y_test_bin[m] == 0))
-            out[label] = {
-                "support": n,
-                "metric": "false_alarm_rate" if is_normal else "detection_rate",
-                "value": rate,
-            }
+            is_normal = bool(np.all(data.y_test_bin[rows] == 0))
+            metric = "false_alarm_rate" if is_normal else "detection_rate"
+            value = float(np.mean(probability[rows] >= 0.5))
         else:
-            out[label] = {"support": n, "metric": "correct_family_rate", "value": float(np.mean(pred[m] == data.y_test_multi[m]))}
-    return out
+            metric = "correct_family_rate"
+            value = float(np.mean(np.argmax(probability[rows], axis=1) == data.y_test_multi[rows]))
+        rates[label] = {"support": int(rows.sum()), "metric": metric, "value": value}
+    return rates
 
 
 def train_centralized_reference(data: PreparedDataset, task: str, seed: int = 42) -> Dict[str, Any]:
-    """Plain LightGBM on the pooled training set (no federation, no privacy) for comparison."""
+    """
+    PURPOSE: Trains a normal LightGBM on all records together, to compare with our method.
+    WHY:     It shows what we lose (or not) by keeping the records private.
+    """
     import lightgbm as lgb
 
-    from federated_learning.multi_dataset import _compute_binary_metrics, _compute_multiclass_metrics
-
-    y = data.labels(task, "train")
+    y_train, y_test = data.labels(task, "train"), data.labels(task, "test")
     params: Dict[str, Any] = {"verbose": -1, "seed": seed, "num_threads": 2, "learning_rate": 0.1}
-    weight = None
+    record_weight = None
     if task == "binary":
         params["objective"] = "binary"
     else:
-        k = data.num_classes(task)
-        params.update(objective="multiclass", num_class=k)
-        freq = np.bincount(y, minlength=k) / len(y)
-        w = np.sqrt(1.0 / (k * np.maximum(freq, 1e-12)))
-        weight = (w / w.max())[y]
-    t0 = time.perf_counter()
-    booster = lgb.train(params, lgb.Dataset(data.X_train, y, weight=weight), num_boost_round=200)
-    fit = time.perf_counter() - t0
-    t1 = time.perf_counter()
-    prob = np.asarray(booster.predict(data.X_test), dtype=np.float64)
-    el = time.perf_counter() - t1
-    yt = data.labels(task, "test")
-    m = _compute_binary_metrics(yt, prob, el) if task == "binary" else _compute_multiclass_metrics(yt, prob, data.task_class_names(task), el)
-    m["training_time_sec"] = fit
-    return m
+        num_class = data.num_classes(task)
+        params.update(objective="multiclass", num_class=num_class)
+        # Rare attack types get more weight, the same rule as in server_trees.py.
+        class_share = np.bincount(y_train, minlength=num_class) / len(y_train)
+        class_weight = np.sqrt(1.0 / (num_class * np.maximum(class_share, 1e-12)))
+        record_weight = (class_weight / class_weight.max())[y_train]
+
+    start = time.perf_counter()
+    booster = lgb.train(params, lgb.Dataset(data.X_train, y_train, weight=record_weight), num_boost_round=200)
+    training_seconds = time.perf_counter() - start
+
+    start = time.perf_counter()
+    probability = np.asarray(booster.predict(data.X_test), dtype=np.float64)
+    test_seconds = time.perf_counter() - start
+
+    if task == "binary":
+        scores = binary_scores(y_test, probability, test_seconds)
+    else:
+        scores = multiclass_scores(y_test, probability, data.task_class_names(task), test_seconds)
+    scores["training_time_sec"] = training_seconds
+    return scores
 
 
-def run_one(ds: str, task: str, partition: str, eps: float, seed: int, secagg: bool = True, force: bool = False) -> Dict[str, Any]:
+def run_one(
+    ds: str, task: str, partition: str, eps: float, seed: int, secagg: bool = True, force: bool = False
+) -> Dict[str, Any]:
+    """
+    PURPOSE: Trains, tests and saves ONE federated model.
+    INPUT:   ds - dataset, task - binary or multiclass, partition - iid or non_iid,
+             eps - privacy level, force=True - train again even if a result is saved
+    OUTPUT:  The saved record with scores, privacy details and timing.
+    """
     from federated_learning.flower_app import RunSpec, run_federated
 
     key = run_key(ds, task, partition, eps, seed, secagg)
-    path = RUNS_DIR / f"{key}.json"
-    if path.exists() and not force:
-        return json.loads(path.read_text())
+    result_path = RUNS_DIR / f"{key}.json"
+    if result_path.exists() and not force:
+        return json.loads(result_path.read_text())
+
     data = prepare_dataset(ds, random_state=seed)
-    cfg = default_config(eps, seed)
     spec = RunSpec(dataset_id=ds, task=task, partition=partition, seed=seed)
     print(f"[run] {key} ...", flush=True)
-    res = run_federated(spec, cfg, secure_aggregation=secagg)
-    metrics = evaluate_model(res.model, data.X_test, data.labels(task, "test"), data.task_class_names(task))
+    result = run_federated(spec, default_config(eps, seed), secure_aggregation=secagg)
+    metrics = evaluate_model(result.model, data.X_test, data.labels(task, "test"), data.task_class_names(task))
+
     model_dir = MODELS_DIR / ds / task / partition
     model_dir.mkdir(parents=True, exist_ok=True)
     model_path = model_dir / f"eps{eps_label(eps)}_seed{seed}{'' if secagg else '_nosecagg'}.txt"
-    model_path.write_text(res.model.to_lightgbm_text())
+    model_path.write_text(result.model.to_lightgbm_text())
+
     record = {
         "key": key,
         "dataset": ds,
@@ -196,42 +188,105 @@ def run_one(ds: str, task: str, partition: str, eps: float, seed: int, secagg: b
         "epsilon": eps_label(eps),
         "seed": seed,
         "metrics": metrics,
-        "per_attack": per_attack_detection(res.model, data, task),
+        "per_attack": per_attack_detection(result.model, data, task),
         "model_file": str(model_path.relative_to(PROJECT_ROOT)),
         "model_file_kb": round(model_path.stat().st_size / 1024.0, 1),
-        "meta": res.meta,
+        "meta": result.meta,
     }
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=2, default=float))
-    headline = metrics.get("f1_score", metrics.get("macro_f1"))
-    print(f"[run] {key}: F1={headline:.4f} wall={res.meta['wall_time_sec']}s", flush=True)
+    result_path.write_text(json.dumps(record, indent=2, default=float))
+    main_score = metrics.get("f1_score", metrics.get("macro_f1"))
+    print(f"[run] {key}: F1={main_score:.4f} wall={result.meta['wall_time_sec']}s", flush=True)
     return record
 
 
 def abstract_attack_table(records: List[Dict[str, Any]], epsilon: str) -> Dict[str, Any]:
-    """Detection rate of each abstract attack vector per dataset (binary, IID, given epsilon)."""
+    """
+    PURPOSE: Shows how many DDoS, Data Injection and MitM records were found in each dataset.
+    INPUT:   records - all saved runs, epsilon - which privacy level to show
+    """
     table: Dict[str, Any] = {}
-    for attack, by_ds in ABSTRACT_ATTACKS.items():
+    for attack, labels_by_dataset in ABSTRACT_ATTACKS.items():
         table[attack] = {}
-        for ds, labels in by_ds.items():
-            rec = next(
-                (r for r in records if r["dataset"] == ds and r["task"] == "binary" and r["partition"] == "iid" and r["epsilon"] == epsilon and r["seed"] == 42 and not r["key"].endswith("nosecagg")),
-                None,
-            )
-            if not labels:
-                table[attack][ds] = "not present in this dataset"
-                continue
-            if rec is None or not rec.get("per_attack"):
-                table[attack][ds] = "not run"
-                continue
-            present = [lb for lb in labels if lb in rec["per_attack"]]
-            sup = sum(rec["per_attack"][lb]["support"] for lb in present)
-            hit = sum(rec["per_attack"][lb]["value"] * rec["per_attack"][lb]["support"] for lb in present)
-            table[attack][ds] = {"test_records": int(sup), "detection_rate": float(hit / sup) if sup else None, "labels": present}
+        for dataset_id, labels in labels_by_dataset.items():
+            table[attack][dataset_id] = _attack_result(records, dataset_id, labels, epsilon)
     return table
 
 
+def _attack_result(records: List[Dict[str, Any]], dataset_id: str, labels: List[str], epsilon: str) -> Any:
+    """PURPOSE: One cell of the table: records of this attack, and the share that was found."""
+    if not labels:
+        return "not present in this dataset"
+    key = f"{dataset_id}__binary__iid__eps{epsilon}__seed42"
+    run = next((record for record in records if record["key"] == key), None)
+    if run is None or not run.get("per_attack"):
+        return "not run"
+
+    present = [label for label in labels if label in run["per_attack"]]
+    total = sum(run["per_attack"][label]["support"] for label in present)
+    found = sum(run["per_attack"][label]["value"] * run["per_attack"][label]["support"] for label in present)
+    return {"test_records": int(total), "detection_rate": float(found / total) if total else None, "labels": present}
+
+
+def build_summary(records: List[Dict[str, Any]], centralized: Dict[str, Any]) -> Dict[str, Any]:
+    """PURPOSE: Collects the most important numbers of all runs in one dictionary."""
+    runs = []
+    for record in sorted(records, key=lambda r: r["key"]):
+        metrics, meta = record["metrics"], record["meta"]
+        runs.append(
+            {
+                "key": record["key"],
+                "dataset": record["dataset"],
+                "task": record["task"],
+                "partition": record["partition"],
+                "epsilon": record["epsilon"],
+                "seed": record["seed"],
+                "achieved_epsilon": meta["differential_privacy"]["achieved_epsilon"],
+                "secure_aggregation": meta["secure_aggregation"],
+                "accuracy": metrics["accuracy"],
+                "f1": metrics.get("f1_score"),
+                "macro_f1": metrics.get("macro_f1"),
+                "roc_auc": metrics.get("roc_auc", metrics.get("roc_auc_ovr_macro")),
+                "per_class_f1": {
+                    name: scores["f1_score"] for name, scores in metrics.get("per_class_metrics", {}).items()
+                },
+                "model_file_kb": record["model_file_kb"],
+                "communication_kb": meta["communication_kb"],
+                "wall_time_sec": meta["wall_time_sec"],
+                "mean_client_compute_ms_per_round": meta["mean_client_compute_ms_per_round"],
+            }
+        )
+    return {
+        "headline_epsilon": eps_label(HEADLINE_EPSILON),
+        "centralized_reference_lightgbm": centralized,
+        "abstract_attack_vectors_at_headline_epsilon": abstract_attack_table(records, eps_label(HEADLINE_EPSILON)),
+        "abstract_attack_vectors_without_dp": abstract_attack_table(records, "inf"),
+        "runs": runs,
+    }
+
+
+def save_summary(new_records: List[Dict[str, Any]], centralized: Dict[str, Any]) -> None:
+    """
+    PURPOSE: Writes summary.json from the new runs and all runs that were saved earlier.
+    WHY:     The website and results/FEDERATED_RESULTS.md read this one file.
+    """
+    saved = {path.stem: json.loads(path.read_text()) for path in sorted(RUNS_DIR.glob("*.json"))}
+    for record in new_records:
+        saved[record["key"]] = record
+
+    summary_path = OUT_DIR / "summary.json"
+    old_summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
+    # Keep the old comparison scores for datasets that were not trained this time.
+    centralized = {**old_summary.get("centralized_reference_lightgbm", {}), **centralized}
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    summary = build_summary(list(saved.values()), centralized)
+    summary_path.write_text(json.dumps(summary, indent=2, default=float))
+    print(f"[summary] {len(saved)} runs -> {summary_path}")
+
+
 def main() -> None:
+    """PURPOSE: Reads the options, runs all chosen experiments and saves the summary."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
     ap.add_argument("--tasks", nargs="+", default=["binary", "multiclass"])
@@ -246,7 +301,8 @@ def main() -> None:
     if args.summary_only:
         args.datasets = []
     if args.quick:
-        args.datasets, args.tasks, args.partitions, args.epsilons = ["wustl_ehms"], ["binary"], ["iid"], [HEADLINE_EPSILON]
+        args.datasets, args.tasks = ["wustl_ehms"], ["binary"]
+        args.partitions, args.epsilons = ["iid"], [HEADLINE_EPSILON]
 
     records: List[Dict[str, Any]] = []
     centralized: Dict[str, Any] = {}
@@ -261,48 +317,7 @@ def main() -> None:
             if args.secagg_ablation:
                 records.append(run_one(ds, task, "iid", HEADLINE_EPSILON, 42, secagg=False, force=args.force))
 
-    # Merge with any runs saved earlier so the summary always covers everything on disk.
-    on_disk = {p.stem: json.loads(p.read_text()) for p in sorted(RUNS_DIR.glob("*.json"))}
-    for r in records:
-        on_disk[r["key"]] = r
-    all_records = list(on_disk.values())
-    summary = {
-        "headline_epsilon": eps_label(HEADLINE_EPSILON),
-        "centralized_reference_lightgbm": centralized,
-        "abstract_attack_vectors_at_headline_epsilon": abstract_attack_table(all_records, eps_label(HEADLINE_EPSILON)),
-        "abstract_attack_vectors_without_dp": abstract_attack_table(all_records, "inf"),
-        "runs": [
-            {
-                "key": r["key"],
-                "dataset": r["dataset"],
-                "task": r["task"],
-                "partition": r["partition"],
-                "epsilon": r["epsilon"],
-                "seed": r["seed"],
-                "achieved_epsilon": r["meta"]["differential_privacy"]["achieved_epsilon"],
-                "secure_aggregation": r["meta"]["secure_aggregation"],
-                "accuracy": r["metrics"]["accuracy"],
-                "f1": r["metrics"].get("f1_score"),
-                "macro_f1": r["metrics"].get("macro_f1"),
-                "roc_auc": r["metrics"].get("roc_auc", r["metrics"].get("roc_auc_ovr_macro")),
-                "per_class_f1": {k: v["f1_score"] for k, v in r["metrics"].get("per_class_metrics", {}).items()},
-                "model_file_kb": r["model_file_kb"],
-                "communication_kb": r["meta"]["communication_kb"],
-                "wall_time_sec": r["meta"]["wall_time_sec"],
-                "mean_client_compute_ms_per_round": r["meta"]["mean_client_compute_ms_per_round"],
-            }
-            for r in sorted(all_records, key=lambda x: x["key"])
-        ],
-    }
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / "summary.json"
-    if centralized:
-        prev = json.loads(out.read_text()) if out.exists() else {}
-        merged = dict(prev.get("centralized_reference_lightgbm", {}))
-        merged.update(centralized)
-        summary["centralized_reference_lightgbm"] = merged
-    out.write_text(json.dumps(summary, indent=2, default=float))
-    print(f"[summary] {len(all_records)} runs -> {out}")
+    save_summary(records, centralized)
 
 
 if __name__ == "__main__":
