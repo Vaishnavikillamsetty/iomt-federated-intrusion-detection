@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: Soft voting method for all three datasets. It trained the 18 models in models/multi.
+NOW:     In the main method, the main method starts in fedlgbm.py.
+
+Original notes:
 Multi-Dataset Centralized & Flower Federated Evaluation Pipeline (Step 2).
 
 Runs reproducible Centralized Baseline, Federated IID, and Federated Non-IID
@@ -21,7 +26,7 @@ import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from flwr.common import FitRes, ndarrays_to_parameters, parameters_to_ndarrays
+from flwr.common import FitRes, ndarrays_to_parameters
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.utils.class_weight import compute_sample_weight
 

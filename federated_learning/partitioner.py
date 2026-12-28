@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: First federated method, soft voting. Divides the WUSTL records between the gateways.
+NOW:     In the main method, the split is in splits.py.
+
+Original notes:
 IoMT Intrusion Detection System - Federated Client Partitioner
 Partitions the WUSTL-EHMS-2020 training dataset across simulated IoMT clients.
 Supports both IID (uniform distribution) and Non-IID (heterogeneous distribution) partitioning.

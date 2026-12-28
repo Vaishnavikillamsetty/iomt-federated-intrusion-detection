@@ -1,4 +1,7 @@
 """
+PURPOSE: The harder WUSTL test. Whole attack bursts are either in training or in the test.
+WHY:     It shows how well the model finds attack bursts that it has never seen.
+
 Harder WUSTL-EHMS-2020 test: whole attack bursts are kept out of training.
 
 The normal 80/20 split works row by row, so rows from one attack burst land in both the

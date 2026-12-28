@@ -1,5 +1,5 @@
 """
-Tests for the federated LightGBM core (`federated_learning/fedlgbm.py`).
+Tests for the federated LightGBM core (the files listed in `federated_learning/fedlgbm.py`).
 
 Fast tests use synthetic data. The Flower end-to-end test starts Ray and is skipped unless
 RUN_FLOWER_TESTS=1 is set.

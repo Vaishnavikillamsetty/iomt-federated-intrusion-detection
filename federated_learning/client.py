@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: First federated method, soft voting. One gateway trains its own complete model.
+NOW:     In the main method, the gateway side is gateway_trainer.py.
+
+Original notes:
 IoMT Intrusion Detection System - Federated Client Module
 Represents an isolated simulated IoMT client running Flower NumPyClient.
 Trains local LightGBM model using strictly local training partition.

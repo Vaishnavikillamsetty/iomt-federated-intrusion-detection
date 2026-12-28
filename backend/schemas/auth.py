@@ -1,6 +1,7 @@
 """
-Pydantic schemas for JWT Authentication and Role-Based Access Control (RBAC).
-Passwords and password hashes are strictly excluded from all response models.
+PURPOSE: The shape of the login requests and answers (JSON).
+WHY:     FastAPI checks every request with these classes, so wrong input stops here.
+         No answer contains a password or a password hash.
 """
 
 from typing import Literal

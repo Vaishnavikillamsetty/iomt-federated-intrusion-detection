@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: First federated method, soft voting. Starts the training and tests the result.
+NOW:     In the main method, the server side is flower_app.py and server_trees.py.
+
+Original notes:
 IoMT Intrusion Detection System - Federated Server & Orchestrator
 Coordinates Flower federated rounds, executes IID and Non-IID experiments,
 evaluates global ensembles on the held-out test set, and generates comparative figures.

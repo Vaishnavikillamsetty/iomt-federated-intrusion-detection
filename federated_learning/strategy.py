@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: First federated method, soft voting. The server collects the gateway models and their weights.
+NOW:     In the main method, the server rules are in FedLGBMStrategy in flower_app.py.
+
+Original notes:
 IoMT Intrusion Detection System - Federated Soft-Voting Strategy
 Custom Flower strategy that collects local LightGBM model strings and sample counts,
 computes sample-based weights, and constructs a global soft-voting ensemble.

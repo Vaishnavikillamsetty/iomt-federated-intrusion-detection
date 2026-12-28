@@ -1,20 +1,18 @@
 """
-IoMT Intrusion Detection System - Data Loader Module
-Dynamically locates and loads raw IoMT datasets (WUSTL-EHMS-2020 and future CICIoMT2024).
+PURPOSE: Finds and reads the raw WUSTL-EHMS-2020 CSV file.
+OUTPUT:  A table with 16,318 rows and 45 columns.
 """
 
-import os
 from pathlib import Path
 from typing import Optional, Union
 import pandas as pd
 
 
 class DataLoader:
-    """Handles discovery and loading of raw datasets without hardcoding fragile paths."""
+    """PURPOSE: Knows in which folders the datasets are."""
 
     def __init__(self, base_dir: Optional[Union[str, Path]] = None):
         if base_dir is None:
-            # Default to project root
             self.base_dir = Path(__file__).resolve().parent.parent
         else:
             self.base_dir = Path(base_dir)
@@ -23,7 +21,7 @@ class DataLoader:
         self.processed_dir = self.base_dir / "dataset" / "processed"
 
     def get_wustl_filepath(self) -> Path:
-        """Locates the WUSTL-EHMS-2020 CSV file across known folder naming conventions."""
+        """PURPOSE: Finds the WUSTL CSV file. The folder can be written in three ways."""
         candidate_dirs = [
             self.raw_dir / "WUSTL_EHMS_2020",
             self.raw_dir / "WUSTL-EHMS-2020",
@@ -43,7 +41,7 @@ class DataLoader:
         )
 
     def load_wustl_raw(self) -> pd.DataFrame:
-        """Loads and returns the raw WUSTL-EHMS-2020 DataFrame."""
+        """PURPOSE: Reads the CSV file into a table. Nothing is changed yet."""
         file_path = self.get_wustl_filepath()
         print(f"[DataLoader] Loading WUSTL-EHMS-2020 dataset from: {file_path}")
         df = pd.read_csv(file_path)
@@ -51,5 +49,5 @@ class DataLoader:
         return df
 
     def get_ciciomt_dir(self) -> Path:
-        """Future-ready hook to locate CICIoMT2024 directory."""
+        """PURPOSE: The folder of the CICIoMT2024 dataset."""
         return self.raw_dir / "CICIoMT2024"

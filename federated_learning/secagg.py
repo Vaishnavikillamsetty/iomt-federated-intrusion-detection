@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: Our own secure aggregation from the first privacy trial.
+NOW:     In the main method, Flower's built-in SecAgg+ is used in flower_app.py.
+
+Original notes:
 Pairwise-Masked Additive Secret Sharing for Federated Histograms (Step 3).
 
 Implements single-server Secure Aggregation using X25519 Elliptic-Curve Diffie-Hellman

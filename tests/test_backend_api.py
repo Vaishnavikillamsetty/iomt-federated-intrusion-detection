@@ -538,5 +538,10 @@ def run_all_http_tests():
     print("\nALL Phase 6 Step 2 live HTTP backend tests passed!")
 
 
+def test_all_backend_addresses():
+    """Lets pytest run this file too (python tasks.py test)."""
+    run_all_http_tests()
+
+
 if __name__ == "__main__":
     run_all_http_tests()

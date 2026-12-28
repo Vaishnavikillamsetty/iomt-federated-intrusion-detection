@@ -1,8 +1,10 @@
 """
-Shared Inference Concurrency Coordinator (Phase 6, Step 3).
-Enforces global inference concurrency <= 1 via a BoundedSemaphore(1) paired with
-shared per-model threading.Lock instances acquired in a fixed global order to
-prevent concurrent LightGBM Booster calls and avoid deadlocks.
+PURPOSE: Lets only ONE prediction run at a time.
+WHY:     The predict page and the replay can ask the same model at the same moment.
+         Running them one after another is safe and keeps the computer responsive.
+HOW:     A lock works like the key of a room: only the one with the key can go in.
+         The global lock is taken first, then the lock of the model. Everyone uses the same
+         order, so two threads can never wait for each other forever (deadlock).
 """
 
 import threading
@@ -13,12 +15,7 @@ from backend.services.model_service import ALL_KNOWN_MODEL_IDS, UnifiedModelServ
 
 
 class InferenceCoordinator:
-    """
-    Coordinates all model inference calls across HTTP prediction routes and
-    the background replay worker using strict lock ordering:
-      1. global_semaphore (BoundedSemaphore(1))
-      2. per_model_locks[model_id]
-    """
+    """PURPOSE: Every prediction of the backend goes through this class."""
 
     def __init__(self, model_service: UnifiedModelService):
         self.model_service = model_service
@@ -44,7 +41,7 @@ class InferenceCoordinator:
             self._active_inferences -= 1
 
     def get_concurrency_stats(self) -> Dict[str, int]:
-        """Returns observed active and peak concurrent inference counts."""
+        """PURPOSE: How many predictions run now, and the most that ever ran together (tests use it)."""
         with self._metrics_lock:
             return {
                 "active_inferences": self._active_inferences,
@@ -57,7 +54,7 @@ class InferenceCoordinator:
         model_id: str,
         input_mode: str,
     ) -> Dict[str, Any]:
-        """Thread-safe coordinated single-record inference."""
+        """PURPOSE: Waits for its turn, then checks one record."""
         validated_id = self.model_service.validate_model_id(model_id)
         model_lock = self._per_model_locks[validated_id]
         with self._global_semaphore:
@@ -78,7 +75,7 @@ class InferenceCoordinator:
         model_id: str,
         input_mode: str,
     ) -> Dict[str, Any]:
-        """Thread-safe coordinated batch inference."""
+        """PURPOSE: Waits for its turn, then checks many records."""
         validated_id = self.model_service.validate_model_id(model_id)
         model_lock = self._per_model_locks[validated_id]
         with self._global_semaphore:

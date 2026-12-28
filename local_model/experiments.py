@@ -1,8 +1,8 @@
 """
-IoMT Intrusion Detection System - Comparative Experiments
-Runs empirical experiments to evaluate:
-1. Scaled vs Unscaled numerical features on LightGBM.
-2. Network-only features vs Network + Biometric features (quantifying clinical vital impact).
+PURPOSE: Two small extra experiments with the normal LightGBM model:
+         1. Is scaling of the features needed?
+         2. Do the patient values (heart rate and so on) help, or are network values enough?
+RUN:     python local_model/experiments.py
 """
 
 import sys
@@ -63,7 +63,7 @@ class BaselineExperiments:
         y = cleaned_df["Label"].astype(int).copy()
         y_multi = cleaned_df["Attack_Category_Code"].copy()
 
-        # Split: 80% train, 20% test (strictly identical to Phase 2 test split)
+        # Split: 80% train, 20% test (the same test rows as in preprocess.py)
         X_tr_raw, X_te_raw, y_tr, y_te = train_test_split(
             X_unscaled, y, test_size=0.20, stratify=y_multi, random_state=self.random_state
         )

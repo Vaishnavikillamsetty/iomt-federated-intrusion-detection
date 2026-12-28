@@ -22,7 +22,7 @@ come from `results/FEDERATED_RESULTS.md`.
   gradient / hessian histogram) is clipped per record and has Gaussian noise added. The
   total privacy loss of one training run is (ε, δ = 1e-5)-DP at the record level,
   accounted with Opacus' RDP accountant over all releases (`calibrate_noise` in
-  `federated_learning/fedlgbm.py`; tested in `tests/test_fedlgbm.py`).
+  `federated_learning/privacy_noise.py`; tested in `tests/test_fedlgbm.py`).
 - **Noise is split across clients:** each client adds σ/√K of the noise, so the sum the
   server sees carries the full σ. This holds if all K clients add their share honestly. If
   t clients collude with the server and reveal their noise, the remaining noise variance
@@ -103,4 +103,4 @@ come from `results/FEDERATED_RESULTS.md`.
 The earlier modules (`federated_learning/strategy.py` soft voting, `dp_histogram_gbdt.py`,
 `secagg.py`, `privacy_sweep.py`, `privacy/`) and their results are kept so the project
 history stays reproducible. They are not the system the abstract describes; the abstract
-is implemented by `fedlgbm.py` + `flower_app.py`.
+is implemented by the files listed in `fedlgbm.py`, plus `flower_app.py`.

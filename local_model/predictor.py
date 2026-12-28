@@ -1,7 +1,8 @@
 """
-IoMT Intrusion Detection System - Real-time Predictor Module
-Provides an inference interface for backend API and real-time monitoring.
-Takes single network flow records or batch data, applies preprocessing, and returns predictions.
+OLD FILE: This helper is not used by the website or by any other file.
+WHY it is kept: it shows the first version of our prediction code.
+WHY it was replaced: it fills a missing feature with 0, which can give a wrong answer.
+         The backend (backend/services/model_service.py) refuses such a record instead.
 """
 
 import sys

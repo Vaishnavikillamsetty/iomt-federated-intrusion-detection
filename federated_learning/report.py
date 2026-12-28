@@ -1,4 +1,7 @@
 """
+PURPOSE: Writes the result tables (results/FEDERATED_RESULTS.md) from the saved result files.
+WHY:     No number is typed by hand, so the report always fits the real results.
+
 Builds `results/FEDERATED_RESULTS.md` from the saved run files, so every number in the
 report comes straight from `results/metrics/fedlgbm/` and `results/federated_efficiency.json`.
 

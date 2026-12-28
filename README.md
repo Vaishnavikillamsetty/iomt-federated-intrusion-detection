@@ -74,9 +74,16 @@ flowchart LR
    LightGBM's histogram algorithm, and appends the trees to a normal LightGBM model.
 4. Privacy loss of the whole run is (ε, δ = 1e-5)-DP, accounted with Opacus' RDP accountant.
 
-Code: [`federated_learning/fedlgbm.py`](federated_learning/fedlgbm.py) (algorithm),
+Code: [`federated_learning/fedlgbm.py`](federated_learning/fedlgbm.py) (start here: it lists the files below),
+[`bins.py`](federated_learning/bins.py) (bins),
+[`gateway_trainer.py`](federated_learning/gateway_trainer.py) (work inside one gateway),
+[`privacy_noise.py`](federated_learning/privacy_noise.py) (clipping and noise),
+[`server_trees.py`](federated_learning/server_trees.py) (tree growing on the server),
+[`tree_model.py`](federated_learning/tree_model.py) (trees and LightGBM file),
+[`settings.py`](federated_learning/settings.py) (all settings),
 [`federated_learning/flower_app.py`](federated_learning/flower_app.py) (Flower apps + SecAgg+),
-[`federated_learning/fl_data.py`](federated_learning/fl_data.py) (datasets and partitions),
+[`federated_learning/fl_data.py`](federated_learning/fl_data.py) and [`splits.py`](federated_learning/splits.py) (datasets and partitions),
+[`scores.py`](federated_learning/scores.py) (test scores),
 [`federated_learning/run_experiments.py`](federated_learning/run_experiments.py) (experiment grid),
 [`benchmarks/federated_efficiency.py`](benchmarks/federated_efficiency.py) (edge benchmark).
 
@@ -134,7 +141,7 @@ python federated_learning/report.py   # rebuild results/FEDERATED_RESULTS.md
 Single run with options:
 
 ```bash
-python federated_learning/flower_app.py --dataset ciciomt2024 --task multiclass --epsilon 10 --iterations 20
+python federated_learning/flower_app.py --dataset ciciomt2024 --task multiclass --epsilon 10
 ```
 
 Hard edge limits (needs Docker): `docker build -t iomt-edge . && docker run --rm --cpus=1 --memory=512m -v "$(pwd)/results:/app/results" iomt-edge`
@@ -143,7 +150,7 @@ Hard edge limits (needs Docker): `docker build -t iomt-edge . && docker run --rm
 
 ## 6. Repository layout
 
-* `federated_learning/` — **current pipeline:** `fedlgbm.py`, `flower_app.py`, `fl_data.py`, `run_experiments.py`, `report.py`. Earlier experiments kept for reference: `strategy.py` (soft voting), `dp_histogram_gbdt.py`, `secagg.py`, `privacy_sweep.py`, `multi_dataset.py`, `server.py`, `client.py`.
+* `federated_learning/` — **current pipeline:** `fedlgbm.py` (overview), `bins.py`, `gateway_trainer.py`, `privacy_noise.py`, `server_trees.py`, `tree_model.py`, `settings.py`, `flower_app.py`, `fl_data.py`, `splits.py`, `scores.py`, `run_experiments.py`, `report.py`. Earlier experiments kept for reference: `strategy.py` (soft voting), `dp_histogram_gbdt.py`, `secagg.py`, `privacy_sweep.py`, `multi_dataset.py`, `server.py`, `client.py`.
 * `benchmarks/` — `federated_efficiency.py` (abstract's efficiency claim), plus the earlier `model_efficiency.py` and `edge_profile.py`.
 * `data/loaders/` — loaders for WUSTL-EHMS-2020, ECU-IoHT and CICIoMT2024.
 * `models/fedlgbm/` — trained federated LightGBM models (`<dataset>/<task>/<partition>/eps<ε>_seed<seed>.txt`) and API preprocessors.
@@ -288,7 +295,13 @@ Only run these if you intentionally want to regenerate processed splits or retra
 
 ## 11. How to Run Tests
 
-All test suites under `tests/` are standalone Python scripts (not pytest-dependent), and the frontend uses Vitest + TypeScript. Run from the repository root:
+Run every Python test with one command:
+
+```powershell
+.venv\Scripts\python.exe tasks.py test
+```
+
+Each file can also be run alone, and the frontend uses Vitest + TypeScript:
 
 ### Python Suites (Windows PowerShell; substitute `.venv/bin/python` on Linux/macOS)
 ```powershell

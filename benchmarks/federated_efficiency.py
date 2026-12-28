@@ -1,4 +1,7 @@
 """
+PURPOSE: Speed and memory test of ONE gateway: our method against other tree models.
+WHY:     The abstract says our method is made for small gateways, so we measure it.
+
 Edge-gateway efficiency benchmark: federated LightGBM + Flower vs. standard tree-based models.
 
 Question from the abstract: does the LightGBM + Flower integration lower memory overhead and

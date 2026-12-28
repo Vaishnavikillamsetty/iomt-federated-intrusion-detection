@@ -605,5 +605,10 @@ def run_r01_to_r16():
     print("\nALL R01-R16 Phase 6 Step 3 replay & alert tests passed!")
 
 
+def test_replay_and_alerts():
+    """Lets pytest run this file too (python tasks.py test)."""
+    run_r01_to_r16()
+
+
 if __name__ == "__main__":
     run_r01_to_r16()

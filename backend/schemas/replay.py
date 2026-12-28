@@ -1,12 +1,12 @@
 """
-Pydantic request and response schemas for recorded WUSTL traffic replay
-and attack alert generation (Phase 6, Step 3).
+PURPOSE: The shape of the replay requests and answers (JSON).
+WHY:     It also checks that the chosen file, the input mode and the model fit together.
 """
 
 from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from backend.schemas.prediction import InputModeLiteral, LegacyWustlModelIdLiteral
+from backend.schemas.prediction import InputModeLiteral
 
 ReplayModelIdLiteral = Literal[
     "centralized_baseline",

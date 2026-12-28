@@ -1,9 +1,7 @@
 """
-Common Multi-Dataset Loader Contract for IoMT Intrusion Detection.
-
-Every dataset loader (wustl_ehms, ecu_ioht, ciciomt2024) exposes `load()` returning a
-`DatasetBundle` with clean features (leakage columns removed), binary targets, real
-multi-class targets mapped to attack families, and capture/session group IDs when present.
+PURPOSE: The common shape (DatasetBundle) that all three datasets are changed into.
+WHY:     The three datasets have different files, columns and label names. After loading, the
+         rest of the project can use all of them in the same way.
 """
 
 from dataclasses import dataclass, field
@@ -26,7 +24,14 @@ UNIFIED_ATTACK_FAMILIES = (
 
 @dataclass
 class DatasetBundle:
-    """Standardized multi-dataset container without train/test leakage."""
+    """
+    PURPOSE: One loaded dataset.
+             X                 - table with the features
+             binary_labels     - 0 = Normal, 1 = Attack
+             multiclass_labels - number of the attack type, 0 = Normal
+             groups            - records that belong together (for example one attack burst)
+             predefined_split  - "train" or "test", if the dataset authors already split it
+    """
 
     dataset_id: str
     display_name: str
@@ -56,7 +61,7 @@ class DatasetBundle:
         return int(len(self.multiclass_names))
 
     def validate(self) -> None:
-        """Checks alignment, finite values on numeric features, and binary/multiclass parity."""
+        """PURPOSE: Stops with an error if columns or labels do not fit together."""
         n = len(self.X)
         if list(self.X.columns) != list(self.features):
             raise ValueError(
@@ -76,7 +81,7 @@ class DatasetBundle:
         multi_arr = np.asarray(self.multiclass_labels)
         if not set(np.unique(bin_arr).tolist()).issubset({0, 1}):
             raise ValueError(f"{self.dataset_id}: binary_labels must be in {{0, 1}}")
-        # Class 0 is strictly Normal; every class >= 1 is Attack
+        # Number 0 must be Normal in both label lists. Every other number is an attack
         normal_mismatch = np.any((bin_arr == 0) != (multi_arr == 0))
         if normal_mismatch:
             raise ValueError(
@@ -85,7 +90,7 @@ class DatasetBundle:
 
 
 class DatasetLoaderProtocol(Protocol):
-    """Contract shared by dataset loader modules."""
+    """PURPOSE: What every dataset file in this folder must contain."""
 
     DATASET_ID: str
     FEATURES: List[str]
@@ -103,8 +108,11 @@ def fit_transform_split(
     scale_numeric: bool = False,
 ) -> Tuple[pd.DataFrame, List[pd.DataFrame], Dict[str, Any]]:
     """
-    Fits categorical encoders and optional numeric scaling strictly on X_train
-    to guarantee zero target or feature-distribution leakage into validation/test splits.
+    PURPOSE: Changes text columns to numbers, and scales if asked.
+    WHY:     The encoder and the scaler learn from the TRAINING part only. The test part is
+             only changed with them, so no information leaks from the test.
+    INPUT:   X_train - training table, X_eval_list - test (and validation) tables
+    OUTPUT:  the changed tables, and the encoder and scaler to save for the backend
     """
     X_tr = X_train[features].copy()
     eval_copies = [df[features].copy() for df in X_eval_list]
@@ -116,6 +124,7 @@ def fit_transform_split(
             for df_ev in eval_copies:
                 df_ev[col] = df_ev[col].astype(str).str.strip()
 
+        # Every text gets a number. A text that was not in the training part gets -1.
         encoder = OrdinalEncoder(
             handle_unknown="use_encoded_value",
             unknown_value=-1,

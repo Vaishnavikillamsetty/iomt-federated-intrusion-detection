@@ -1,5 +1,7 @@
 """
-Shared Security Utilities for Backend Path Redaction and Safe Artifact Exposure.
+PURPOSE: Hides folder names of our computer in everything that is sent to the website.
+WHY:     An error text such as "C:/Users/name/project/..." would tell an attacker about
+         our computer.
 """
 
 from pathlib import Path
@@ -13,25 +15,20 @@ _UNIX_PATH_RE = re.compile(r"/(?:Users|home|tmp|var|etc|opt|app|srv|root)[^\s'\"
 
 
 def sanitize_error_message(exc: Exception, sensitive_paths: Iterable[Path] = ()) -> str:
-    """Strips local/server filesystem paths from exception strings before API exposure."""
+    """
+    PURPOSE: Gives the error text with every folder path changed to <redacted_path>.
+    INPUT:   exc - the error, sensitive_paths - folders that we know must be hidden
+    """
     msg = f"{type(exc).__name__}: {exc}"
     candidates: List[str] = []
     for raw_p in sensitive_paths:
         if raw_p is None:
             continue
-        for variant in (raw_p,):
-            s = str(variant)
-            if s:
-                candidates.append(s)
-            candidates.append(variant.as_posix())
-            try:
-                resolved = variant.resolve()
-                candidates.append(str(resolved))
-                candidates.append(resolved.as_posix())
-            except OSError:
-                pass
+        for path in (raw_p, raw_p.resolve()):
+            candidates.append(str(path))
+            candidates.append(path.as_posix())  # the same path written with "/"
 
-    # Replace longest paths first so subpaths don't leave fragments behind.
+    # Longest path first. Otherwise a part of a longer path would be left over.
     for s in sorted({c for c in candidates if c}, key=len, reverse=True):
         msg = msg.replace(s, "<redacted_path>")
 
@@ -42,7 +39,7 @@ def sanitize_error_message(exc: Exception, sensitive_paths: Iterable[Path] = ())
 
 
 def to_relative_artifact_path(path_str: str, project_root: Optional[Path]) -> str:
-    """Converts internal artifact paths to project-relative POSIX paths for HTTP responses."""
+    """PURPOSE: Shows only the path inside the project, for example "models/baseline/..."."""
     raw = Path(path_str)
     if project_root is not None:
         try:

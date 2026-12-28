@@ -1,4 +1,7 @@
-"""Model catalog route (Phase 6, Step 2)."""
+"""
+PURPOSE: GET /models gives the list of all loaded models and the features they need.
+WHY:     The website uses the list to fill its model menu and the input form.
+"""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from backend.schemas.prediction import MAX_BATCH_SIZE
@@ -22,7 +25,7 @@ router = APIRouter(tags=["Models"])
     summary="List available authoritative intrusion detection models",
 )
 async def list_models(request: Request):
-    """Lists cached authoritative Phase 3 & Phase 4 models and expected 31 WUSTL features."""
+    """Returns all loaded models, their features and the allowed input modes."""
     model_service = getattr(request.app.state, "model_service", None)
     if model_service is None:
         detail = getattr(request.app.state, "model_load_error", "Models are not loaded.")

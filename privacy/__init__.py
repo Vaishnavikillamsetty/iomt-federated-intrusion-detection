@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: The first privacy idea: add noise to the leaves of a finished model. It gives no real privacy guarantee.
+NOW:     In the main method, federated_learning/privacy_noise.py is used.
+
+Original notes:
 Phase 5: Empirical Leaf-Value Clipping and Gaussian Perturbation for Privacy-Utility Analysis.
 Note: Epsilon is strictly a nominal noise-calibration parameter under fixed-topology assumptions,
 NOT a record-level, model-level, or patient-level Differential Privacy guarantee.

@@ -1,7 +1,10 @@
 """
-Pydantic request and response schemas for prediction endpoints.
-Supports backward-compatible WUSTL model IDs plus dataset-prefixed binary and
-multi-class model IDs across WUSTL-EHMS-2020, ECU-IoHT, and CICIoMT2024.
+PURPOSE: The shape of the requests and answers of /predict and /predict/batch (JSON).
+WHY:     FastAPI refuses a request with an unknown model, too many records or a wrong type
+         before our code runs.
+
+VIVA: What is a schema?
+      A list of the fields a JSON must have, and the type of each field.
 """
 
 import math
@@ -10,11 +13,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 ModelIdLiteral = Literal[
-    # Backward-compatible canonical WUSTL-EHMS-2020 identifiers
+    # The three original WUSTL models
     "centralized_baseline",
     "federated_iid",
     "federated_non_iid",
-    # Dataset-prefixed binary identifiers (Step 2)
+    # Normal / Attack models with the dataset name
     "wustl_ehms__centralized_baseline",
     "wustl_ehms__federated_iid",
     "wustl_ehms__federated_non_iid",
@@ -24,7 +27,7 @@ ModelIdLiteral = Literal[
     "ciciomt2024__centralized_baseline",
     "ciciomt2024__federated_iid",
     "ciciomt2024__federated_non_iid",
-    # Dataset-prefixed multi-class identifiers (Step 2)
+    # Attack type models with the dataset name
     "wustl_ehms__multiclass__centralized_baseline",
     "wustl_ehms__multiclass__federated_iid",
     "wustl_ehms__multiclass__federated_non_iid",

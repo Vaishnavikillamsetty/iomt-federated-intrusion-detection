@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: Runs the first privacy trial for different epsilon values.
+NOW:     In the main method, run_experiments.py runs the main experiments.
+
+Original notes:
 Federated SecAgg + Differentially-Private Histogram GBDT Privacy-Utility Sweep (Step 3).
 
 Evaluates `FedDPHistogramStrategy` + `DPHistogramFlowerClient` with X25519 SecAgg

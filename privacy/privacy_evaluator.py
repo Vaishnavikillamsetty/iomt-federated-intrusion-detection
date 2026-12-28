@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: Part of the first privacy idea (noise on finished trees).
+NOW:     In the main method, federated_learning/privacy_noise.py is used.
+
+Original notes:
 Privacy-Utility Evaluator for Phase 5.
 Handles LightGBM full-tree cloning (num_iteration=-1), in-memory leaf assignment
 via set_leaf_output()/get_leaf_output(), non-leaf topology equality assertions,

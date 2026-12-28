@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """
-Cross-platform Task Runner for IoMT Intrusion Detection (Windows / Linux / macOS).
+PURPOSE: One short command for every job of the project. Works on Windows, Linux and macOS.
 
-Usage:
-    python tasks.py prepare-data     # cache the 3 datasets for federated training
-    python tasks.py federated        # Flower + SecAgg+ + DP federated LightGBM, full grid
-    python tasks.py federated-quick  # one short federated run (WUSTL, binary, eps=10)
-    python tasks.py fed-benchmark    # edge efficiency: federated LightGBM vs other tree models
-    python tasks.py benchmark
-    python tasks.py train-all
-    python tasks.py privacy-sweep
-    python tasks.py edge-profile
-    python tasks.py test
-    python tasks.py serve
+Used most:
+    python tasks.py serve            # start the backend
+    python tasks.py test             # run ALL tests
+    python tasks.py federated-quick  # one short federated training (WUSTL, epsilon 10)
+
+Training and measuring (slow):
+    python tasks.py prepare-data     # read and save the 3 datasets for federated training
+    python tasks.py federated        # train and test all federated models
+    python tasks.py fed-benchmark    # speed and memory of our method and other tree models
+
+Older experiments:
+    python tasks.py train-all        # soft voting models
+    python tasks.py privacy-sweep    # first privacy trial
+    python tasks.py benchmark        # speed of normal tree models
+    python tasks.py edge-profile     # speed on 1 CPU core
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 
 
 def _python() -> str:
+    """PURPOSE: Finds the Python of the .venv folder. If there is none, uses the current Python."""
     venv_win = PROJECT_ROOT / ".venv" / "Scripts" / "python.exe"
     if venv_win.exists():
         return str(venv_win)
@@ -36,6 +41,7 @@ def _python() -> str:
 
 
 def _run(cmd: list[str], cwd: Path = PROJECT_ROOT) -> int:
+    """PURPOSE: Shows the command and runs it. OUTPUT: 0 if it worked."""
     print(f"[tasks] $ {' '.join(cmd)}")
     proc = subprocess.run(cmd, cwd=str(cwd))
     return int(proc.returncode)
@@ -74,22 +80,8 @@ def cmd_edge_profile() -> int:
 
 
 def cmd_test() -> int:
-    py = _python()
-    rc = _run(
-        [
-            py,
-            "-m",
-            "pytest",
-            "tests/test_dataset_loaders.py",
-            "tests/test_fedlgbm.py",
-            "tests/test_secagg_dp_privacy.py",
-            "tests/test_api_contracts.py",
-            "-v",
-        ]
-    )
-    if rc != 0:
-        return rc
-    return _run([py, "tests/test_security_hardening.py"])
+    """PURPOSE: Runs every test file in the tests/ folder (a few minutes)."""
+    return _run([_python(), "-m", "pytest", "tests", "-v"])
 
 
 def cmd_serve() -> int:

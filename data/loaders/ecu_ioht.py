@@ -1,9 +1,9 @@
 """
-ECU-IoHT Dataset Loader (Real-Time Packet Capture from Medical / ECU IoHT Testbed).
-
-Drops sequence/timing/address leakage (`No.`, `Time`, `Source`, `Destination`, raw `Info`)
-and derives clean packet header + stateless Wireshark flag features alongside a
-30-second chronological capture-window group ID for group-aware splitting.
+PURPOSE: Loads ECU-IoHT, a second dataset to check our method.
+         Classes: No Attack, Smurf, DoS, ARP Spoofing and Nmap Port Scan.
+HOW:     The file has one row per network packet. We make 14 simple features from it, for
+         example "is this a TCP SYN packet?" (1 = yes, 0 = no).
+         Time and addresses are not used as features (data leakage).
 """
 
 from pathlib import Path
@@ -63,7 +63,10 @@ RAW_TO_UNIFIED_FAMILY: Dict[str, str] = {
 
 
 def extract_packet_features_from_frame(df: pd.DataFrame) -> pd.DataFrame:
-    """Extracts clean packet features from raw ECU-IoHT DataFrame without IP/MAC/time leakage."""
+    """
+    PURPOSE: Makes the 14 features from the packet text.
+    HOW:     Searches for known words in the Info column. Example: "SYN" -> has_tcp_syn = 1.
+    """
     info_str = df["Info"].fillna("").astype(str)
     info_low = info_str.str.lower()
 
@@ -86,7 +89,11 @@ def extract_packet_features_from_frame(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def load(project_root: Optional[Path] = None, xlsx_path: Optional[Path] = None) -> DatasetBundle:
-    """Loads ECU-IoHT sorted chronologically and exposes 30s time-window groups."""
+    """
+    PURPOSE: Reads the Excel file. OUTPUT: a DatasetBundle with 14 features.
+    HOW:     Sort by time, make the features, make the labels. Packets of the same 30 seconds
+             get the same group number (used in splits.py).
+    """
     root = Path(project_root) if project_root else PROJECT_ROOT
     excel_file = Path(xlsx_path) if xlsx_path else (root / "dataset" / "raw" / "ECU_IoHT" / "ECU_IoHT.xlsx")
     if not excel_file.exists():

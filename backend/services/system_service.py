@@ -1,7 +1,7 @@
 """
-Host / Application-Machine System Monitoring Service (Phase 6, Step 2).
-Uses psutil to report CPU, RAM, and backend uptime for the host machine running
-the FastAPI backend (explicitly not real IoMT medical-device sensor telemetry).
+PURPOSE: Reads CPU and memory use of the computer that runs the backend, with psutil.
+WHY:     The System page shows that the detection does not need a strong computer.
+         These are NOT values of medical devices.
 """
 
 import time

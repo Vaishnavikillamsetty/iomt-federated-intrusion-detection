@@ -1,4 +1,7 @@
-"""Health check route (Phase 6, Step 2)."""
+"""
+PURPOSE: GET /health tells if the backend is ready and which models are loaded.
+WHY:     The website uses it to show "online" or "offline". No login is needed.
+"""
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse

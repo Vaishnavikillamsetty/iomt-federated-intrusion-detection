@@ -1,4 +1,7 @@
-"""Host/application-machine system monitoring route (Phase 6, Step 2)."""
+"""
+PURPOSE: GET /monitoring/system shows CPU, memory and running time of our own computer.
+WHY:     Only for the System page. These are NOT values of medical devices.
+"""
 
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool

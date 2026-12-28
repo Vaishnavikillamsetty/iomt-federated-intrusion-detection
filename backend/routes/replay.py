@@ -1,4 +1,9 @@
-"""Replay control and alert retrieval routes (Phase 6, Step 3)."""
+"""
+PURPOSE: The addresses that control the replay page.
+HOW:     POST /replay/start, /replay/stop             - only admin
+         GET  /replay/status, /replay/events, /alerts - every role
+         The work is done in services/replay_service.py. This file only passes it on.
+"""
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from starlette.concurrency import run_in_threadpool
@@ -17,6 +22,7 @@ router = APIRouter(prefix="/replay", tags=["Replay & Alerts"])
 
 
 def _require_replay_service(request: Request):
+    """PURPOSE: Gives the replay service, or error 503 if the models are not loaded."""
     replay_service = getattr(request.app.state, "replay_service", None)
     if replay_service is None:
         detail = getattr(

@@ -1,4 +1,14 @@
-"""Authentication endpoints for login, OAuth2 password token issuance, session check, and demo mode discovery."""
+"""
+PURPOSE: Login addresses. The user sends email and password and gets a token back.
+HOW:     POST /auth/login - login from the website
+         POST /auth/token - the same login for the /docs test page
+         GET  /auth/me    - who is logged in now
+         GET  /auth/mode  - are the demo accounts switched on?
+
+VIVA: What is a token?
+      Like an entry pass. After login, the website sends it with every request, so the
+      password is not needed again. It is valid for one hour.
+"""
 
 import math
 
@@ -18,10 +28,15 @@ from backend.services.auth import get_auth_service, get_current_user
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-# The two login routes are plain `def`, not `async def`: bcrypt is slow on purpose, so FastAPI must
-# run it in a worker thread or every other request would wait for it.
+# WHY plain `def` and not `async def`: checking a password is slow on purpose. With `def`,
+# FastAPI does it in a separate thread, so other users do not have to wait.
 def _authenticate_and_issue_token(request: Request, email: str, password: str) -> LoginResponse:
-    """Single authentication and HS256 JWT issuance helper shared across JSON and OAuth2 endpoints."""
+    """
+    PURPOSE: Checks email and password, and gives back a token.
+    HOW:     1. too many wrong tries? -> error 429, wait first
+             2. wrong email or password -> error 401
+             3. correct -> create the token
+    """
     auth_svc = get_auth_service(request)
     address = request.client.host if request.client else "unknown"
     wait_seconds = auth_svc.login_limiter.begin(address, email)

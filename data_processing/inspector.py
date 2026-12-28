@@ -1,6 +1,6 @@
 """
-IoMT Intrusion Detection System - Dataset Inspector
-Inspects raw data quality, identifies data leakage features, and exports statistical reports and figures.
+PURPOSE: Looks at the raw WUSTL file and makes a report: missing values, constant columns, charts.
+WHY:     It was used once at the start, to decide which columns must be removed (see cleaner.py).
 """
 
 import sys

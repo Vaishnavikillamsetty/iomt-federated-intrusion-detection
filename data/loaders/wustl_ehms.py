@@ -1,12 +1,15 @@
 """
-WUSTL-EHMS-2020 Dataset Loader (IoMT Network Flow + Clinical Biometrics).
+PURPOSE: Loads WUSTL-EHMS-2020, our main dataset.
+         16,318 records: 23 network features and 8 body values of the patient.
+         Classes: Normal, Spoofing (Man-in-the-Middle) and Data Alteration.
 
-Exposes the common DatasetBundle contract (`load()`, 31 features, binary labels,
-real 3-class labels, and contiguous capture-burst `Block_ID` session groups).
+VIVA: Why is this your main dataset?
+      It has network values AND patient values (heart rate, SpO2, temperature) together,
+      so it fits medical devices best.
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 
@@ -76,24 +79,16 @@ RAW_TO_UNIFIED_FAMILY: Dict[str, str] = {
 
 def compute_session_block_ids(attack_categories: pd.Series, max_normal_block_len: int = 100) -> np.ndarray:
     """
-    Constructs contiguous temporal capture Block_ID groups from ordered raw rows.
+    PURPOSE: Gives records of the same attack burst the same group number (Block_ID).
+    HOW:     A new group starts when the attack type changes, or after 100 normal records.
+    WHY:     Records of one burst look almost the same. In the normal 80/20 split some of them
+             are in training and some in the test, so the test is easier than real life.
+             With whole bursts kept apart, the Attack F1 of the normal LightGBM model dropped
+             from 88.84% to 19.51% in one test. A fairer test with five different parts is in
+             federated_learning/grouped_evaluation.py. We report both kinds to be honest.
 
-    WHY WUSTL'S SESSION-GROUP RESULT (ATTACK F1 19.51%, ROC-AUC 0.5812) IS FAR
-    BELOW THE ROW-LEVEL STRATIFIED RANDOM SPLIT (ATTACK F1 88.84%, ROC-AUC 0.9881):
-    --------------------------------------------------------------------------------
-    In WUSTL-EHMS-2020, attacks occur in contiguous temporal capture bursts (sessions)
-    where source-port distributions (`Sport`), jitter regimes, and patient vital baselines
-    (`Temp`, `SpO2`, `Pulse_Rate`, `SYS`, `DIA`, `Heart_rate`, `Resp_Rate`, `ST`) are
-    tightly correlated with the capture window itself.
-    - Under a row-level stratified random split, adjacent packets/flows from the SAME
-      contiguous attack burst or patient state appear in both `train` and `test`, so trees
-      can achieve high accuracy (~97.15%, F1 ~88.84%) partly by recognizing within-burst
-      telemetry and port fingerprints.
-    - Under the session-group (`Block_ID`) split, entire contiguous bursts are held out,
-      testing zero-overlap cross-session generalization. Because held-out attack sessions
-      can shift in baseline vitals and flow timing relative to training bursts, Attack F1
-      drops sharply to ~19.51% (ROC-AUC ~0.5812). Reporting both splits prevents
-      overclaiming deployment generalization from row-random accuracy alone.
+    VIVA: Why can the score be lower with groups?
+          The model must find attack bursts that it has never seen before.
     """
     cats = attack_categories.astype(str).to_numpy()
     block_ids = np.zeros(len(cats), dtype=np.int32)
@@ -114,7 +109,10 @@ def compute_session_block_ids(attack_categories: pd.Series, max_normal_block_len
 
 
 def load(project_root: Optional[Path] = None, raw_csv_path: Optional[Path] = None) -> DatasetBundle:
-    """Loads WUSTL-EHMS-2020 without leakage columns and attaches session Block_IDs."""
+    """
+    PURPOSE: Reads and cleans WUSTL. OUTPUT: a DatasetBundle with 31 features.
+    HOW:     read CSV -> clean -> choose the 31 features -> make the labels -> make the groups
+    """
     root = Path(project_root) if project_root else PROJECT_ROOT
     csv_path = (
         Path(raw_csv_path)
@@ -129,7 +127,7 @@ def load(project_root: Optional[Path] = None, raw_csv_path: Optional[Path] = Non
     raw_df = pd.read_csv(csv_path)
     cleaned_df, _ = DataCleaner().clean(raw_df)
 
-    # Preserve exact 31-feature canonical order
+    # Always the same 31 features in the same order. The models depend on the order.
     X = cleaned_df[FEATURES].copy()
     X["Flgs"] = X["Flgs"].astype(str).str.strip()
     for col in FEATURES:

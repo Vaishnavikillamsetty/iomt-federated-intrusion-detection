@@ -1,4 +1,6 @@
-"""Unified multi-dataset loaders registry (`wustl_ehms`, `ecu_ioht`, `ciciomt2024`)."""
+"""
+PURPOSE: load_dataset("wustl_ehms") loads any of the three datasets by its name.
+"""
 
 from typing import Any, Dict
 from data.loaders import ciciomt2024, ecu_ioht, wustl_ehms
@@ -16,7 +18,7 @@ LOADERS: Dict[str, Any] = {
 
 
 def load_dataset(dataset_id: str, **kwargs: Any) -> DatasetBundle:
-    """Loads a registered dataset by identifier ('wustl_ehms', 'ecu_ioht', 'ciciomt2024')."""
+    """PURPOSE: Loads one dataset. INPUT: "wustl_ehms", "ecu_ioht" or "ciciomt2024"."""
     if dataset_id not in LOADERS:
         raise ValueError(f"Unknown dataset_id {dataset_id!r}. Available: {sorted(LOADERS.keys())}")
     return LOADERS[dataset_id].load(**kwargs)

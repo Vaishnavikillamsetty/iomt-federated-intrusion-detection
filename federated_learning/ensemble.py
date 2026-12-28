@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: First federated method, soft voting. Tests the weighted average of the gateway models.
+NOW:     In the main method, testing is done by evaluate_model in tree_model.py.
+
+Original notes:
 IoMT Intrusion Detection System - Federated Ensemble Evaluator
 Evaluates the client-weighted soft-voting global ensemble on the held-out WUSTL test set.
 Computes comprehensive metrics for the global ensemble and individual client models.

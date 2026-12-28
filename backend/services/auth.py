@@ -1,14 +1,21 @@
 """
-JWT Authentication and Role-Based Access Control (RBAC) Service.
+PURPOSE: Login and user roles.
+WHY:     Not every user may do everything. For example, only the admin may start a replay.
+HOW:     1. login: compare the password with its saved hash (bcrypt)
+         2. give the user a signed token (JWT) that contains the name and the role
+         3. every later request: check the token, then check the role
 
-Security invariants:
-- Uses PyJWT with explicit HS256 algorithm enforcement (never accepts untrusted alg headers).
-- Uses bcrypt for salted password hashing and constant-time verification.
-- Never stores plaintext passwords in source code; env overrides and provisioned users
-  are hashed at initialization.
-- Disables default demo credentials and fails closed if production configuration
-  (IOMT_JWT_SECRET, IOMT_USERS_JSON) is incomplete.
-- Never logs passwords, JWT tokens, or Authorization headers.
+    Roles:   admin   - everything
+             analyst - predictions and results, but cannot start a replay
+             viewer  - can only look at results
+
+VIVA: How are passwords saved?
+      Never as plain text. We save a bcrypt hash. A hash cannot be turned back into the
+      password.
+VIVA: Can a user change the role inside the token?
+      No. The token is signed with a secret key. If one letter changes, the check fails.
+VIVA: What stops somebody from guessing passwords?
+      After 5 wrong tries the account is blocked for one minute for that address.
 """
 
 from dataclasses import dataclass
@@ -36,9 +43,9 @@ LOGIN_BLOCK_SECONDS = 60.0
 
 class LoginRateLimiter:
     """
-    Blocks password guessing: after 5 failed logins for one account from one address, further
-    tries are refused until a minute after the last one. A higher limit per address covers
-    guessing across many accounts. Counts are kept in memory, per backend process.
+    PURPOSE: Stops password guessing.
+    HOW:     After 5 wrong logins for one account from one address, wait one minute.
+             After 30 wrong logins from one address for any account, wait one minute.
     """
 
     def __init__(
@@ -61,8 +68,8 @@ class LoginRateLimiter:
 
     def begin(self, address: str, email: str) -> float:
         """
-        Counts an attempt before the password is checked, so parallel guesses are limited too.
-        Returns 0 when the attempt may go on, otherwise the seconds left to wait.
+        PURPOSE: Counts a login try, before the password is checked.
+        OUTPUT:  0 if the user may try, otherwise the seconds to wait.
         """
         with self._lock:
             now = self._clock()
@@ -78,7 +85,7 @@ class LoginRateLimiter:
             return 0.0
 
     def succeeded(self, address: str, email: str) -> None:
-        """A correct password clears the account's failures and takes back this attempt."""
+        """PURPOSE: After a correct password, the wrong tries of this account are forgotten."""
         with self._lock:
             (account_key, _), (address_key, _) = self._limits(address, email)
             self._attempts.pop(account_key, None)
@@ -88,12 +95,13 @@ class LoginRateLimiter:
             if not times:
                 self._attempts.pop(address_key, None)
 
+
 JWT_ALGORITHM = "HS256"
 VALID_ROLES: Tuple[RoleLiteral, ...] = ("admin", "analyst", "viewer")
 DEFAULT_TOKEN_TTL_SECONDS = 3600
 MIN_PROD_JWT_SECRET_LEN = 32
 
-# Pre-hashed bcrypt digests for local development demo accounts only (never plaintext).
+# Demo accounts for our own computer. Only the hashes are here, never the passwords.
 _DEV_DEMO_ACCOUNT_SEEDS = (
     {
         "username": "admin",
@@ -124,7 +132,8 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
     },
 )
 
-# Pre-computed dummy bcrypt hash used to equalize verification timing on unknown emails.
+# Used when the email does not exist, so that this case takes the same time as a wrong
+# password. Otherwise an attacker could find out which emails exist.
 _DUMMY_BCRYPT_HASH = b"$2b$10$7m4/3fo4BZtLT136lCz/jOvQd1c3YVf0ck9ZbiXLn9Jpae.ZAABQu"
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -139,12 +148,12 @@ oauth2_scheme = OAuth2PasswordBearer(
 
 
 class AuthConfigurationError(RuntimeError):
-    """Raised when required authentication settings are missing or unsafe."""
+    """PURPOSE: Raised when a login setting is missing or unsafe."""
 
 
 @dataclass(frozen=True)
 class AuthUserRecord:
-    """Internal credential record; password_hash must never be serialized to HTTP."""
+    """PURPOSE: One user account. The password hash must never be sent to the website."""
 
     username: str
     email: str
@@ -168,14 +177,14 @@ def _parse_bool_env(raw: Optional[str]) -> Optional[bool]:
 
 
 def hash_password(plain_password: str) -> bytes:
-    """Hashes a plaintext password using salted bcrypt."""
+    """PURPOSE: Makes the bcrypt hash of a password. A random "salt" makes equal passwords look different."""
     if not isinstance(plain_password, str) or not plain_password:
         raise AuthConfigurationError("Password cannot be empty.")
     return bcrypt.hashpw(plain_password.encode("utf-8"), bcrypt.gensalt(rounds=10))
 
 
 def verify_password(plain_password: str, password_hash: bytes) -> bool:
-    """Constant-time bcrypt password verification."""
+    """PURPOSE: Checks if a password belongs to a saved hash."""
     if not plain_password:
         return False
     try:
@@ -185,7 +194,7 @@ def verify_password(plain_password: str, password_hash: bytes) -> bool:
 
 
 class AuthService:
-    """Manages SOC user store, password verification, and JWT issuance/validation."""
+    """PURPOSE: Keeps the user accounts, checks passwords, and makes and checks tokens."""
 
     def __init__(
         self,
@@ -242,7 +251,7 @@ class AuthService:
                     )
                 self._jwt_secret = configured_secret
             else:
-                # Ephemeral cryptographically random key in local dev when IOMT_JWT_SECRET is unset.
+                # On our own computer: a new random key at every start. Old tokens stop working.
                 self._jwt_secret = secrets.token_urlsafe(48)
 
         self.login_limiter = LoginRateLimiter()
@@ -255,6 +264,7 @@ class AuthService:
         self._users_by_username[record.username] = record
 
     def _load_users(self, users_json: Optional[str] = None) -> None:
+        """PURPOSE: Loads accounts from the setting IOMT_USERS_JSON, and the demo accounts if they are on."""
         raw_users = (
             users_json if users_json is not None else os.environ.get("IOMT_USERS_JSON", "")
         ).strip()
@@ -328,14 +338,14 @@ class AuthService:
             )
 
     def authenticate(self, email: str, password: str) -> Optional[AuthUserRecord]:
-        """Verifies email and password against salted bcrypt digests without exposing hashes."""
+        """PURPOSE: Checks email and password. OUTPUT: the user, or None if something is wrong."""
         normalized = email.strip().lower() if isinstance(email, str) else ""
         if not normalized or len(normalized) > 120 or not isinstance(password, str) or not password or len(password) > 256:
             verify_password("bound_check", _DUMMY_BCRYPT_HASH)
             return None
         user = self._users_by_email.get(normalized)
         if user is None:
-            # Equalize timing work when email does not match any record.
+            # Unknown email: do the same slow check anyway (see _DUMMY_BCRYPT_HASH).
             verify_password(password, _DUMMY_BCRYPT_HASH)
             return None
         if not verify_password(password, user.password_hash):
@@ -343,7 +353,7 @@ class AuthService:
         return user
 
     def create_access_token(self, user: AuthUserRecord) -> Tuple[str, int]:
-        """Issues a signed HS256 JWT containing sub, role, iat, and exp claims."""
+        """PURPOSE: Makes a signed token with the user name, the role, and start and end time."""
         now_ts = int(time.time())
         payload = {
             "sub": user.username,
@@ -355,7 +365,11 @@ class AuthService:
         return token, self.token_ttl_seconds
 
     def decode_access_token(self, token: str) -> AuthenticatedUser:
-        """Verifies JWT signature, explicit algorithm, required claims, and active user role."""
+        """
+        PURPOSE: Checks a token.
+        HOW:     The signature must be correct, the time must not be over, and the user must
+                 still exist with the same role. Otherwise the answer is error 401.
+        """
         try:
             claims = jwt.decode(
                 token,
@@ -397,7 +411,7 @@ class AuthService:
 
 
 def get_auth_service(request: Request) -> AuthService:
-    """Retrieves initialized AuthService or fails closed with HTTP 503."""
+    """PURPOSE: Gives the AuthService, or error 503 if it is not loaded. Nobody gets in without it."""
     auth_svc = getattr(request.app.state, "auth_service", None)
     if auth_svc is None:
         detail = getattr(
@@ -416,7 +430,7 @@ def get_current_user(
     request: Request,
     token: Optional[str] = Security(oauth2_scheme),
 ) -> AuthenticatedUser:
-    """FastAPI dependency validating OAuth2 Bearer JWT authentication on protected endpoints."""
+    """PURPOSE: Finds out who sends this request, by checking the token."""
     auth_svc = get_auth_service(request)
     if not token or not token.strip():
         raise HTTPException(
@@ -428,7 +442,11 @@ def get_current_user(
 
 
 def require_roles(*allowed_roles: RoleLiteral):
-    """Dependency factory enforcing authoritative server-side RBAC on routes."""
+    """
+    PURPOSE: Protects a route, so that only some roles can use it.
+    HOW:     Written at the route as Depends(require_roles("admin", "analyst")).
+             No token -> error 401. Wrong role -> error 403.
+    """
     allowed_set = frozenset(allowed_roles)
 
     def _authorize(

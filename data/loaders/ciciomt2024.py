@@ -1,9 +1,9 @@
 """
-CICIoMT2024 Multi-Protocol Dataset Loader (WiFi, MQTT, and optional Bluetooth).
-
-Uses CICIoMT2024's native 45 flow features (`Header_Length` .. `Weight`), completely
-independent of WUSTL-EHMS-2020 features. Never fabricates missing Bluetooth traffic;
-automatically discovers and loads `dataset/raw/CICIoMT2024/bluetooth/` CSVs if added later.
+PURPOSE: Loads CICIoMT2024 (WiFi and MQTT traffic), a third dataset to check our method.
+         45 network features. Classes: Benign, DDoS/DoS, Recon, MitM and Data Injection.
+HOW:     The dataset has many CSV files. The file name tells the attack type, and the folder
+         tells if the file is for training or for testing.
+         Bluetooth files are not in our copy. If they are added later, they are loaded too.
 """
 
 from pathlib import Path

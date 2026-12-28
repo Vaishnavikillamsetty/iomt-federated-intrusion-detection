@@ -1,6 +1,5 @@
 """
-Pydantic response schemas for health, model catalog, historical metrics,
-host system monitoring, and unified error payloads (Phase 6, Step 2).
+PURPOSE: The shape of the other answers: errors, health, model list, results and system values.
 """
 
 from typing import Any, Dict, List, Optional

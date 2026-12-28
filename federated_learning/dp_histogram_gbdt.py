@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: First trial of trees with privacy noise.
+NOW:     In the main method, the main method starts in fedlgbm.py.
+
+Original notes:
 Federated Differentially-Private Histogram Gradient Boosted Decision Trees (Step 3).
 
 Combines:

@@ -1,5 +1,8 @@
 """
-Edge-Constrained Resource Profiler for Final IoMT Models (Step 4).
+PURPOSE: Measures speed and memory of the saved models on a small computer (1 CPU core, 512 MB).
+WHY:     A hospital gateway is much weaker than our laptop.
+
+Edge-Constrained Resource Profiler for Final IoMT Models .
 
 Measures model artifact size (KB), model-only memory (load RSS delta + inference tracemalloc
 peak), total peak process RSS against a 512 MB edge memory budget, and single-record /

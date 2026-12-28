@@ -1,12 +1,10 @@
 """
-Writes `dataset/processed/wustl_raw_test.csv`: the held-out WUSTL-EHMS-2020 test rows with
-their original raw values, for replaying the federated LightGBM models on unseen data.
+PURPOSE: Saves the 3,264 WUSTL test rows in dataset/processed/wustl_raw_test.csv.
+WHY:     The replay page must show records that the model has never seen in training.
+HOW:     It makes the same 80/20 split as the training (random_state=42) and keeps the 20%.
+         The values are copied without any change.
 
-It uses the same split as training (80/20, stratified by attack type, seed 42), so none of
-these 3,264 rows was used to train any served WUSTL model. Rows keep the split's shuffled
-order, so attacks appear throughout the replay. Values are copied as text, unchanged.
-
-Usage: python data_processing/make_raw_test_split.py
+RUN:     python data_processing/make_raw_test_split.py
 """
 
 import sys
@@ -25,6 +23,7 @@ OUT_CSV = PROJECT_ROOT / "dataset" / "processed" / "wustl_raw_test.csv"
 
 
 def raw_test_rows() -> pd.DataFrame:
+    """PURPOSE: The raw rows that belong to the test part."""
     from data.loaders import load_dataset
 
     raw = pd.read_csv(RAW_CSV, dtype=str, keep_default_na=False)

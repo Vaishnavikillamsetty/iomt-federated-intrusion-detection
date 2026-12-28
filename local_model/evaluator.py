@@ -1,7 +1,7 @@
 """
-IoMT Intrusion Detection System - Model Evaluator Module
-Evaluates trained LightGBM models on strictly held-out test data.
-Computes comprehensive intrusion detection metrics and exports publication figures.
+PURPOSE: Tests the normal LightGBM model on the test records and draws the charts.
+OUTPUT:  results/metrics/baseline_evaluation.json and the pictures in results/figures/
+RUN:     python local_model/evaluator.py
 """
 
 import sys

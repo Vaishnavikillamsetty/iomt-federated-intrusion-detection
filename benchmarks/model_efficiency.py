@@ -1,7 +1,10 @@
 """
-Model Efficiency & Accuracy Benchmark on WUSTL-EHMS-2020 (Step 1).
+PURPOSE: Compares LightGBM with four other tree models: score, speed and memory.
+WHY:     It answers the question "why did you choose LightGBM?".
 
-Reuses the exact canonical Phase 2/3 stratified split (dataset/processed/train.csv and
+Model Efficiency & Accuracy Benchmark on WUSTL-EHMS-2020 .
+
+Reuses the exact canonical stratified split (dataset/processed/train.csv and
 dataset/processed/test.csv, 31 features from feature_names.json, validation random_state=42)
 to compare LightGBM, XGBoost, RandomForest, ExtraTrees, and DecisionTree across 5 seeds.
 
@@ -58,7 +61,7 @@ BATCH_LATENCY_SIZE = 500
 def load_wustl_benchmark_split(
     project_root: Path = PROJECT_ROOT,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, List[str]]:
-    """Loads the canonical WUSTL processed split and Phase 3 80/20 train/val split."""
+    """Loads the canonical WUSTL processed split and 80/20 train/val split."""
     train_path = project_root / "dataset" / "processed" / "train.csv"
     test_path = project_root / "dataset" / "processed" / "test.csv"
     fnames_path = project_root / "dataset" / "processed" / "feature_names.json"

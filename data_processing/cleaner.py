@@ -1,6 +1,13 @@
 """
-IoMT Intrusion Detection System - Data Cleaner Module
-Cleans whitespace, normalizes port names, and strips data-leakage and zero-variance features.
+PURPOSE: Removes the columns of WUSTL that must not be used for training.
+WHY:     1. Addresses: the model would learn "this address is the attacker" and not how an
+            attack looks. It would fail with a new attacker.
+         2. Constant columns: the value is the same in every row, so nothing can be learned.
+HOW:     45 columns - 5 address columns - 7 constant columns - 2 label columns = 31 features.
+
+VIVA: What is data leakage?
+      When the model can see something in training that gives away the answer, but that it
+      would not have in real life. The attacker's address is an example.
 """
 
 import sys
@@ -13,14 +20,14 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 
-# Known port alias mapping for network flow analyzers (e.g. argus/bro)
+# The recording tool wrote a name for these three ports. We change it back to the number.
 PORT_NAME_MAP = {
     "dircproxy": 57000,
     "fido": 60179,
     "tfido": 60177,
 }
 
-# Features that directly leak network topology / device identity
+# Addresses and a counter. They give away the attacker (data leakage).
 DATA_LEAKAGE_COLUMNS = [
     "SrcAddr",      # Source IP
     "DstAddr",      # Destination IP
@@ -29,7 +36,7 @@ DATA_LEAKAGE_COLUMNS = [
     "Packet_num",   # Sequential packet collection counter
 ]
 
-# Zero-variance (constant) features in WUSTL-EHMS-2020
+# Columns with the same value in every row of WUSTL-EHMS-2020
 ZERO_VARIANCE_COLUMNS = [
     "Dir",          # Single constant value: '   ->'
     "Dport",        # Single constant destination port: 1111
@@ -42,6 +49,8 @@ ZERO_VARIANCE_COLUMNS = [
 
 
 class DataCleaner:
+    """PURPOSE: Cleans the WUSTL table before training."""
+
     def __init__(
         self,
         leakage_cols: List[str] = None,
@@ -51,28 +60,32 @@ class DataCleaner:
         self.zero_var_cols = zero_var_cols or ZERO_VARIANCE_COLUMNS
 
     def clean(self, df: pd.DataFrame) -> Tuple[pd.DataFrame, dict]:
-        """Cleans dataframe and returns (cleaned_df, cleaning_metadata)."""
+        """
+        PURPOSE: Cleans the raw WUSTL table.
+        INPUT:   df - the raw table
+        OUTPUT:  the clean table, and a small report of the removed columns
+        """
         df = df.copy()
 
-        # 1. Strip whitespace from all string columns
+        # 1. Remove spaces around all text values
         str_cols = df.select_dtypes(include=["object"]).columns
         for col in str_cols:
             df[col] = df[col].astype(str).str.strip()
 
-        # 2. Normalize 'Sport' (resolve textual service names to integers)
+        # 2. Change the source port (Sport) to a number
         if "Sport" in df.columns:
             df["Sport"] = df["Sport"].replace(PORT_NAME_MAP)
             df["Sport"] = pd.to_numeric(df["Sport"], errors="coerce")
-            # If any unparseable values remain, fill with median port
+            # A port that cannot be read gets the middle value (median) of all ports
             if df["Sport"].isnull().any():
                 df["Sport"] = df["Sport"].fillna(df["Sport"].median())
             df["Sport"] = df["Sport"].astype(int)
 
-        # 3. Drop data leakage columns
+        # 3. Remove the address columns
         dropped_leakage = [col for col in self.leakage_cols if col in df.columns]
         df = df.drop(columns=dropped_leakage)
 
-        # 4. Drop zero-variance columns
+        # 4. Remove the constant columns
         dropped_zero_var = [col for col in self.zero_var_cols if col in df.columns]
         df = df.drop(columns=dropped_zero_var)
 

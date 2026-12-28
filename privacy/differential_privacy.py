@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: Part of the first privacy idea (noise on finished trees).
+NOW:     In the main method, federated_learning/privacy_noise.py is used.
+
+Original notes:
 Analytical Gaussian Mechanism noise calibration (Balle & Wang, ICML 2018)
 and partition-specific Common Random Numbers (CRN) perturbation generation
 using numpy.random.SeedSequence and numpy.random.default_rng.

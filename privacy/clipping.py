@@ -1,4 +1,9 @@
 """
+OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
+PURPOSE: Part of the first privacy idea (noise on finished trees).
+NOW:     In the main method, federated_learning/privacy_noise.py is used.
+
+Original notes:
 Leaf extraction, symmetric value clamping, and non-leaf topology verification
 using the supported LightGBM Booster dump_model() API.
 """
