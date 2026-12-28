@@ -78,7 +78,6 @@ async def list_models(request: Request):
         dataset_schemas=dataset_schemas,
         max_batch_size=MAX_BATCH_SIZE,
         excluded_experimental_note=(
-            "Legacy WUSTL models plus dataset-prefixed WUSTL-EHMS-2020, ECU-IoHT, and CICIoMT2024 "
-            "models are exposed. Phase 5 noisy experimental models remain excluded."
+            "30 models: 3 datasets x 2 questions x 5 kinds. Early experimental models are not loaded."
         ),
     )

@@ -13,9 +13,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from backend.schemas.prediction import InputModeLiteral
 
 ReplayModelIdLiteral = Literal[
-    "centralized_baseline",
-    "federated_iid",
-    "federated_non_iid",
+    "wustl_ehms__centralized_baseline",
+    "wustl_ehms__federated_iid",
+    "wustl_ehms__federated_non_iid",
     # Federated LightGBM via Flower + SecAgg+ (+DP); reads raw values -> requires a raw source.
     "wustl_ehms__fedlgbm_secagg_dp",
     "wustl_ehms__fedlgbm_secagg",
@@ -31,7 +31,6 @@ ReplayModelIdLiteral = Literal[
 
 SourceDatasetLiteral = Literal[
     "wustl_raw_test",
-    "wustl_processed_test",
     "wustl_raw",
     "ecu_ioht_raw_test",
     "ciciomt2024_raw_test",
@@ -41,7 +40,6 @@ ReplayStateLiteral = Literal["stopped", "running", "stopping", "completed", "err
 
 EXPECTED_SOURCE_INPUT_MODE = {
     "wustl_raw_test": "raw_wustl",
-    "wustl_processed_test": "prescaled_processed",
     "wustl_raw": "raw_wustl",
     "ecu_ioht_raw_test": "raw_dataset",
     "ciciomt2024_raw_test": "raw_dataset",
@@ -51,7 +49,6 @@ EXPECTED_SOURCE_INPUT_MODE = {
 ALL_DATASETS = "all_datasets"
 SOURCE_DATASET_ID = {
     "wustl_raw_test": "wustl_ehms",
-    "wustl_processed_test": "wustl_ehms",
     "wustl_raw": "wustl_ehms",
     "ecu_ioht_raw_test": "ecu_ioht",
     "ciciomt2024_raw_test": "ciciomt2024",
@@ -62,8 +59,8 @@ ALL_DATASETS_SOURCES = ("wustl_raw_test", "ecu_ioht_raw_test", "ciciomt2024_raw_
 
 
 def dataset_of_model(model_id: str) -> str:
-    """PURPOSE: The dataset a model belongs to. The three original models have no dataset in their name."""
-    return model_id.split("__")[0] if "__" in model_id else "wustl_ehms"
+    """PURPOSE: The dataset a model belongs to. It is the first part of the model name."""
+    return model_id.split("__")[0]
 
 
 class ReplayStartRequest(BaseModel):
@@ -80,8 +77,7 @@ class ReplayStartRequest(BaseModel):
         description=(
             "Approved recorded file. 'all_datasets_test' plays the unseen test rows of all three datasets in "
             "turns; 'ecu_ioht_raw_test' and 'ciciomt2024_raw_test' play one of them. WUSTL has "
-            "'wustl_raw_test' (raw values, 3,264 held-out test rows), "
-            "'wustl_processed_test' (the same rows, already scaled) or 'wustl_raw' (the full capture; "
+            "'wustl_raw_test' (3,264 held-out test rows) or 'wustl_raw' (the full capture; "
             "80% of it was used for training, so its scores are too high)."
         ),
     )
@@ -119,11 +115,6 @@ class ReplayStartRequest(BaseModel):
             raise ValueError(
                 f"model '{self.model_id}' cannot check source_dataset '{self.source_dataset}': "
                 f"they belong to different datasets."
-            )
-        if "fedlgbm" in self.model_id and expected_mode == "prescaled_processed":
-            raise ValueError(
-                f"model '{self.model_id}' reads raw feature values; "
-                f"use source_dataset 'wustl_raw_test' or 'wustl_raw'."
             )
         return self
 

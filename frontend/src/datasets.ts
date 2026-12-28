@@ -47,6 +47,7 @@ export function datasetInfo(id: string): DatasetInfo {
 
 const ATTACK_NAMES: Record<string, string> = {
   Benign: "Normal",
+  "No Attack": "Normal",
   DDoS_DoS: "DDoS or DoS flood",
   MitM_Spoofing: "Spoofing (man in the middle)",
   Recon: "Reconnaissance (scanning)",

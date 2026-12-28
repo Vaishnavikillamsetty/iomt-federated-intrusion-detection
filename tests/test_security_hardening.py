@@ -115,8 +115,8 @@ def test_schema_dos_bounds():
     too_many_keys = {f"f_{i}": 1.0 for i in range(MAX_FEATURE_KEYS + 1)}
     try:
         SinglePredictionRequest(
-            model_id="centralized_baseline",
-            input_mode="prescaled_processed",
+            model_id="wustl_ehms__centralized_baseline",
+            input_mode="raw_wustl",
             features=too_many_keys,
         )
         raise AssertionError("Expected ValidationError for >64 feature keys")
@@ -126,7 +126,7 @@ def test_schema_dos_bounds():
     long_val = "A" * (MAX_STRING_VALUE_LEN + 1)
     try:
         SinglePredictionRequest(
-            model_id="centralized_baseline",
+            model_id="wustl_ehms__centralized_baseline",
             input_mode="raw_wustl",
             features={"Flgs": long_val},
         )
@@ -196,7 +196,7 @@ def test_http_hardening_and_startup_redaction():
         assert r_405.json()["error"] == "method_not_allowed"
 
         # Oversized payload (> 2 MiB) -> 413 payload_too_large (both Content-Length and streamed chunks)
-        huge_body = b'{"model_id":"centralized_baseline","input_mode":"prescaled_processed","features":{"Temp":"' + (b"x" * (2 * 1024 * 1024 + 128)) + b'"}}'
+        huge_body = b'{"model_id":"wustl_ehms__centralized_baseline","input_mode":"raw_wustl","features":{"Temp":"' + (b"x" * (2 * 1024 * 1024 + 128)) + b'"}}'
         r_413 = requests.post(
             f"{base_url}/predict",
             data=huge_body,

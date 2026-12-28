@@ -6,7 +6,6 @@ import type {
   BatchPredictionResponse,
   DatasetId,
   InputMode,
-  ModelId,
   MultiDatasetMetricsResponse,
   SinglePredictionResponse,
   TaskType,
@@ -19,81 +18,12 @@ import { Panel } from "../components/Panel";
 import { Segmented } from "../components/Segmented";
 import { attackName, DATASETS, datasetInfo } from "../datasets";
 import { count, percent } from "../format";
+import { MODEL_KINDS, modelIdFor, type ModelKind } from "../models";
 
 type FeatureObject = Record<string, string | number>;
 
 // WUSTL sample records. tests/test_review_fixes.py reads them from this file and checks the answers.
 // The samples of the other two datasets come from the backend (/metrics/datasets).
-// "PRESCALED" records are already scaled. Only the three older WUSTL models accept them.
-const SAMPLE_PRESCALED_NORMAL: FeatureObject = {
-  Flgs: 0.2228296532484159,
-  Sport: 1.384543748657444,
-  SrcBytes: -0.0204489018844798,
-  DstBytes: -0.0563093026259323,
-  SrcLoad: -0.6452221797027815,
-  DstLoad: -0.3601196656337455,
-  SIntPkt: -0.0446952766254291,
-  DIntPkt: -0.0548072018047459,
-  SIntPktAct: -0.0195747534793249,
-  SrcJitter: -0.0205394358234802,
-  DstJitter: -0.0594574535357332,
-  sMaxPktSz: -0.0195747573227828,
-  dMaxPktSz: 0.0087527561846182,
-  sMinPktSz: -0.0151613799869202,
-  Dur: -0.0822702975728388,
-  TotPkts: -0.0518984598366253,
-  TotBytes: -0.0404780490201451,
-  Load: -0.6112639976585764,
-  Loss: -0.026914631268523,
-  pLoss: -0.0293690166893478,
-  pSrcLoss: -0.0289376054687953,
-  pDstLoss: -0.0239567814540818,
-  Rate: -0.4637633692930863,
-  Temp: -0.2178002054894716,
-  SpO2: 0.8901461330512384,
-  Pulse_Rate: -0.6436872077948669,
-  SYS: -0.1001688069370427,
-  DIA: -1.3306831016288372,
-  Heart_rate: -0.6811722458131374,
-  Resp_Rate: 0.8642388284009546,
-  ST: 0.9870175815732662,
-};
-
-// The same record as SAMPLE_RAW_ATTACK, already scaled.
-const SAMPLE_PRESCALED_ATTACK: FeatureObject = {
-  Flgs: -3.992849032990459,
-  Sport: 1.4556877496362426,
-  SrcBytes: -7.309179601708382,
-  DstBytes: -3.4405709807056857,
-  SrcLoad: -2.662119382683575,
-  DstLoad: -1.438378523468646,
-  SIntPkt: 27.931732050054816,
-  DIntPkt: 28.45943275504745,
-  SIntPktAct: -0.0195747534793249,
-  SrcJitter: -0.0242937400562716,
-  DstJitter: 16.102664148818775,
-  sMaxPktSz: -0.0195747573227828,
-  dMaxPktSz: 0.0087527561846182,
-  sMinPktSz: 65.95705673643522,
-  Dur: 2.7386263080541497,
-  TotPkts: -12.715122659973376,
-  TotBytes: -6.590896874338053,
-  Load: -2.501431916530528,
-  Loss: -0.026914631268523,
-  pLoss: -0.0293690166893478,
-  pSrcLoss: -0.0289376054687953,
-  pDstLoss: -0.0239567814540818,
-  Rate: -1.8730352439680804,
-  Temp: 0.216452936281434,
-  SpO2: -0.6020803496572368,
-  Pulse_Rate: 3.0087164544654765,
-  SYS: 0.1375989184482048,
-  DIA: -0.3451279986333663,
-  Heart_rate: 4.77628837008991,
-  Resp_Rate: -0.0893500392287598,
-  ST: -0.1701367271793456,
-};
-
 const SAMPLE_RAW_NORMAL: FeatureObject = {
   Flgs: "e",
   Sport: "58059",
@@ -209,22 +139,6 @@ const SAMPLE_TRUTH: Record<SampleKind, string> = {
     "The model without noise finds it.",
 };
 
-const MODELS = {
-  fedlgbm_secagg_dp: "Our model, with privacy noise (main)",
-  fedlgbm_secagg: "Our model, without privacy noise",
-  centralized_baseline: "All data on one computer (comparison)",
-  federated_iid: "Older federated version, equal gateways",
-  federated_non_iid: "Older federated version, different gateways",
-} as const;
-
-type ModelVariant = keyof typeof MODELS;
-
-function modelIdFor(dataset: DatasetId, task: TaskType, variant: ModelVariant): ModelId {
-  const isOldModel = !variant.startsWith("fedlgbm");
-  if (dataset === "wustl_ehms" && task === "binary" && isOldModel) return variant;
-  return task === "binary" ? `${dataset}__${variant}` : `${dataset}__multiclass__${variant}`;
-}
-
 function rawInputMode(dataset: DatasetId): InputMode {
   return dataset === "wustl_ehms" ? "raw_wustl" : "raw_dataset";
 }
@@ -232,14 +146,12 @@ function rawInputMode(dataset: DatasetId): InputMode {
 function sampleRecord(
   dataset: DatasetId,
   kind: SampleKind,
-  scaled: boolean,
   meta: MultiDatasetMetricsResponse | null
 ): FeatureObject | undefined {
   if (dataset !== "wustl_ehms") {
     return kind === "missed" ? undefined : meta?.reports[dataset]?.sample_records?.[kind];
   }
   if (kind === "missed") return SAMPLE_RAW_MISSED_ATTACK;
-  if (scaled) return kind === "attack" ? SAMPLE_PRESCALED_ATTACK : SAMPLE_PRESCALED_NORMAL;
   return kind === "attack" ? SAMPLE_RAW_ATTACK : SAMPLE_RAW_NORMAL;
 }
 
@@ -286,7 +198,7 @@ function CheckAllDatasets({ meta }: { meta: MultiDatasetMetricsResponse | null }
     try {
       const results = await Promise.all(
         DATASETS.map(({ id }) => {
-          const features = sampleRecord(id, kind, false, meta);
+          const features = sampleRecord(id, kind, meta);
           if (!features) throw new ApiError(0, "no_sample", "The sample records are not loaded yet. Try again.");
           return apiClient.predictSingle({
             model_id: modelIdFor(id, "binary", "fedlgbm_secagg_dp"),
@@ -350,8 +262,7 @@ function CheckAllDatasets({ meta }: { meta: MultiDatasetMetricsResponse | null }
 function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) {
   const [dataset, setDataset] = useState<DatasetId>("wustl_ehms");
   const [task, setTask] = useState<TaskType>("binary");
-  const [variant, setVariant] = useState<ModelVariant>("fedlgbm_secagg_dp");
-  const [scaled, setScaled] = useState(false);
+  const [variant, setVariant] = useState<ModelKind>("fedlgbm_secagg_dp");
   const [text, setText] = useState("");
   const [sample, setSample] = useState<SampleKind | null>(null);
   const [busy, setBusy] = useState(false);
@@ -359,9 +270,6 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
   const [single, setSingle] = useState<SinglePredictionResponse | null>(null);
   const [batch, setBatch] = useState<BatchPredictionResponse | null>(null);
 
-  const modelId = modelIdFor(dataset, task, variant);
-  const acceptsScaled = dataset === "wustl_ehms" && !variant.startsWith("fedlgbm");
-  const useScaled = scaled && acceptsScaled;
   const featureCount = datasetInfo(dataset).features;
 
   const clearAnswer = () => {
@@ -379,7 +287,7 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
 
   const loadSample = (kind: SampleKind) => {
     clearAnswer();
-    const record = sampleRecord(dataset, kind, useScaled, meta);
+    const record = sampleRecord(dataset, kind, meta);
     if (!record) {
       setError("The sample records are not loaded yet. Try again.");
       return;
@@ -397,10 +305,7 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
       setError(parsed.error ?? "The record could not be read.");
       return;
     }
-    const target = {
-      model_id: modelId,
-      input_mode: useScaled ? ("prescaled_processed" as const) : rawInputMode(dataset),
-    };
+    const target = { model_id: modelIdFor(dataset, task, variant), input_mode: rawInputMode(dataset) };
     setBusy(true);
     try {
       if (isList) {
@@ -451,13 +356,13 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
                 id="predict-model"
                 value={variant}
                 onChange={(e) => {
-                  setVariant(e.target.value as ModelVariant);
+                  setVariant(e.target.value as ModelKind);
                   clearAnswer();
                 }}
               >
-                {Object.entries(MODELS).map(([value, label]) => (
+                {Object.entries(MODEL_KINDS).map(([value, { name }]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {name}
                   </option>
                 ))}
               </select>
@@ -471,7 +376,7 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
             <button type="button" className="btn btn-secondary" onClick={() => loadSample("attack")}>
               Load attack sample
             </button>
-            {dataset === "wustl_ehms" && task === "binary" && !useScaled && (
+            {dataset === "wustl_ehms" && task === "binary" && (
               <button type="button" className="btn btn-secondary" onClick={() => loadSample("missed")}>
                 Load hidden attack
               </button>
@@ -493,13 +398,6 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
               }}
             />
           </div>
-
-          {acceptsScaled && (
-            <label className="check-line">
-              <input type="checkbox" checked={scaled} onChange={(e) => setScaled(e.target.checked)} />
-              The values are already scaled
-            </label>
-          )}
 
           <div className="btn-row">
             <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>

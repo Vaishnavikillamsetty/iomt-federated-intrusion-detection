@@ -13,10 +13,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 ModelIdLiteral = Literal[
-    # The three original WUSTL models
-    "centralized_baseline",
-    "federated_iid",
-    "federated_non_iid",
     # Normal / Attack models with the dataset name
     "wustl_ehms__centralized_baseline",
     "wustl_ehms__federated_iid",
@@ -51,15 +47,9 @@ ModelIdLiteral = Literal[
     "ciciomt2024__multiclass__fedlgbm_secagg_dp",
     "ciciomt2024__multiclass__fedlgbm_secagg",
 ]
-LegacyWustlModelIdLiteral = Literal[
-    "centralized_baseline",
-    "federated_iid",
-    "federated_non_iid",
-]
 InputModeLiteral = Literal[
     "raw_wustl",
     "raw_dataset",
-    "prescaled_processed",
 ]
 
 MAX_BATCH_SIZE = 500
@@ -112,12 +102,12 @@ class SinglePredictionRequest(BaseModel):
 
     model_id: ModelIdLiteral = Field(
         ...,
-        description="Detector model identifier (legacy WUSTL ID or dataset-prefixed ID).",
+        description="Detector model identifier (it starts with the dataset name).",
         examples=["wustl_ehms__fedlgbm_secagg_dp"],
     )
     input_mode: InputModeLiteral = Field(
         ...,
-        description="Explicit preprocessing mode ('raw_wustl', 'raw_dataset', or 'prescaled_processed').",
+        description="Explicit preprocessing mode ('raw_wustl' or 'raw_dataset').",
         examples=["raw_wustl"],
     )
     features: Dict[str, Any] = Field(
@@ -138,12 +128,12 @@ class BatchPredictionRequest(BaseModel):
 
     model_id: ModelIdLiteral = Field(
         ...,
-        description="Detector model identifier (legacy WUSTL ID or dataset-prefixed ID).",
+        description="Detector model identifier (it starts with the dataset name).",
         examples=["wustl_ehms__fedlgbm_secagg_dp"],
     )
     input_mode: InputModeLiteral = Field(
         ...,
-        description="Explicit preprocessing mode ('raw_wustl', 'raw_dataset', or 'prescaled_processed').",
+        description="Explicit preprocessing mode ('raw_wustl' or 'raw_dataset').",
         examples=["raw_wustl"],
     )
     features: List[Dict[str, Any]] = Field(

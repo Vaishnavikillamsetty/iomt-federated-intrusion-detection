@@ -36,12 +36,13 @@ def raw_record(service):
     return pd.read_csv(RAW_TEST_CSV, nrows=1)[service.feature_columns].iloc[0].to_dict()
 
 
-def test_scaled_input_is_rejected_by_raw_feature_models(service):
+def test_scaled_input_is_rejected(service):
     scaled = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "test.csv", nrows=5)
-    for model_id in (DP_MODEL, "wustl_ehms__fedlgbm_secagg", "wustl_ehms__multiclass__fedlgbm_secagg_dp"):
-        with pytest.raises(ValueError, match="raw feature values"):
+    for model_id in (DP_MODEL, "wustl_ehms__federated_iid"):
+        with pytest.raises(ValueError, match="input_mode"):
             service.predict_batch(scaled, model_id, "prescaled_processed")
-    assert service.predict_batch(scaled, "federated_iid", "prescaled_processed")["num_samples"] == 5
+        with pytest.raises(ValueError):
+            service.predict_batch(scaled, model_id, "raw_wustl")
 
 
 def test_unknown_column_is_rejected_but_known_capture_columns_are_allowed(service, raw_record):
@@ -52,7 +53,7 @@ def test_unknown_column_is_rejected_but_known_capture_columns_are_allowed(servic
 
 @pytest.mark.parametrize("port", [70000, -1, 1.5, True, "abc"])
 def test_port_check_is_the_same_for_old_and_new_models(service, raw_record, port):
-    for model_id in ("federated_iid", DP_MODEL):
+    for model_id in ("wustl_ehms__federated_iid", DP_MODEL):
         with pytest.raises(ValueError):
             service.predict_record({**raw_record, "Sport": port}, model_id, "raw_wustl")
 
@@ -65,7 +66,7 @@ def test_very_large_number_returns_400(service, raw_record):
     from backend.schemas.prediction import SinglePredictionRequest
 
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(inference_coordinator=service)))
-    for model_id in ("federated_iid", DP_MODEL):
+    for model_id in ("wustl_ehms__federated_iid", DP_MODEL):
         payload = SinglePredictionRequest(
             model_id=model_id, input_mode="raw_wustl", features={**raw_record, "SrcLoad": 10**400}
         )
@@ -99,7 +100,7 @@ def test_replay_defaults_to_privacy_model_on_unseen_rows():
     req = ReplayStartRequest()
     assert (req.model_id, req.source_dataset, req.input_mode) == (DP_MODEL, "wustl_raw_test", "raw_wustl")
     with pytest.raises(ValidationError):
-        ReplayStartRequest(source_dataset="wustl_processed_test", input_mode="prescaled_processed")
+        ReplayStartRequest(source_dataset="wustl_raw_test", input_mode="raw_dataset")
 
 
 def test_raw_test_file_holds_only_the_unseen_test_rows():
@@ -130,15 +131,13 @@ def test_sample_attack_on_the_website_is_detected_by_every_wustl_model(service):
             out[key] = value.strip('"') if value.startswith('"') else float(value)
         return out
 
-    def label(name, model_id, mode="raw_wustl"):
-        return service.predict_record(sample(name), model_id, mode)["predicted_label"]
+    def label(name, model_id):
+        return service.predict_record(sample(name), model_id, "raw_wustl")["predicted_label"]
 
-    old = ("centralized_baseline", "federated_iid", "federated_non_iid")
-    for model_id in old + (DP_MODEL, "wustl_ehms__fedlgbm_secagg"):
+    kinds = ("centralized_baseline", "federated_iid", "federated_non_iid", "fedlgbm_secagg", "fedlgbm_secagg_dp")
+    for model_id in (f"wustl_ehms__{kind}" for kind in kinds):
         assert label("SAMPLE_RAW_ATTACK", model_id) == 1, model_id
         assert label("SAMPLE_RAW_NORMAL", model_id) == 0, model_id
-    for model_id in old:
-        assert label("SAMPLE_PRESCALED_ATTACK", model_id, "prescaled_processed") == 1, model_id
     assert label("SAMPLE_RAW_MISSED_ATTACK", DP_MODEL) == 0
 
 

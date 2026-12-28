@@ -26,7 +26,6 @@ export const MAX_REPLAY_BATCH_SIZE = 100;
 
 export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
   wustl_raw_test: "raw_wustl",
-  wustl_processed_test: "prescaled_processed",
   wustl_raw: "raw_wustl",
   ecu_ioht_raw_test: "raw_dataset",
   ciciomt2024_raw_test: "raw_dataset",
@@ -194,7 +193,7 @@ export function validateReplayStartInput(req: ReplayStartRequest): string | null
 
 /**
  * Usability-only JSON feature parser rejecting non-finite numbers and oversized batches.
- * Backend Pydantic/PreprocessingService remains authoritative.
+ * The check in the backend remains authoritative.
  */
 export function parseFeaturePayload(
   rawJson: string,

@@ -1,17 +1,15 @@
 """
 PURPOSE: Checks new records and changes them into the numbers that a model can read.
-         Used for all models with a dataset name in their ID (30 of the 33 models).
 WHY:     A wrong or missing value would give a wrong answer without any warning.
          So every problem is reported as an error, and nothing is guessed or filled in.
 HOW:     1. check the input mode
          2. keep exactly the features the model knows, in the right order
          3. change text to numbers (for example the flag "e" becomes a code)
-         4. scale the numbers, only for the older models that need it
+         4. scale the numbers, only for the comparison models that need it
 
-The three input modes:
+The two input modes:
     raw_wustl            original WUSTL values, extra columns such as addresses are allowed
     raw_dataset          original values of any dataset, only the model's features
-    prescaled_processed  values that are already prepared (older models only)
 
 VIVA: What happens if one feature is missing?
       The backend answers with an error (400) and names the missing feature.
@@ -23,16 +21,17 @@ import numpy as np
 import pandas as pd
 
 from backend.services.model_loader import LoadedModel
-from backend.services.preprocessing_service import (
-    INPUT_MODE_PRESCALED,
-    INPUT_MODE_RAW,
-    KNOWN_RAW_METADATA_COLUMNS,
-    KNOWN_TARGET_COLUMNS,
-    PreprocessingService,
-)
+from data_processing.cleaner import DATA_LEAKAGE_COLUMNS, PORT_NAME_MAP, ZERO_VARIANCE_COLUMNS
 
+INPUT_MODE_RAW = "raw_wustl"
 INPUT_MODE_RAW_DATASET = "raw_dataset"
-ALL_INPUT_MODES = (INPUT_MODE_RAW, INPUT_MODE_RAW_DATASET, INPUT_MODE_PRESCALED)
+ALL_INPUT_MODES = (INPUT_MODE_RAW, INPUT_MODE_RAW_DATASET)
+
+# These columns may be in a record, but no model uses them. They are left out.
+KNOWN_TARGET_COLUMNS = {"Label", "Attack_Category_Code", "Attack_Category"}
+KNOWN_RAW_METADATA_COLUMNS = (
+    set(DATA_LEAKAGE_COLUMNS) | set(ZERO_VARIANCE_COLUMNS) | {"Attack Category", "Attack_Category_Code", "label"}
+)
 
 
 def prepare_records(
@@ -44,10 +43,7 @@ def prepare_records(
     OUTPUT:  A table of numbers, one row per record, columns in the order of the model.
     """
     _check_input_mode(model, input_mode)
-    table = _keep_model_features(PreprocessingService.to_dataframe(data), model, input_mode)
-    if input_mode == INPUT_MODE_PRESCALED:
-        return _to_finite_numbers(_check_already_prepared(table))
-
+    table = _keep_model_features(_to_table(data), model, input_mode)
     table = _text_to_numbers(table, model)
     for feature in table.columns:
         if table[feature].apply(lambda value: isinstance(value, bool)).any():
@@ -64,6 +60,23 @@ def prepare_records(
     return numbers
 
 
+def _to_table(data: Union[Dict[str, Any], List[Dict[str, Any]], pd.DataFrame]) -> pd.DataFrame:
+    """PURPOSE: Changes one record, a list of records or a table into a new table."""
+    if isinstance(data, pd.DataFrame):
+        if len(data) == 0:
+            raise ValueError("Input DataFrame cannot be empty.")
+        return data.copy()
+    if isinstance(data, dict):
+        if not data:
+            raise ValueError("Input record dictionary cannot be empty.")
+        return pd.DataFrame([data])
+    if isinstance(data, list):
+        if not data or not all(isinstance(item, dict) for item in data):
+            raise ValueError("Batch list input must be a non-empty list of feature dicts.")
+        return pd.DataFrame(data)
+    raise TypeError(f"Unsupported input type: {type(data).__name__}")
+
+
 def _check_input_mode(model: LoadedModel, input_mode: str) -> None:
     """PURPOSE: Stops when the input mode does not fit the model."""
     if input_mode not in ALL_INPUT_MODES:
@@ -72,13 +85,7 @@ def _check_input_mode(model: LoadedModel, input_mode: str) -> None:
     if input_mode == INPUT_MODE_RAW and not is_wustl:
         raise ValueError(
             f"input_mode '{INPUT_MODE_RAW}' is only valid for WUSTL-EHMS-2020 models; "
-            f"use '{INPUT_MODE_RAW_DATASET}' or '{INPUT_MODE_PRESCALED}' for dataset '{model.dataset_id}'."
-        )
-    if input_mode == INPUT_MODE_PRESCALED and model.needs_raw_values:
-        raise ValueError(
-            f"input_mode '{INPUT_MODE_PRESCALED}' is not valid for federated LightGBM (fedlgbm) models: "
-            f"they were trained on raw feature values. Use "
-            f"'{INPUT_MODE_RAW if is_wustl else INPUT_MODE_RAW_DATASET}'."
+            f"use '{INPUT_MODE_RAW_DATASET}' for dataset '{model.dataset_id}'."
         )
 
 
@@ -90,8 +97,8 @@ def _keep_model_features(table: pd.DataFrame, model: LoadedModel, input_mode: st
     """
     features = list(model.encoder["features"])
     ignored = set(KNOWN_TARGET_COLUMNS)
-    if model.needs_raw_values and input_mode == INPUT_MODE_RAW:
-        ignored |= set(KNOWN_RAW_METADATA_COLUMNS)
+    if input_mode == INPUT_MODE_RAW:
+        ignored |= KNOWN_RAW_METADATA_COLUMNS
 
     unknown = [column for column in table.columns if column not in features and column not in ignored]
     if unknown:
@@ -114,7 +121,7 @@ def _text_to_numbers(table: pd.DataFrame, model: LoadedModel) -> pd.DataFrame:
     """
     is_wustl = model.dataset_id == "wustl_ehms"
     if is_wustl and "Sport" in table.columns:
-        table["Sport"] = PreprocessingService.clean_port_column(table["Sport"])
+        table["Sport"] = _clean_ports(table["Sport"])
 
     text_columns = list(model.encoder.get("categorical_features", []))
     encoder = model.encoder.get("categorical_encoder")
@@ -134,13 +141,32 @@ def _text_to_numbers(table: pd.DataFrame, model: LoadedModel) -> pd.DataFrame:
     return table
 
 
-def _check_already_prepared(table: pd.DataFrame) -> pd.DataFrame:
-    """PURPOSE: Values that are already prepared must all be numbers, without text or True/False."""
-    for feature in table.columns:
-        if table[feature].apply(lambda value: isinstance(value, (bool, str))).any():
-            raise ValueError(f"prescaled_processed expects numeric values for '{feature}', got non-numeric entries.")
-        table[feature] = pd.to_numeric(table[feature], errors="raise").astype(np.float32)
-    return table
+def _clean_ports(series: pd.Series) -> pd.Series:
+    """
+    PURPOSE: Changes every source port (Sport) to a whole number from 0 to 65535.
+    WHY:     The recording tool sometimes writes a name (for example "dircproxy") and not
+             the port number.
+    """
+    if series.isnull().any():
+        raise ValueError("Missing/null values found in column 'Sport'.")
+    ports = [_read_port(value) for value in series.tolist()]
+    return pd.Series(ports, index=series.index, dtype=np.float64, name="Sport")
+
+
+def _read_port(value: Any) -> int:
+    """PURPOSE: Reads one port, given as a number, as text or as a known name."""
+    if isinstance(value, bool):
+        raise ValueError(f"Invalid boolean value in 'Sport': {value}")
+    text = str(value).strip()
+    try:
+        number = float(PORT_NAME_MAP.get(text, text))
+    except ValueError as exc:
+        raise ValueError(f"Unparseable 'Sport' port value: '{value}'") from exc
+    if not np.isfinite(number) or number != int(number):
+        raise ValueError(f"Non-integer 'Sport' port value: '{value}'")
+    if number < 0 or number > 65535:
+        raise ValueError(f"Out-of-range 'Sport' port value: {int(number)} (expected 0..65535)")
+    return int(number)
 
 
 def _to_finite_numbers(table: pd.DataFrame) -> np.ndarray:

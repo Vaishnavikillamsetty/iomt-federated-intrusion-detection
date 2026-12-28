@@ -179,7 +179,7 @@ export function Layout({
           {healthError ? (
             <>
               <span className="badge badge-attack" title={healthError}>
-                Offline
+                Not connected
               </span>
               {onRetryHealth && (
                 <button
@@ -196,7 +196,7 @@ export function Layout({
           ) : health?.models_loaded ? (
             <span className="badge badge-normal">
               <Activity size={12} aria-hidden="true" />
-              Connected ({health.loaded_models.length} models)
+              Connected
             </span>
           ) : (
             <span className="badge badge-warn">Connecting...</span>

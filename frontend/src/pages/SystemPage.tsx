@@ -9,6 +9,7 @@ import { PageIntro } from "../components/PageIntro";
 import { Panel } from "../components/Panel";
 import { DATASETS } from "../datasets";
 import { count, percent } from "../format";
+import { MODEL_KINDS, modelIdFor, type ModelKind } from "../models";
 
 const POLL_MS = 3000;
 const SAMPLES_SHOWN = 30;
@@ -23,11 +24,6 @@ function uptimeText(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 1) return `${Math.floor(seconds)} s`;
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-/** The older WUSTL models have no dataset name in their id. */
-function modelsOf(datasetId: string, loadedModels: string[]): string[] {
-  return loadedModels.filter((id) => (id.includes("__") ? id.startsWith(`${datasetId}__`) : datasetId === "wustl_ehms"));
 }
 
 export function SystemPage({ health }: { health: HealthResponse | null }) {
@@ -88,7 +84,7 @@ export function SystemPage({ health }: { health: HealthResponse | null }) {
           }
         />
         <Stat name="Backend running for" value={system ? uptimeText(system.backend_uptime_seconds) : "N/A"} />
-        <Stat name="Models loaded" value={health ? count(loadedModels.length) : "N/A"} />
+        <Stat name="Models ready" value={health ? count(loadedModels.length) : "N/A"} />
       </div>
 
       <Panel title="Processor and memory" description="Measured every 3 seconds while this page is open.">
@@ -107,29 +103,39 @@ export function SystemPage({ health }: { health: HealthResponse | null }) {
       </Panel>
 
       <Panel
-        title="Loaded models"
-        description="Every dataset has models that answer Normal or Attack, and models that name the attack type."
+        title="Models"
+        description="Every dataset has the same five kinds of model. Each kind has one model that answers Normal or Attack, and one that names the attack type."
       >
-        <div className="three-columns">
-          {DATASETS.map(({ id }) => {
-            const models = modelsOf(id, loadedModels);
-            return (
-              <div key={id}>
-                <h4>
-                  <DatasetTag id={id} />
-                </h4>
-                <p className="muted-text">{models.length === 1 ? "1 model" : `${count(models.length)} models`}</p>
-                <details className="details-box">
-                  <summary>Show names</summary>
-                  <ul className="model-names mono">
-                    {models.map((model) => (
-                      <li key={model}>{model}</li>
-                    ))}
-                  </ul>
-                </details>
-              </div>
-            );
-          })}
+        <div className="table-wrap">
+          <table className="attack-table">
+            <thead>
+              <tr>
+                <th scope="col">Kind of model</th>
+                {DATASETS.map(({ id }) => (
+                  <th key={id} scope="col">
+                    <DatasetTag id={id} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(Object.keys(MODEL_KINDS) as ModelKind[]).map((kind) => (
+                <tr key={kind}>
+                  <td>
+                    <strong>{MODEL_KINDS[kind].name}</strong>
+                    <br />
+                    <small>{MODEL_KINDS[kind].purpose}</small>
+                  </td>
+                  {DATASETS.map(({ id }) => {
+                    const ready = (["binary", "multiclass"] as const).filter((task) =>
+                      loadedModels.includes(modelIdFor(id, task, kind))
+                    ).length;
+                    return <td key={id}>{ready === 2 ? "Both ready" : `${ready} of 2 ready`}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </Panel>
     </>

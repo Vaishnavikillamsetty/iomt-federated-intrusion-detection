@@ -140,10 +140,10 @@ def test_auth_service_unit_guards():
 
 
 def test_http_jwt_and_rbac_matrix():
-    df_test = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "test.csv", nrows=2)
+    df_test = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "wustl_raw_test.csv", nrows=2)
     feat_cols = json.loads((PROJECT_ROOT / "dataset" / "processed" / "feature_names.json").read_text())["features"]
-    sample_row = {k: float(df_test.iloc[0][k]) for k in feat_cols}
-    sample_batch = [{k: float(df_test.iloc[i][k]) for k in feat_cols} for i in range(2)]
+    sample_row = json.loads(df_test[feat_cols].iloc[0].to_json())
+    sample_batch = json.loads(df_test[feat_cols].to_json(orient="records"))
 
     port = _get_free_port()
     base_url = f"http://127.0.0.1:{port}"
@@ -287,22 +287,22 @@ def test_http_jwt_and_rbac_matrix():
             (
                 "POST",
                 "/predict",
-                {"model_id": "federated_iid", "input_mode": "prescaled_processed", "features": sample_row},
+                {"model_id": "wustl_ehms__federated_iid", "input_mode": "raw_wustl", "features": sample_row},
                 {None: 401, "admin": 200, "analyst": 200, "viewer": 403},
             ),
             (
                 "POST",
                 "/predict/batch",
-                {"model_id": "federated_iid", "input_mode": "prescaled_processed", "features": sample_batch},
+                {"model_id": "wustl_ehms__federated_iid", "input_mode": "raw_wustl", "features": sample_batch},
                 {None: 401, "admin": 200, "analyst": 200, "viewer": 403},
             ),
             (
                 "POST",
                 "/replay/start",
                 {
-                    "model_id": "federated_iid",
-                    "source_dataset": "wustl_processed_test",
-                    "input_mode": "prescaled_processed",
+                    "model_id": "wustl_ehms__federated_iid",
+                    "source_dataset": "wustl_raw_test",
+                    "input_mode": "raw_wustl",
                     "batch_size": 5,
                     "interval_ms": 100,
                     "max_records": 5,

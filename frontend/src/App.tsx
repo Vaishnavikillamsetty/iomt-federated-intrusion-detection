@@ -16,6 +16,8 @@ export interface AppProps {
   initialPath?: string;
 }
 
+const HEALTH_CHECK_MS = 10_000;
+
 const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
   "/overview": ["admin", "analyst", "viewer"],
   "/replay": ["admin", "analyst", "viewer"],
@@ -62,7 +64,10 @@ function AppContent() {
 
   useEffect(() => {
     checkHealth();
+    // Check again and again, so that the page notices when the backend is stopped or started.
+    const timer = window.setInterval(checkHealth, HEALTH_CHECK_MS);
     return () => {
+      window.clearInterval(timer);
       if (healthCtrlRef.current) {
         healthCtrlRef.current.abort();
       }

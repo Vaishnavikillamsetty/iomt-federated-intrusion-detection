@@ -28,7 +28,7 @@ An **inspection-only** backend specialist for `backend/` (`main.py`, `routes/`, 
 ## Restrictions
 
 - Inspection-only: never modify existing backend files, schemas, Phase 3–5 files, datasets, or models without explicit approval.
-- Do not duplicate `UnifiedModelService` or `PreprocessingService` logic.
+- Do not duplicate `UnifiedModelService` or `record_preparation.py` logic.
 
 ## Output Format
 

@@ -22,19 +22,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.services.model_service import (
-    MODEL_CENTRALIZED,
-    MODEL_FEDERATED_IID,
-    MODEL_FEDERATED_NON_IID,
-    SUPPORTED_MODEL_IDS,
-    UnifiedModelService,
-)
-from backend.services.preprocessing_service import (
-    INPUT_MODE_PRESCALED,
-    INPUT_MODE_RAW,
-)
+from backend.services.model_service import ALL_KNOWN_MODEL_IDS, UnifiedModelService
+from backend.services.record_preparation import INPUT_MODE_RAW
 from data_processing.cleaner import DataCleaner
 from data_processing.loader import DataLoader
+
+
+MODEL_CENTRALIZED = "wustl_ehms__centralized_baseline"
+MODEL_FEDERATED_IID = "wustl_ehms__federated_iid"
+MODEL_FEDERATED_NON_IID = "wustl_ehms__federated_non_iid"
+WUSTL_MODEL_IDS = (MODEL_CENTRALIZED, MODEL_FEDERATED_IID, MODEL_FEDERATED_NON_IID)
 
 
 def _get_free_port() -> int:
@@ -127,8 +124,8 @@ def run_all_http_tests():
     test_df, feature_names, raw_df, raw_test_df = _load_sample_data()
     step1_service = UnifiedModelService()
 
-    # Representative pre-scaled and raw samples (normal, Spoofing, Data Alteration, port alias 'fido')
-    prescaled_rows = _to_json_safe_records(test_df[feature_names].iloc[:10])
+    # Representative feature-only and full raw samples (normal, Spoofing, Data Alteration, port alias 'fido')
+    feature_rows = _to_json_safe_records(raw_test_df[feature_names].iloc[:10])
     fido_rows = raw_df[raw_df["Sport"].astype(str).str.strip() == "fido"].iloc[:1]
     raw_sample_df = pd.concat([raw_test_df.iloc[:4], fido_rows], ignore_index=True)
     raw_rows = _to_json_safe_records(raw_sample_df)
@@ -145,9 +142,9 @@ def run_all_http_tests():
         assert h["success"] is True
         assert h["status"] == "healthy"
         assert h["models_loaded"] is True
-        assert set(h["loaded_models"]) >= set(SUPPORTED_MODEL_IDS)
+        assert set(h["loaded_models"]) == set(ALL_KNOWN_MODEL_IDS)
         assert h["uptime_seconds"] >= 0.0
-        print("[PASS] H01: GET /health returned healthy with all 3 cached models")
+        print("[PASS] H01: GET /health returned healthy with all models")
 
         r_docs = requests.get(f"{base_url}/docs", timeout=5.0)
         r_openapi = requests.get(f"{base_url}/openapi.json", timeout=5.0)
@@ -172,7 +169,7 @@ def run_all_http_tests():
         m = r_models.json()
         assert m["success"] is True
         listed_ids = {item["model_id"] for item in m["models"]}
-        assert listed_ids >= set(SUPPORTED_MODEL_IDS)
+        assert listed_ids == set(ALL_KNOWN_MODEL_IDS)
         for prefix in ("wustl_ehms", "ecu_ioht", "ciciomt2024"):
             assert f"{prefix}__centralized_baseline" in listed_ids
             assert f"{prefix}__multiclass__federated_iid" in listed_ids
@@ -180,7 +177,7 @@ def run_all_http_tests():
         assert m["feature_count"] == 31
         assert m["feature_names"] == feature_names
         assert m["max_batch_size"] == 500
-        assert set(m["supported_input_modes"]) >= {INPUT_MODE_RAW, INPUT_MODE_PRESCALED, "raw_dataset"}
+        assert set(m["supported_input_modes"]) >= {INPUT_MODE_RAW, "raw_dataset"}
         print("[PASS] H02: GET /models listed WUSTL + prefixed multi-dataset models and schemas")
 
         # 3. Historical metrics endpoint
@@ -279,45 +276,45 @@ def run_all_http_tests():
 
         r_cross_bad = http.post(
             f"{base_url}/predict",
-            json={"model_id": "ecu_ioht__centralized_baseline", "input_mode": "raw_dataset", "features": prescaled_rows[0]},
+            json={"model_id": "ecu_ioht__centralized_baseline", "input_mode": "raw_dataset", "features": feature_rows[0]},
             timeout=5.0,
         )
         assert r_cross_bad.status_code == 400, r_cross_bad.text
         print("[PASS] H03d: Per-dataset prefixed /predict and schema rejection verified")
 
-        # 4 & 7 & 17a. Single prediction for each model (prescaled_processed) + Step 1 parity
-        for mid in SUPPORTED_MODEL_IDS:
+        # 4 & 7 & 17a. Single prediction for each model + Step 1 parity
+        for mid in WUSTL_MODEL_IDS:
             payload = {
                 "model_id": mid,
-                "input_mode": INPUT_MODE_PRESCALED,
-                "features": prescaled_rows[0],
+                "input_mode": INPUT_MODE_RAW,
+                "features": feature_rows[0],
             }
             r_pred = http.post(f"{base_url}/predict", json=payload, timeout=5.0)
             assert r_pred.status_code == 200, f"{mid}: {r_pred.text}"
             body = r_pred.json()
-            ref = step1_service.predict_record(prescaled_rows[0], model_id=mid, input_mode=INPUT_MODE_PRESCALED)
+            ref = step1_service.predict_record(feature_rows[0], model_id=mid, input_mode=INPUT_MODE_RAW)
             assert body["success"] is True
             assert body["model_id"] == mid
             assert body["prediction"] == ref["predicted_class"]
             assert body["predicted_label"] == ref["predicted_label"]
             assert body["inference_latency_ms"] >= 0.0
             assert abs(body["attack_probability"] - ref["attack_probability"]) <= 1e-12
-        print("[PASS] H04_H07: POST /predict passed for all 3 models (prescaled_processed) with exact parity")
+        print("[PASS] H04_H07: POST /predict passed for all 3 models with exact parity")
 
-        # 5 & 17b. Batch prediction for each model (prescaled_processed) + Step 1 parity
-        for mid in SUPPORTED_MODEL_IDS:
+        # 5 & 17b. Batch prediction for each model + Step 1 parity
+        for mid in WUSTL_MODEL_IDS:
             payload = {
                 "model_id": mid,
-                "input_mode": INPUT_MODE_PRESCALED,
-                "features": prescaled_rows,
+                "input_mode": INPUT_MODE_RAW,
+                "features": feature_rows,
             }
             r_batch = http.post(f"{base_url}/predict/batch", json=payload, timeout=5.0)
             assert r_batch.status_code == 200, f"{mid}: {r_batch.text}"
             body = r_batch.json()
-            ref = step1_service.predict_batch(prescaled_rows, model_id=mid, input_mode=INPUT_MODE_PRESCALED)
+            ref = step1_service.predict_batch(feature_rows, model_id=mid, input_mode=INPUT_MODE_RAW)
             assert body["success"] is True
             assert body["model_id"] == mid
-            assert body["total_records"] == len(prescaled_rows)
+            assert body["total_records"] == len(feature_rows)
             assert body["inference_latency_ms"] >= 0.0
             for idx, item in enumerate(body["predictions"]):
                 assert item["prediction"] == ref["predictions"][idx]["predicted_class"]
@@ -326,7 +323,7 @@ def run_all_http_tests():
         print("[PASS] H05: POST /predict/batch passed for all 3 models with exact parity")
 
         # 6 & 17c. Raw WUSTL input (single incl. 'fido' port alias + batch) & Step 1 parity
-        for mid in SUPPORTED_MODEL_IDS:
+        for mid in WUSTL_MODEL_IDS:
             # Single record with 'fido' alias (index -1)
             raw_fido_rec = raw_rows[-1]
             r_raw_single = http.post(
@@ -359,7 +356,7 @@ def run_all_http_tests():
         for bad_mid in ("unknown_model", "privacy_eps50", ""):
             r_bad = http.post(
                 f"{base_url}/predict",
-                json={"model_id": bad_mid, "input_mode": INPUT_MODE_PRESCALED, "features": prescaled_rows[0]},
+                json={"model_id": bad_mid, "input_mode": INPUT_MODE_RAW, "features": feature_rows[0]},
                 timeout=5.0,
             )
             assert r_bad.status_code == 422, r_bad.text
@@ -370,7 +367,7 @@ def run_all_http_tests():
         # 9. Invalid input mode
         r_bad_mode = http.post(
             f"{base_url}/predict",
-            json={"model_id": MODEL_CENTRALIZED, "input_mode": "auto_guess", "features": prescaled_rows[0]},
+            json={"model_id": MODEL_CENTRALIZED, "input_mode": "auto_guess", "features": feature_rows[0]},
             timeout=5.0,
         )
         assert r_bad_mode.status_code == 422, r_bad_mode.text
@@ -378,10 +375,10 @@ def run_all_http_tests():
         print("[PASS] H09: Invalid input_mode rejected with HTTP 422")
 
         # 10. Missing features
-        missing_rec = {k: v for k, v in prescaled_rows[0].items() if k != "Temp"}
+        missing_rec = {k: v for k, v in feature_rows[0].items() if k != "Temp"}
         r_miss = http.post(
             f"{base_url}/predict",
-            json={"model_id": MODEL_FEDERATED_IID, "input_mode": INPUT_MODE_PRESCALED, "features": missing_rec},
+            json={"model_id": MODEL_FEDERATED_IID, "input_mode": INPUT_MODE_RAW, "features": missing_rec},
             timeout=5.0,
         )
         assert r_miss.status_code == 400, r_miss.text
@@ -410,8 +407,8 @@ def run_all_http_tests():
         print("[PASS] H11: Unknown categorical Flgs and invalid Sport rejected with HTTP 400")
 
         # 12. NaN and Infinity rejection (non-standard JSON literals and string forms)
-        nan_json_str = json.dumps({"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": dict(prescaled_rows[0], Temp=999999)}).replace("999999", "NaN")
-        inf_json_str = json.dumps({"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": dict(prescaled_rows[0], Temp=999999)}).replace("999999", "Infinity")
+        nan_json_str = json.dumps({"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": dict(feature_rows[0], Temp=999999)}).replace("999999", "NaN")
+        inf_json_str = json.dumps({"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": dict(feature_rows[0], Temp=999999)}).replace("999999", "Infinity")
         for raw_json_body in (nan_json_str, inf_json_str):
             r_nf = http.post(
                 f"{base_url}/predict",
@@ -424,7 +421,7 @@ def run_all_http_tests():
 
         r_str_nan = http.post(
             f"{base_url}/predict",
-            json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": dict(prescaled_rows[0], Temp="NaN")},
+            json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": dict(feature_rows[0], Temp="NaN")},
             timeout=5.0,
         )
         assert r_str_nan.status_code == 422, r_str_nan.text
@@ -432,19 +429,19 @@ def run_all_http_tests():
         print("[PASS] H12: NaN and Infinity values rejected with HTTP 422")
 
         # 13. Batch size > 500 rejection (and boundary 500 accepted)
-        oversized_batch = [prescaled_rows[0]] * 501
+        oversized_batch = [feature_rows[0]] * 501
         r_over = http.post(
             f"{base_url}/predict/batch",
-            json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": oversized_batch},
+            json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": oversized_batch},
             timeout=5.0,
         )
         assert r_over.status_code == 422, r_over.text
         assert r_over.json()["success"] is False
 
-        max_batch = [prescaled_rows[0]] * 500
+        max_batch = [feature_rows[0]] * 500
         r_max = http.post(
             f"{base_url}/predict/batch",
-            json={"model_id": MODEL_FEDERATED_NON_IID, "input_mode": INPUT_MODE_PRESCALED, "features": max_batch},
+            json={"model_id": MODEL_FEDERATED_NON_IID, "input_mode": INPUT_MODE_RAW, "features": max_batch},
             timeout=10.0,
         )
         assert r_max.status_code == 200, r_max.text
@@ -525,7 +522,7 @@ def run_all_http_tests():
             r_fail_pred = requests.post(
                 f"{fail_url}/predict",
                 headers=fail_hdrs,
-                json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_PRESCALED, "features": prescaled_rows[0]},
+                json={"model_id": MODEL_CENTRALIZED, "input_mode": INPUT_MODE_RAW, "features": feature_rows[0]},
                 timeout=5.0,
             )
             assert r_fail_pred.status_code == 503

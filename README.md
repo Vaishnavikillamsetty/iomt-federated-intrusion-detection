@@ -163,11 +163,11 @@ Hard edge limits (needs Docker): `docker build -t iomt-edge . && docker run --rm
 
 ## 7. FastAPI Backend (`backend/`)
 
-Configured via `create_app()` in `backend/main.py` using cached startup singletons (`AuthService`, `UnifiedModelService`, `PreprocessingService`, `InferenceCoordinator`, `ReplayService`, `MetricsService`, `SystemService`):
+Configured via `create_app()` in `backend/main.py` using cached startup singletons (`AuthService`, `UnifiedModelService`, `InferenceCoordinator`, `ReplayService`, `MetricsService`, `SystemService`):
 
 | Method | Endpoint | Required Role | Description |
 | --- | --- | --- | --- |
-| `GET` | `/health` | Public | Returns startup health, loaded model IDs (`centralized_baseline`, `federated_iid`, `federated_non_iid`), uptime, or HTTP `503` with path-redacted startup error details. |
+| `GET` | `/health` | Public | Returns startup health, the IDs of the 30 loaded models, uptime, or HTTP `503` with path-redacted startup error details. |
 | `GET` | `/auth/mode` | Public | Reports active environment (`development` / `production`) and whether local development demo credentials are enabled (never exposes secrets). |
 | `POST` | `/auth/token` | Public | OAuth2 Password token endpoint (`application/x-www-form-urlencoded`, treating `username` as the user's email address) used by Swagger UI Authorize to auto-issue and attach `HS256` Bearer JWTs. |
 | `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. Returns `429` after 5 failed tries for one account from one address, for one minute. |
@@ -175,12 +175,12 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `GET` | `/models` | `admin`, `analyst`, `viewer` | Lists available authoritative Phase 3/4 models, normalized weights, `decision_threshold`, `max_batch_size` (`500`), 31 feature names, and relative `artifact_paths`. |
 | `GET` | `/metrics/dashboard` | `admin`, `analyst`, `viewer` | The scores of all three datasets in one answer. The Overview and Privacy pages use it. |
 | `GET` | `/metrics/overview` | `admin`, `analyst`, `viewer` | Read-only consolidated metrics across `baseline_evaluation.json`, `federated_evaluation.json`, `comparative_experiments.json`, Stage 1b, and Option C summaries. |
-| `POST` | `/predict` | `admin`, `analyst` | Single-record binary prediction (`raw_wustl` or `prescaled_processed`), returning label, `attack_probability`, latency, and per-client probabilities (for federated models). |
+| `POST` | `/predict` | `admin`, `analyst` | Single-record binary prediction (`raw_wustl` or `raw_dataset`), returning label, `attack_probability`, latency, and per-client probabilities (for federated models). |
 | `POST` | `/predict/batch` | `admin`, `analyst` | Bounded batch prediction (`1–500` records per request). |
 | `GET` | `/replay/status` | `admin`, `analyst`, `viewer` | Returns replay lifecycle state (`stopped`, `running`, `stopping`, `completed`, `error`), operational counters, and post-hoc evaluation summary. |
 | `GET` | `/replay/events` | `admin`, `analyst`, `viewer` | Returns recent bounded (`<= 500`) scored prediction events. |
 | `GET` | `/replay/alerts` | `admin`, `analyst`, `viewer` | Returns recent bounded (`<= 200`) model-predicted attack alerts (`high` / `medium`), strictly independent of CSV ground-truth labels. |
-| `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_raw_test` by default, `ecu_ioht_raw_test`, `ciciomt2024_raw_test`, `all_datasets_test`, `wustl_processed_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
+| `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_raw_test` by default, `ecu_ioht_raw_test`, `ciciomt2024_raw_test`, `all_datasets_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
 | `POST` | `/replay/stop` | `admin` only | Signals deterministic worker shutdown cleanly. |
 | `GET` | `/monitoring/system` | `admin` only | Host-machine CPU %, RAM %, and backend uptime via `psutil` (`measurement_scope: host_application_machine_only_not_iomt_medical_device`). |
 | `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with OAuth2 Password (`OAuth2PasswordBearer`) Authorize support via email/password (disabled when `IOMT_DISABLE_DOCS=1`). |
@@ -217,9 +217,7 @@ Built with React 18, TypeScript (`strict: true`) and Vite. Charts are small SVG/
 To run the backend and dashboard without retraining:
 * `dataset/raw/WUSTL_EHMS_2020/wustl-ehms-2020_with_attacks_categories.csv`
 * `dataset/processed/train.csv`, `dataset/processed/test.csv`, `dataset/processed/feature_names.json`
-* `models/baseline/lightgbm_baseline.joblib`, `models/baseline/preprocessor.joblib`
-* `models/federated/iid/{client_0_booster.txt, client_1_booster.txt, client_2_booster.txt, ensemble_meta.json}`
-* `models/federated/non_iid/{client_0_booster.txt, client_1_booster.txt, client_2_booster.txt, ensemble_meta.json}`
+* `models/multi/<dataset>/{binary,multiclass}/` and `models/multi/<dataset>/preprocessor.joblib` (comparison models)
 * `models/fedlgbm/<dataset>/{binary,multiclass}/iid/{eps10_seed42.txt, epsinf_seed42.txt}` and `models/fedlgbm/<dataset>/preprocessor.joblib` (federated LightGBM models served by the API)
 * `results/metrics/{baseline_evaluation.json, federated_evaluation.json, comparative_experiments.json, stage1b_feasibility_results.json, privacy_utility_tradeoff.json}`
 

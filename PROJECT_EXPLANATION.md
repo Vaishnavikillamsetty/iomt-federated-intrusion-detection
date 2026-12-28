@@ -460,7 +460,7 @@ Files are listed in the order that data moves through them. Learn the ones marke
 In this method each gateway trains its own complete model. The final answer is the weighted average of the three answers.
 
 - `client.py` trains one gateway's model. `strategy.py` collects the models and sets the weights by number of records. `server.py` runs it. `ensemble.py` tests it. `partitioner.py` divides the data. `multi_dataset.py` does the same for all three datasets.
-- These made the website models `federated_iid` and `federated_non_iid`.
+- These made the first WUSTL models in `models/federated`. The website now uses the versions in `models/multi`, which exist for all three datasets.
 - Difference to remember: the older method makes **three models that vote** and shares whole models. The main method makes **one shared model** and shares only protected totals.
 - The main method does not need these files. They are kept to compare the two methods.
 
@@ -493,13 +493,11 @@ In this method each gateway trains its own complete model. The final answer is t
 - Input: records, model name, input type. Output: label, probability and time taken.
 
 **`backend/services/model_loader.py`**
-- Does: loads the 33 saved models when the backend starts. It has one function for each group: 3 original WUSTL models, 18 soft voting and normal models, and our 12 main models.
+- Does: loads the 30 saved models when the backend starts: 3 datasets x 5 kinds x 2 questions (is it an attack, and which type is it). 12 are our federated LightGBM models. The other 18 are for comparison.
+- Three more WUSTL models from the first weeks are still in `models/baseline` and `models/federated`, because the old experiments use them. The website does not load them, since each has a newer version for all three datasets.
 
 **`backend/services/record_preparation.py` (main)**
-- Does: checks and prepares the records for the 30 models with a dataset name in their ID, also our main models. It refuses missing, extra or invalid values.
-
-**`backend/services/preprocessing_service.py`**
-- Does: the same work for the three original WUSTL models. These need scaled values.
+- Does: checks and prepares the records for all models. It refuses missing, extra or invalid values.
 
 **`backend/services/replay_service.py` (main)**
 - Does: plays recorded traffic. `start_replay()` starts it in the background and `stop_replay()` stops it. `_play_streams()` is the main loop. The datasets take turns in it: `_separate_labels()` removes the true labels, the model predicts, and `_save_results()` stores events and alerts.
@@ -545,9 +543,9 @@ React page -> client.ts -> routes/predictions.py -> inference_coordinator.py -> 
 
 | Model | Attack F1 |
 |---|---:|
-| Normal LightGBM, all data together | 88.8% |
-| Older soft voting, IID | 82.1% |
-| Older soft voting, Non-IID | 75.5% |
+| Normal LightGBM, all data together | 88.2% |
+| Older soft voting, IID | 80.0% |
+| Older soft voting, Non-IID | 69.4% |
 | Main federated model, SecAgg+, no noise | 84.5% |
 | Main federated model, SecAgg+ and noise (ε = 10) | 59.9% |
 

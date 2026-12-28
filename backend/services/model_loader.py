@@ -1,10 +1,10 @@
 """
-PURPOSE: Loads all 33 saved models from the models/ folder when the backend starts.
+PURPOSE: Loads all 30 saved models from the models/ folder when the backend starts.
 WHY:     Loading takes time, so it is done once. Later every request uses the loaded models.
-HOW:     There are three groups of models, and one function for each group:
-         1. load_original_wustl_models - 3 models in models/baseline and models/federated
-         2. load_soft_voting_models    - 18 models in models/multi
-         3. load_federated_tree_models - 12 models in models/fedlgbm (OUR MAIN MODELS)
+HOW:     30 models = 3 datasets x 2 questions (attack or not, which attack type) x 5 kinds.
+         There is one function for each group of kinds:
+         1. load_federated_tree_models - 12 models in models/fedlgbm (OUR MAIN MODELS)
+         2. load_soft_voting_models    - 18 models in models/multi (for comparison)
 
 VIVA: Which model is your main model?
       wustl_ehms__fedlgbm_secagg_dp: federated LightGBM with SecAgg+ and privacy noise.
@@ -32,14 +32,13 @@ MODEL_FEDLGBM = "fedlgbm_secagg"
 FEDLGBM_MODEL_FILES = {MODEL_FEDLGBM_DP: "eps10_seed42.txt", MODEL_FEDLGBM: "epsinf_seed42.txt"}
 
 ATTACK_THRESHOLD = 0.5  # a probability of 0.5 or more means Attack
-BINARY_CLASS_NAMES = {0: "Normal", 1: "Attack"}
 
 
 @dataclass
 class LoadedModel:
     """
     PURPOSE: One model in memory, with everything needed to use it.
-    WHY:     All 33 models have the same shape, so one prediction function works for all.
+    WHY:     All 30 models have the same shape, so one prediction function works for all.
     """
 
     model_id: str
@@ -49,8 +48,7 @@ class LoadedModel:
     boosters: Dict[int, lgb.Booster]  # one booster, or one per gateway for soft voting
     weights: Dict[int, float]  # how much each booster counts; together they are 1
     is_soft_voting: bool
-    encoder: Optional[Dict[str, Any]]  # how to prepare the input; None for the original WUSTL models
-    needs_raw_values: bool = False  # True for our main models: they do not use scaled values
+    encoder: Dict[str, Any]  # how to prepare the input
     info: Dict[str, Any] = field(default_factory=dict)  # shown by GET /models
 
 
@@ -73,81 +71,7 @@ def load_booster(path: Union[str, Path]) -> lgb.Booster:
     return lgb.Booster(model_str=content.replace(b"\r\n", b"\n").decode("utf-8"))
 
 
-# ----- Group 1: the original WUSTL models -----
-
-
-def load_original_wustl_models(project_root: Path, feature_names: List[str]) -> List[LoadedModel]:
-    """
-    PURPOSE: Loads the first three models of the project (normal, IID and Non-IID).
-    WHY:     The backend cannot work without them, so a missing file is an error here.
-    """
-    models = [_load_original_centralized_model(project_root, feature_names)]
-    for model_id, folder_name in ((MODEL_FEDERATED_IID, "iid"), (MODEL_FEDERATED_NON_IID, "non_iid")):
-        folder = project_root / "models" / "federated" / folder_name
-        boosters, weights, paths = _load_gateway_boosters(folder)
-        for booster in boosters.values():
-            if booster.feature_name() != feature_names:
-                raise ValueError(
-                    f"Feature name/order mismatch in {folder}: "
-                    f"expected {feature_names}, got {booster.feature_name()}"
-                )
-        info = {
-            "model_id": model_id,
-            "model_type": f"Flower Soft-Voting LightGBM Ensemble ({folder_name.upper()}, Phase 4)",
-            "dataset_id": "wustl_ehms",
-            "task_type": "binary",
-            "artifact_paths": paths,
-            "client_weights": dict(weights),
-            "decision_threshold": ATTACK_THRESHOLD,
-            "num_features": len(feature_names),
-            "feature_names": list(feature_names),
-            "class_names": ["Normal", "Attack"],
-        }
-        models.append(
-            LoadedModel(
-                model_id=model_id,
-                dataset_id="wustl_ehms",
-                task="binary",
-                class_names=BINARY_CLASS_NAMES,
-                boosters=boosters,
-                weights=weights,
-                is_soft_voting=True,
-                encoder=None,
-                info=info,
-            )
-        )
-    return models
-
-
-def _load_original_centralized_model(project_root: Path, feature_names: List[str]) -> LoadedModel:
-    """PURPOSE: Loads the normal LightGBM model that was trained on all WUSTL records together."""
-    path = project_root / "models" / "baseline" / "lightgbm_baseline.joblib"
-    if not path.exists():
-        raise FileNotFoundError(f"Centralized baseline artifact not found: {path}")
-    saved = joblib.load(path)
-    if list(saved["feature_names"]) != feature_names:
-        raise ValueError("Centralized baseline feature_names do not match feature_names.json")
-    info = {
-        "model_id": MODEL_CENTRALIZED,
-        "model_type": "Centralized LightGBM Classifier (Phase 3)",
-        "dataset_id": "wustl_ehms",
-        "task_type": "binary",
-        "artifact_paths": [str(path)],
-        "num_features": len(feature_names),
-        "feature_names": list(feature_names),
-        "class_names": ["Normal", "Attack"],
-    }
-    return LoadedModel(
-        model_id=MODEL_CENTRALIZED,
-        dataset_id="wustl_ehms",
-        task="binary",
-        class_names=BINARY_CLASS_NAMES,
-        boosters={0: saved["model"].booster_},
-        weights={0: 1.0},
-        is_soft_voting=False,
-        encoder=None,
-        info=info,
-    )
+# ----- Comparison models: normal and soft voting models for all three datasets -----
 
 
 def _load_gateway_boosters(folder: Path) -> Tuple[Dict[int, lgb.Booster], Dict[int, float], List[str]]:
@@ -177,9 +101,6 @@ def _load_gateway_boosters(folder: Path) -> Tuple[Dict[int, lgb.Booster], Dict[i
         boosters[gateway] = load_booster(path)
         paths.append(str(path))
     return boosters, weights, paths + [str(meta_path)]
-
-
-# ----- Group 2: normal and soft voting models for all three datasets -----
 
 
 def load_soft_voting_models(project_root: Path) -> Tuple[List[LoadedModel], Dict[str, Dict[str, Any]]]:
@@ -225,7 +146,7 @@ def load_soft_voting_models(project_root: Path) -> Tuple[List[LoadedModel], Dict
     return models, encoders
 
 
-# ----- Group 3: our main models -----
+# ----- Our main models -----
 
 
 def load_federated_tree_models(project_root: Path) -> List[LoadedModel]:
@@ -251,7 +172,6 @@ def load_federated_tree_models(project_root: Path) -> List[LoadedModel]:
                         boosters={0: load_booster(path)},
                         paths=[str(path), str(encoder_path)],
                         description=f"Federated LightGBM via Flower ({name}, IID, {task}, {privacy})",
-                        needs_raw_values=True,
                     )
                 )
     return models
@@ -266,10 +186,9 @@ def _make_model(
     paths: List[str],
     description: str,
     weights: Optional[Dict[int, float]] = None,
-    needs_raw_values: bool = False,
 ) -> LoadedModel:
     """
-    PURPOSE: Builds the LoadedModel of group 2 and group 3.
+    PURPOSE: Builds the LoadedModel of any group.
     INPUT:   weights - only given for soft voting models
     """
     model_id = make_model_id(dataset_id, task, variant)
@@ -298,6 +217,5 @@ def _make_model(
         weights=weights or {0: 1.0},
         is_soft_voting=weights is not None,
         encoder=encoder,
-        needs_raw_values=needs_raw_values,
         info=info,
     )

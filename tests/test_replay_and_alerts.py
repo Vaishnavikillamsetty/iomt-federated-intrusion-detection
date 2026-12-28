@@ -28,15 +28,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.main import create_app
 from backend.services.inference_coordinator import InferenceCoordinator
-from backend.services.model_service import (
-    MODEL_CENTRALIZED,
-    MODEL_FEDERATED_IID,
-    MODEL_FEDERATED_NON_IID,
-    UnifiedModelService,
-)
-from backend.services.preprocessing_service import INPUT_MODE_PRESCALED, INPUT_MODE_RAW
+from backend.services.model_service import UnifiedModelService
+from backend.services.record_preparation import INPUT_MODE_RAW, INPUT_MODE_RAW_DATASET
 from backend.services.replay_service import ReplayConflictError, ReplayService
 from data_processing.loader import DataLoader
+
+MODEL_CENTRALIZED = "wustl_ehms__centralized_baseline"
+MODEL_FEDERATED_IID = "wustl_ehms__federated_iid"
+MODEL_FEDERATED_NON_IID = "wustl_ehms__federated_non_iid"
 
 
 def _get_free_port() -> int:
@@ -109,21 +108,21 @@ def _wait_replay_done(svc: ReplayService, timeout_sec: float = 10.0) -> dict:
 
 def run_r01_to_r16():
     model_svc = UnifiedModelService()
-    test_df = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "test.csv")
+    test_df = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "wustl_raw_test.csv")
     raw_df = DataLoader().load_wustl_raw()
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp = Path(tmp_dir)
 
-        # R01: Small fixture replay (prescaled_processed & raw_wustl)
+        # R01: Small fixture replay (test rows and full capture)
         pre_fixture = tmp / "pre_small.csv"
         test_df.iloc[:12].to_csv(pre_fixture, index=False)
         coord = InferenceCoordinator(model_svc)
         rs_pre = ReplayService(coord, fixture_csv_path=pre_fixture)
         st = rs_pre.start_replay(
             model_id=MODEL_FEDERATED_IID,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=4,
             interval_ms=0,
         )
@@ -147,7 +146,7 @@ def run_r01_to_r16():
         done_raw = _wait_replay_done(rs_raw)
         assert done_raw["status"] == "completed"
         assert done_raw["processed_count"] == 6
-        print("[PASS] R01: Small fixture replay passed (prescaled & raw_wustl)")
+        print("[PASS] R01: Small fixture replay passed (test rows and full capture)")
 
         # R02: Prediction-to-alert conversion + batch metadata + cross-session UUID uniqueness
         ev_resp_1 = rs_pre.get_recent_events(limit=50)
@@ -180,8 +179,8 @@ def run_r01_to_r16():
         # Run a second replay session on the same ReplayService and confirm zero ID collisions
         rs_pre.start_replay(
             model_id=MODEL_FEDERATED_IID,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=4,
             interval_ms=0,
         )
@@ -196,11 +195,11 @@ def run_r01_to_r16():
         print("[PASS] R02: Prediction-to-alert conversion, batch metadata, and cross-session UUIDs verified")
 
         # R03: Ground-truth independence in alert generation
-        # Find 1 row predicted Normal and 1 row predicted Attack by centralized_baseline
+        # Find 1 row predicted Normal and 1 row predicted Attack by the centralized model
         preds_all = model_svc.predict_batch(
             test_df[model_svc.feature_columns].iloc[:50],
             model_id=MODEL_CENTRALIZED,
-            input_mode=INPUT_MODE_PRESCALED,
+            input_mode=INPUT_MODE_RAW,
         )["predictions"]
         normal_idx = next(i for i, p in enumerate(preds_all) if p["predicted_label"] == 0)
         attack_idx = next(i for i, p in enumerate(preds_all) if p["predicted_label"] == 1)
@@ -214,8 +213,8 @@ def run_r01_to_r16():
         rs_gt = ReplayService(coord, fixture_csv_path=gt_fixture)
         rs_gt.start_replay(
             model_id=MODEL_CENTRALIZED,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=2,
             interval_ms=0,
         )
@@ -237,8 +236,8 @@ def run_r01_to_r16():
         rs_life = ReplayService(coord, fixture_csv_path=slow_fixture)
         rs_life.start_replay(
             model_id=MODEL_FEDERATED_IID,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=2,
             interval_ms=80,
         )
@@ -246,8 +245,8 @@ def run_r01_to_r16():
         try:
             rs_life.start_replay(
                 model_id=MODEL_FEDERATED_IID,
-                source_dataset="wustl_processed_test",
-                input_mode=INPUT_MODE_PRESCALED,
+                source_dataset="wustl_raw_test",
+                input_mode=INPUT_MODE_RAW,
                 batch_size=2,
                 interval_ms=80,
             )
@@ -272,8 +271,8 @@ def run_r01_to_r16():
         rs_bound = ReplayService(coord, fixture_csv_path=bounded_fixture, events_maxlen=5, alerts_maxlen=3)
         rs_bound.start_replay(
             model_id=MODEL_CENTRALIZED,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=5,
             interval_ms=0,
         )
@@ -290,7 +289,7 @@ def run_r01_to_r16():
             rs_pre.start_replay(
                 model_id=MODEL_CENTRALIZED,
                 source_dataset="wustl_raw",
-                input_mode=INPUT_MODE_PRESCALED,
+                input_mode=INPUT_MODE_RAW_DATASET,
             )
             raise AssertionError("Expected ValueError on mismatched source_dataset/input_mode")
         except ValueError:
@@ -303,8 +302,8 @@ def run_r01_to_r16():
         rs_empty = ReplayService(coord, fixture_csv_path=empty_fixture)
         rs_empty.start_replay(
             model_id=MODEL_CENTRALIZED,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=5,
             interval_ms=0,
         )
@@ -370,8 +369,8 @@ def run_r01_to_r16():
         rs_timeout = ReplayService(slow_coord, fixture_csv_path=pre_fixture, stop_timeout_sec=0.05)
         rs_timeout.start_replay(
             model_id=MODEL_CENTRALIZED,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=4,
             interval_ms=0,
         )
@@ -385,8 +384,8 @@ def run_r01_to_r16():
         try:
             rs_timeout.start_replay(
                 model_id=MODEL_CENTRALIZED,
-                source_dataset="wustl_processed_test",
-                input_mode=INPUT_MODE_PRESCALED,
+                source_dataset="wustl_raw_test",
+                input_mode=INPUT_MODE_RAW,
             )
             raise AssertionError("Expected ReplayConflictError while stopping")
         except ReplayConflictError:
@@ -419,8 +418,8 @@ def run_r01_to_r16():
         rs_conc = ReplayService(shared_coord, fixture_csv_path=pre_fixture)
         rs_conc.start_replay(
             model_id=MODEL_FEDERATED_NON_IID,
-            source_dataset="wustl_processed_test",
-            input_mode=INPUT_MODE_PRESCALED,
+            source_dataset="wustl_raw_test",
+            input_mode=INPUT_MODE_RAW,
             batch_size=3,
             interval_ms=5,
         )
@@ -431,7 +430,7 @@ def run_r01_to_r16():
                     shared_coord.predict_record,
                     sample_rec,
                     mid,
-                    INPUT_MODE_PRESCALED,
+                    INPUT_MODE_RAW,
                 )
                 for mid in (MODEL_CENTRALIZED, MODEL_FEDERATED_IID, MODEL_CENTRALIZED, MODEL_FEDERATED_IID)
             ]
@@ -466,8 +465,8 @@ def run_r01_to_r16():
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_IID,
-                "source_dataset": "wustl_processed_test",
-                "input_mode": INPUT_MODE_PRESCALED,
+                "source_dataset": "wustl_raw_test",
+                "input_mode": INPUT_MODE_RAW,
                 "csv_path": "C:/Windows/System32/drivers/etc/hosts",
             },
             timeout=5.0,
@@ -479,19 +478,19 @@ def run_r01_to_r16():
             json={
                 "model_id": MODEL_FEDERATED_IID,
                 "source_dataset": "wustl_raw",
-                "input_mode": INPUT_MODE_PRESCALED,
+                "input_mode": INPUT_MODE_RAW_DATASET,
             },
             timeout=5.0,
         )
         assert r_bad_mode.status_code == 422, r_bad_mode.text
 
-        # Start bounded small replay (max_records=20) on production test.csv
+        # Start bounded small replay (max_records=20) on the unseen test rows
         r_start = http.post(
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_IID,
-                "source_dataset": "wustl_processed_test",
-                "input_mode": INPUT_MODE_PRESCALED,
+                "source_dataset": "wustl_raw_test",
+                "input_mode": INPUT_MODE_RAW,
                 "batch_size": 5,
                 "interval_ms": 20,
                 "max_records": 20,
@@ -503,8 +502,8 @@ def run_r01_to_r16():
         # Concurrent /predict during active replay (R16 deadlock-free check)
         rec_payload = {
             "model_id": MODEL_CENTRALIZED,
-            "input_mode": INPUT_MODE_PRESCALED,
-            "features": {k: float(v) for k, v in test_df[model_svc.feature_columns].iloc[0].to_dict().items()},
+            "input_mode": INPUT_MODE_RAW,
+            "features": json.loads(test_df[model_svc.feature_columns].iloc[0].to_json()),
         }
         r_pred = http.post(f"{base_url}/predict", json=rec_payload, timeout=5.0)
         assert r_pred.status_code == 200, r_pred.text
@@ -532,8 +531,8 @@ def run_r01_to_r16():
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_IID,
-                "source_dataset": "wustl_processed_test",
-                "input_mode": INPUT_MODE_PRESCALED,
+                "source_dataset": "wustl_raw_test",
+                "input_mode": INPUT_MODE_RAW,
                 "batch_size": 25,
                 "interval_ms": 15,
                 "max_records": 120,
@@ -578,8 +577,8 @@ def run_r01_to_r16():
             f"{base_url}/replay/start",
             json={
                 "model_id": MODEL_FEDERATED_NON_IID,
-                "source_dataset": "wustl_processed_test",
-                "input_mode": INPUT_MODE_PRESCALED,
+                "source_dataset": "wustl_raw_test",
+                "input_mode": INPUT_MODE_RAW,
                 "batch_size": 5,
                 "interval_ms": 50,
                 "max_records": 40,
@@ -599,7 +598,7 @@ def run_r01_to_r16():
         _stop_uvicorn(proc)
 
     # R10: Verify source WUSTL datasets unchanged
-    assert (PROJECT_ROOT / "dataset" / "processed" / "test.csv").exists()
+    assert (PROJECT_ROOT / "dataset" / "processed" / "wustl_raw_test.csv").exists()
     assert (PROJECT_ROOT / "dataset" / "raw" / "WUSTL_EHMS_2020" / "wustl-ehms-2020_with_attacks_categories.csv").exists()
     print("[PASS] R10: Source WUSTL dataset files preserved")
     print("\nALL R01-R16 Phase 6 Step 3 replay & alert tests passed!")

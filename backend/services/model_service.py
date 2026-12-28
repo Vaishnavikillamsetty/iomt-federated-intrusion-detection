@@ -1,5 +1,5 @@
 """
-PURPOSE: Decides Normal or Attack for new records, with any of the 33 loaded models.
+PURPOSE: Decides Normal or Attack for new records, with any of the 30 loaded models.
 WHY:     This is the heart of the backend. The predict page and the replay page both use it.
 HOW:     1. find the model by its ID
          2. check the records and change them to numbers
@@ -32,25 +32,23 @@ from backend.services.model_loader import (
     TASKS,
     LoadedModel,
     load_federated_tree_models,
-    load_original_wustl_models,
     load_soft_voting_models,
     make_model_id,
 )
-from backend.services.preprocessing_service import INPUT_MODE_PRESCALED, INPUT_MODE_RAW, PreprocessingService
-from backend.services.record_preparation import INPUT_MODE_RAW_DATASET, prepare_records
+from backend.services.record_preparation import INPUT_MODE_RAW, INPUT_MODE_RAW_DATASET, prepare_records
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 ENSEMBLE_DECISION_THRESHOLD = ATTACK_THRESHOLD
-SUPPORTED_MODEL_IDS = (MODEL_CENTRALIZED, MODEL_FEDERATED_IID, MODEL_FEDERATED_NON_IID)
-MODEL_VARIANTS = SUPPORTED_MODEL_IDS + (MODEL_FEDLGBM_DP, MODEL_FEDLGBM)
-MULTI_DATASET_MODEL_IDS = tuple(
+MODEL_VARIANTS = (
+    MODEL_FEDLGBM_DP, MODEL_FEDLGBM, MODEL_CENTRALIZED, MODEL_FEDERATED_IID, MODEL_FEDERATED_NON_IID
+)
+ALL_KNOWN_MODEL_IDS = tuple(
     make_model_id(dataset_id, task, variant)
     for task in TASKS
     for dataset_id in DATASET_IDS
     for variant in MODEL_VARIANTS
 )
-ALL_KNOWN_MODEL_IDS = SUPPORTED_MODEL_IDS + MULTI_DATASET_MODEL_IDS
 
 Records = Union[List[Dict[str, Any]], pd.DataFrame]
 
@@ -58,25 +56,15 @@ Records = Union[List[Dict[str, Any]], pd.DataFrame]
 class UnifiedModelService:
     """PURPOSE: Keeps all models in memory and makes predictions with them."""
 
-    def __init__(
-        self,
-        project_root: Optional[Path] = None,
-        preprocessing_service: Optional[PreprocessingService] = None,
-    ):
+    def __init__(self, project_root: Optional[Path] = None):
         self.project_root = Path(project_root) if project_root else PROJECT_ROOT
-        self.preprocessor = preprocessing_service or PreprocessingService(
-            preprocessor_path=self.project_root / "models" / "baseline" / "preprocessor.joblib",
-            feature_names_path=self.project_root / "dataset" / "processed" / "feature_names.json",
-        )
-        self.feature_columns: List[str] = list(self.preprocessor.feature_columns)
-
-        soft_voting_models, self.dataset_encoders = load_soft_voting_models(self.project_root)
-        all_models = (
-            load_original_wustl_models(self.project_root, self.feature_columns)
-            + soft_voting_models
-            + load_federated_tree_models(self.project_root)
-        )
+        comparison_models, self.dataset_encoders = load_soft_voting_models(self.project_root)
+        all_models = load_federated_tree_models(self.project_root) + comparison_models
         self.models: Dict[str, LoadedModel] = {model.model_id: model for model in all_models}
+        missing = [model_id for model_id in ALL_KNOWN_MODEL_IDS if model_id not in self.models]
+        if missing:
+            raise FileNotFoundError(f"Saved model files are missing in {self.project_root / 'models'}: {missing}.")
+        self.feature_columns: List[str] = list(self.dataset_encoders["wustl_ehms"]["features"])
 
     # ----- Information about the models -----
 
@@ -94,9 +82,7 @@ class UnifiedModelService:
 
     def list_dataset_schemas(self) -> Dict[str, Dict[str, Any]]:
         """PURPOSE: Tells the website which features each dataset needs."""
-        schemas = {
-            "wustl_ehms": self._dataset_schema("wustl_ehms", "WUSTL-EHMS-2020", self.feature_columns, ["Flgs"])
-        }
+        schemas = {}
         for dataset_id, encoder in self.dataset_encoders.items():
             schemas[dataset_id] = self._dataset_schema(
                 dataset_id,
@@ -108,7 +94,7 @@ class UnifiedModelService:
 
     @staticmethod
     def _dataset_schema(dataset_id: str, name: str, features: List[str], text_features: List[str]) -> Dict[str, Any]:
-        input_modes = [INPUT_MODE_RAW_DATASET, INPUT_MODE_PRESCALED]
+        input_modes = [INPUT_MODE_RAW_DATASET]
         if dataset_id == "wustl_ehms":
             input_modes.insert(0, INPUT_MODE_RAW)
         return {
@@ -149,7 +135,7 @@ class UnifiedModelService:
         """
         model = self.models[self.validate_model_id(model_id)]
         start = time.perf_counter()
-        numbers = self._prepare(data, model, input_mode)
+        numbers = prepare_records(data, model, input_mode)
         probability, probability_per_gateway = self._run_model(numbers, model)
         milliseconds = (time.perf_counter() - start) * 1000.0
 
@@ -164,13 +150,6 @@ class UnifiedModelService:
             "latency_ms_per_sample": milliseconds / len(predictions),
             "predictions": predictions,
         }
-
-    def _prepare(self, data: Records, model: LoadedModel, input_mode: str):
-        """PURPOSE: Checks the records and changes them to numbers."""
-        if model.encoder is None:
-            # The three original WUSTL models have their own encoder and scaler.
-            return self.preprocessor.preprocess(data, input_mode=input_mode)
-        return prepare_records(data, model, input_mode)
 
     @staticmethod
     def _run_model(numbers, model: LoadedModel) -> Tuple[np.ndarray, Dict[int, np.ndarray]]:

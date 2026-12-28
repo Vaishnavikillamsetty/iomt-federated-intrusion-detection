@@ -116,7 +116,6 @@ class ReplayService:
         self._approved_sources: Dict[str, Path] = {
             # Test rows that were not used for training (made by data_processing/make_raw_test_split.py).
             "wustl_raw_test": (self.project_root / "dataset" / "processed" / "wustl_raw_test.csv").resolve(),
-            "wustl_processed_test": (self.project_root / "dataset" / "processed" / "test.csv").resolve(),
             "ecu_ioht_raw_test": (
                 self.project_root / "dataset" / "processed" / "ecu_ioht_raw_test.csv"
             ).resolve(),

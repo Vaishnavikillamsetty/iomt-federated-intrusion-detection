@@ -171,7 +171,7 @@ export function LoginPage({
               {healthError ? (
                 <div className="btn-row">
                   <span className="badge badge-attack" title={healthError}>
-                    Offline
+                    Not connected
                   </span>
                   <button
                     type="button"
@@ -187,7 +187,7 @@ export function LoginPage({
               ) : health?.models_loaded ? (
                 <span className="badge badge-normal">
                   <Activity size={12} aria-hidden="true" />
-                  Online, {health.loaded_models.length} models loaded
+                  Connected
                 </span>
               ) : (
                 <span className="badge badge-warn">Checking...</span>

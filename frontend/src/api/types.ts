@@ -1,11 +1,10 @@
 export type DatasetId = "wustl_ehms" | "ecu_ioht" | "ciciomt2024";
 export type TaskType = "binary" | "multiclass";
 export type ModelId = string;
-export type InputMode = "raw_wustl" | "raw_dataset" | "prescaled_processed";
+export type InputMode = "raw_wustl" | "raw_dataset";
 export type SourceDataset =
   | "all_datasets_test"
   | "wustl_raw_test"
-  | "wustl_processed_test"
   | "wustl_raw"
   | "ecu_ioht_raw_test"
   | "ciciomt2024_raw_test";
@@ -55,30 +54,6 @@ export interface HealthResponse {
   loaded_models: string[];
   model_load_error: string | null;
   uptime_seconds: number;
-}
-
-export interface ModelMetadata {
-  model_id: ModelId;
-  model_type: string;
-  dataset_id?: string;
-  task_type?: TaskType | string;
-  num_features: number;
-  feature_names?: string[] | null;
-  class_names?: string[] | null;
-  artifact_paths: string[];
-  decision_threshold?: number | null;
-  client_weights?: Record<string, number> | null;
-}
-
-export interface ModelsListResponse {
-  success: boolean;
-  models: ModelMetadata[];
-  supported_input_modes: InputMode[];
-  feature_count: number;
-  feature_names: string[];
-  dataset_schemas?: Record<string, Record<string, unknown>>;
-  max_batch_size: number;
-  excluded_experimental_note: string;
 }
 
 export interface ComparisonEntry {

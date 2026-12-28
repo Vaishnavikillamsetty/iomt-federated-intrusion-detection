@@ -33,7 +33,7 @@ function mockHealthyStartup() {
     success: true,
     status: "healthy",
     models_loaded: true,
-    loaded_models: ["centralized_baseline", "federated_iid", "federated_non_iid"],
+    loaded_models: ["wustl_ehms__fedlgbm_secagg_dp"],
     model_load_error: null,
     uptime_seconds: 12.3,
   });
@@ -151,9 +151,9 @@ describe("API Client Validation", () => {
 
   it("rejects mismatched source_dataset and input_mode", () => {
     const err = validateReplayStartInput({
-      model_id: "federated_iid",
+      model_id: "wustl_ehms__federated_iid",
       source_dataset: "wustl_raw",
-      input_mode: "prescaled_processed",
+      input_mode: "raw_dataset",
       batch_size: 25,
       interval_ms: 200,
     });
@@ -334,7 +334,7 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     );
   });
 
-  it("groups the loaded models by dataset on the System page and shows errors", async () => {
+  it("shows which models are ready on the System page and shows errors", async () => {
     vi.spyOn(apiClient, "getSystemMonitoring").mockRejectedValue(new Error("down"));
     render(
       <SystemPage
@@ -342,15 +342,15 @@ describe("Dashboard UI & Replay Lifecycle", () => {
           success: true,
           status: "healthy",
           models_loaded: true,
-          loaded_models: ["federated_iid", "wustl_ehms__fedlgbm_secagg", "ecu_ioht__fedlgbm_secagg"],
+          loaded_models: ["wustl_ehms__fedlgbm_secagg", "wustl_ehms__multiclass__fedlgbm_secagg", "ecu_ioht__fedlgbm_secagg"],
           model_load_error: null,
           uptime_seconds: 1,
         }}
       />
     );
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
-    expect(screen.getByText("2 models")).toBeTruthy();
-    expect(screen.getByText("1 model")).toBeTruthy();
+    expect(screen.getByText("Both ready")).toBeTruthy();
+    expect(screen.getByText("1 of 2 ready")).toBeTruthy();
     expect(screen.getByText(/not from a medical device/i)).toBeTruthy();
   });
 
@@ -406,21 +406,6 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     expect(screen.getByText(/really is a spoofing attack/i)).toBeTruthy();
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({ model_id: "wustl_ehms__fedlgbm_secagg_dp", input_mode: "raw_wustl" })
-    );
-  });
-
-  it("sends scaled values only to the older WUSTL models", async () => {
-    mockSampleRecords();
-    const spy = vi.spyOn(apiClient, "predictSingle").mockRejectedValue(new Error("stop"));
-    render(<PredictPage />);
-    expect(screen.queryByLabelText(/already scaled/i)).toBeNull();
-    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "federated_iid" } });
-    fireEvent.click(screen.getByLabelText(/already scaled/i));
-    fireEvent.click(screen.getByRole("button", { name: "Load attack sample" }));
-    fireEvent.click(screen.getByRole("button", { name: "Check record" }));
-    await waitFor(() => expect(spy).toHaveBeenCalled());
-    expect(spy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model_id: "federated_iid", input_mode: "prescaled_processed" })
     );
   });
 
@@ -639,7 +624,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
               success: true,
               status: "healthy",
               models_loaded: true,
-              loaded_models: ["federated_iid"],
+              loaded_models: ["wustl_ehms__fedlgbm_secagg_dp"],
               model_load_error: null,
               uptime_seconds: 10,
             }),
@@ -722,6 +707,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     mockOverviewApis();
 
     render(<App initialPath="/overview" />);
+    expect((await screen.findByText("Connected")).textContent).not.toMatch(/models/);
     const openMenuBtn = await screen.findByRole("button", { name: /Open navigation menu/i });
     fireEvent.click(openMenuBtn);
     expect(openMenuBtn.getAttribute("aria-expanded")).toBe("true");

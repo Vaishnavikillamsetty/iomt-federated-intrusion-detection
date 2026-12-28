@@ -767,13 +767,6 @@
   font-size: 13.5px;
 }
 
-.check-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-}
-
 /* ----- System and sign in ----- */
 
 .stat-row {
@@ -790,13 +783,6 @@
   font-size: 24px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-
-.model-names {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
 }
 
 .login-datasets {
