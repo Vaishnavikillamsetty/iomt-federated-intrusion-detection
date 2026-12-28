@@ -1,0 +1,249 @@
+{
+  "description": "PURPOSE: Speed and memory test of ONE gateway: our method against other tree models.",
+  "dataset": "ciciomt2024",
+  "task": "binary",
+  "num_clients": 3,
+  "cpu_limit": "1 core (sched_setaffinity), single-threaded BLAS/OpenMP",
+  "memory_budget_mb": 512.0,
+  "host": {
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "cpus_visible": 4
+  },
+  "methods": {
+    "FedLGBM (SecAgg+ + DP eps=10)": {
+      "client_peak_rss_mb_max": 3344.12890625,
+      "client_train_memory_overhead_mb_mean": 3138.8203125,
+      "client_compute_sec_mean": 11.137114778666671,
+      "client_uploaded_kb_mean": 22164.0,
+      "federated_rounds": 101,
+      "fits_512mb_edge_budget": false,
+      "global_model_size_kb": 44.685546875,
+      "model_load_ram_mb": 1.3828125,
+      "inference_peak_rss_mb": 1059.66796875,
+      "latency_1_record_p50_ms": 0.018068000002813278,
+      "latency_1_record_p95_ms": 0.031252899989908656,
+      "latency_500_records_p50_ms": 0.24875499997278894,
+      "attack_f1": 0.9981091528167344,
+      "roc_auc": 0.9996600230062845,
+      "clients": [
+        {
+          "peak_rss_mb": 3342.234375,
+          "train_memory_overhead_mb": 3137.48828125,
+          "compute_sec": 11.319053738999969,
+          "rounds": 101,
+          "uploaded_kb": 22164.0
+        },
+        {
+          "peak_rss_mb": 3343.1171875,
+          "train_memory_overhead_mb": 3139.484375,
+          "compute_sec": 10.89624660100003,
+          "rounds": 101,
+          "uploaded_kb": 22164.0
+        },
+        {
+          "peak_rss_mb": 3344.12890625,
+          "train_memory_overhead_mb": 3139.48828125,
+          "compute_sec": 11.196043996000014,
+          "rounds": 101,
+          "uploaded_kb": 22164.0
+        }
+      ]
+    },
+    "FedLGBM (SecAgg+, no DP)": {
+      "client_peak_rss_mb_max": 8067.453125,
+      "client_train_memory_overhead_mb_mean": 7804.5703125,
+      "client_compute_sec_mean": 81.05232806500003,
+      "client_uploaded_kb_mean": 304084.0,
+      "federated_rounds": 481,
+      "fits_512mb_edge_budget": false,
+      "global_model_size_kb": 257.22265625,
+      "model_load_ram_mb": 1.3828125,
+      "inference_peak_rss_mb": 1059.265625,
+      "latency_1_record_p50_ms": 0.015413999960856017,
+      "latency_1_record_p95_ms": 0.024329849998139273,
+      "latency_500_records_p50_ms": 1.0674880000465237,
+      "attack_f1": 0.9985860526457618,
+      "roc_auc": 0.9998079030052561,
+      "clients": [
+        {
+          "peak_rss_mb": 8067.3828125,
+          "train_memory_overhead_mb": 7804.59765625,
+          "compute_sec": 82.41566249200002,
+          "rounds": 481,
+          "uploaded_kb": 304084.0
+        },
+        {
+          "peak_rss_mb": 8067.453125,
+          "train_memory_overhead_mb": 7804.5859375,
+          "compute_sec": 83.735718184,
+          "rounds": 481,
+          "uploaded_kb": 304084.0
+        },
+        {
+          "peak_rss_mb": 8067.3359375,
+          "train_memory_overhead_mb": 7804.52734375,
+          "compute_sec": 77.00560351900003,
+          "rounds": 481,
+          "uploaded_kb": 304084.0
+        }
+      ]
+    },
+    "Fed-XGBoost": {
+      "client_peak_rss_mb_max": 341.36328125,
+      "client_train_memory_overhead_mb_mean": 119.23046875,
+      "client_compute_sec_mean": 12.008463612999966,
+      "client_uploaded_kb_mean": 738.9313151041666,
+      "federated_rounds": 1,
+      "fits_512mb_edge_budget": false,
+      "global_model_size_kb": 2216.7939453125,
+      "model_load_ram_mb": 6.6015625,
+      "inference_peak_rss_mb": 1132.8359375,
+      "latency_1_record_p50_ms": 0.5656999999814616,
+      "latency_1_record_p95_ms": 0.6611444499867503,
+      "latency_500_records_p50_ms": 5.473626499963302,
+      "attack_f1": 0.9992785798492188,
+      "roc_auc": 0.9999345951635229,
+      "clients": [
+        {
+          "peak_rss_mb": 337.3828125,
+          "train_memory_overhead_mb": 117.359375,
+          "compute_sec": 12.005915792999986,
+          "rounds": 1,
+          "uploaded_kb": 734.1943359375
+        },
+        {
+          "peak_rss_mb": 339.86328125,
+          "train_memory_overhead_mb": 119.453125,
+          "compute_sec": 12.093665374000011,
+          "rounds": 1,
+          "uploaded_kb": 752.7900390625
+        },
+        {
+          "peak_rss_mb": 341.36328125,
+          "train_memory_overhead_mb": 120.87890625,
+          "compute_sec": 11.9258096719999,
+          "rounds": 1,
+          "uploaded_kb": 729.8095703125
+        }
+      ]
+    },
+    "Fed-RandomForest": {
+      "client_peak_rss_mb_max": 448.56640625,
+      "client_train_memory_overhead_mb_mean": 225.10677083333334,
+      "client_compute_sec_mean": 122.1670283406667,
+      "client_uploaded_kb_mean": 96024.20442708333,
+      "federated_rounds": 1,
+      "fits_512mb_edge_budget": false,
+      "global_model_size_kb": 288072.61328125,
+      "model_load_ram_mb": 382.5625,
+      "inference_peak_rss_mb": 1551.484375,
+      "latency_1_record_p50_ms": 16.674825999871246,
+      "latency_1_record_p95_ms": 20.839145850050045,
+      "latency_500_records_p50_ms": 64.52229149999766,
+      "attack_f1": 0.999164508710512,
+      "roc_auc": 0.9999356192019413,
+      "clients": [
+        {
+          "peak_rss_mb": 441.1171875,
+          "train_memory_overhead_mb": 220.546875,
+          "compute_sec": 124.452672183,
+          "rounds": 1,
+          "uploaded_kb": 93611.208984375
+        },
+        {
+          "peak_rss_mb": 446.56640625,
+          "train_memory_overhead_mb": 226.0,
+          "compute_sec": 126.38903756400009,
+          "rounds": 1,
+          "uploaded_kb": 96624.4853515625
+        },
+        {
+          "peak_rss_mb": 448.56640625,
+          "train_memory_overhead_mb": 228.7734375,
+          "compute_sec": 115.659375275,
+          "rounds": 1,
+          "uploaded_kb": 97836.9189453125
+        }
+      ]
+    },
+    "Fed-ExtraTrees": {
+      "client_peak_rss_mb_max": 901.546875,
+      "client_train_memory_overhead_mb_mean": 673.1106770833334,
+      "client_compute_sec_mean": 48.07636221133331,
+      "client_uploaded_kb_mean": 311623.6868489583,
+      "federated_rounds": 1,
+      "fits_512mb_edge_budget": false,
+      "global_model_size_kb": 934871.060546875,
+      "model_load_ram_mb": 1240.203125,
+      "inference_peak_rss_mb": 2409.21875,
+      "latency_1_record_p50_ms": 20.466354000063802,
+      "latency_1_record_p95_ms": 23.98605495006905,
+      "latency_500_records_p50_ms": 116.45166099992821,
+      "attack_f1": 0.9991611874287841,
+      "roc_auc": 0.999909137582443,
+      "clients": [
+        {
+          "peak_rss_mb": 879.78125,
+          "train_memory_overhead_mb": 659.734375,
+          "compute_sec": 45.78425698299998,
+          "rounds": 1,
+          "uploaded_kb": 304347.072265625
+        },
+        {
+          "peak_rss_mb": 901.546875,
+          "train_memory_overhead_mb": 681.6875,
+          "compute_sec": 49.02030223199995,
+          "rounds": 1,
+          "uploaded_kb": 316646.291015625
+        },
+        {
+          "peak_rss_mb": 897.74609375,
+          "train_memory_overhead_mb": 677.91015625,
+          "compute_sec": 49.424527419000015,
+          "rounds": 1,
+          "uploaded_kb": 313877.697265625
+        }
+      ]
+    },
+    "Fed-DecisionTree": {
+      "client_peak_rss_mb_max": 292.296875,
+      "client_train_memory_overhead_mb_mean": 71.54166666666667,
+      "client_compute_sec_mean": 6.011615662000016,
+      "client_uploaded_kb_mean": 262.9925130208333,
+      "federated_rounds": 1,
+      "fits_512mb_edge_budget": false,
+      "global_model_size_kb": 788.9775390625,
+      "model_load_ram_mb": 0.2109375,
+      "inference_peak_rss_mb": 1168.0625,
+      "latency_1_record_p50_ms": 0.20938300008310762,
+      "latency_1_record_p95_ms": 0.2721660000702287,
+      "latency_500_records_p50_ms": 0.35445500009245734,
+      "attack_f1": 0.9990815627446088,
+      "roc_auc": 0.9878850110261436,
+      "clients": [
+        {
+          "peak_rss_mb": 291.30859375,
+          "train_memory_overhead_mb": 71.41015625,
+          "compute_sec": 4.870241275999888,
+          "rounds": 1,
+          "uploaded_kb": 248.0966796875
+        },
+        {
+          "peak_rss_mb": 292.296875,
+          "train_memory_overhead_mb": 72.171875,
+          "compute_sec": 7.458691272000124,
+          "rounds": 1,
+          "uploaded_kb": 265.1279296875
+        },
+        {
+          "peak_rss_mb": 290.95703125,
+          "train_memory_overhead_mb": 71.04296875,
+          "compute_sec": 5.705914438000036,
+          "rounds": 1,
+          "uploaded_kb": 275.7529296875
+        }
+      ]
+    }
+  }
+}
