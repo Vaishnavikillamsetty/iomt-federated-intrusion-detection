@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from backend.schemas.prediction import MAX_BATCH_SIZE
 from backend.schemas.responses import ErrorResponse, ModelMetadata, ModelsListResponse
 from backend.services.auth import require_roles
-from backend.services.model_service import ALL_INPUT_MODES
+from backend.services.record_preparation import ALL_INPUT_MODES
 from backend.services.security_utils import to_relative_artifact_path
 
 router = APIRouter(tags=["Models"])

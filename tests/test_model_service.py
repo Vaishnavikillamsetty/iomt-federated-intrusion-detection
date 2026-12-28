@@ -78,14 +78,14 @@ def test_01_model_loading_and_caching():
     ]
 
     # Object identity check across predictions confirms caching (no reloading)
-    cent_ref = service._centralized_model
-    iid_refs = dict(service._federated_boosters[MODEL_FEDERATED_IID])
+    cent_ref = service.models[MODEL_CENTRALIZED].boosters[0]
+    iid_refs = dict(service.models[MODEL_FEDERATED_IID].boosters)
     df_test = _load_test_df().iloc[:3]
     for mid in SUPPORTED_MODEL_IDS:
         service.predict_batch(df_test, model_id=mid, input_mode=INPUT_MODE_PRESCALED)
-    assert service._centralized_model is cent_ref
+    assert service.models[MODEL_CENTRALIZED].boosters[0] is cent_ref
     for cid in (0, 1, 2):
-        assert service._federated_boosters[MODEL_FEDERATED_IID][cid] is iid_refs[cid]
+        assert service.models[MODEL_FEDERATED_IID].boosters[cid] is iid_refs[cid]
 
 
 def test_02_model_identifier_validation():
@@ -370,7 +370,7 @@ if __name__ == "__main__":
 
 def test_load_booster_tolerates_windows_line_endings(tmp_path):
     """A model checked out with CRLF line endings on Windows must still load."""
-    from backend.services.model_service import load_booster
+    from backend.services.model_loader import load_booster
 
     src = PROJECT_ROOT / "models" / "federated" / "iid" / "client_0_booster.txt"
     crlf = tmp_path / "crlf_booster.txt"

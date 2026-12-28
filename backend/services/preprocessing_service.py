@@ -1,13 +1,21 @@
 """
-IoMT Intrusion Detection System - Unified Preprocessing Service (Phase 6, Step 1)
-Enforces strict separation between raw telemetry ('raw_wustl') and already-scaled
-matrices ('prescaled_processed') to prevent double scaling, silent zero-padding,
-and silent categorical fallbacks.
+PURPOSE: Checks WUSTL records and changes them to numbers, for the three original WUSTL models.
+WHY:     A new record must be prepared in exactly the same way as the training records.
+HOW:     raw_wustl           - check, change text to numbers, then scale
+         prescaled_processed - the values are already scaled, so only check them
+         The user must say which one it is. We never guess, because scaling twice gives
+         wrong answers.
+
+VIVA: What is scaling?
+      Changing all features to a similar size: (value - average) / standard deviation.
+      The average comes from the training records only.
+VIVA: What do you do with a missing value?
+      We refuse the record. We do not fill in 0, because 0 is a real value with a meaning.
 """
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Union
 import joblib
 import numpy as np
 import pandas as pd
@@ -33,7 +41,7 @@ KNOWN_TARGET_COLUMNS = frozenset(["Label", "Attack_Category_Code", "Attack_Categ
 
 
 class PreprocessingService:
-    """Validates and prepares WUSTL-EHMS-2020 inputs for model inference."""
+    """PURPOSE: Prepares WUSTL records with the encoder and scaler saved during training."""
 
     def __init__(
         self,
@@ -70,7 +78,7 @@ class PreprocessingService:
 
     @staticmethod
     def validate_input_mode(input_mode: str) -> str:
-        """Requires an explicit, valid input_mode; never guesses."""
+        """PURPOSE: Stops if the input mode is not one of the two allowed modes."""
         if not isinstance(input_mode, str) or input_mode not in VALID_INPUT_MODES:
             raise ValueError(
                 f"Invalid or unspecified input_mode '{input_mode}'. "
@@ -79,8 +87,8 @@ class PreprocessingService:
         return input_mode
 
     @staticmethod
-    def _to_dataframe(data: Union[Dict[str, Any], List[Dict[str, Any]], pd.DataFrame]) -> pd.DataFrame:
-        """Converts single dict, list of dicts, or DataFrame into a defensive copy DataFrame."""
+    def to_dataframe(data: Union[Dict[str, Any], List[Dict[str, Any]], pd.DataFrame]) -> pd.DataFrame:
+        """PURPOSE: Changes one record, a list of records or a table into a new table."""
         if isinstance(data, pd.DataFrame):
             if len(data) == 0:
                 raise ValueError("Input DataFrame cannot be empty.")
@@ -95,16 +103,16 @@ class PreprocessingService:
             return pd.DataFrame(data)
         raise TypeError(f"Unsupported input type: {type(data).__name__}")
 
-    def _check_missing_and_extra_columns(
+    def _keep_model_features(
         self,
         df: pd.DataFrame,
         allowed_optional_cols: Iterable[str],
     ) -> pd.DataFrame:
-        """Rejects any missing required features or unknown/extraneous feature columns."""
+        """PURPOSE: Keeps the 31 features in the right order. Unknown or missing columns are an error."""
         optional_set = set(allowed_optional_cols)
         cols = list(df.columns)
 
-        # Strip only explicitly recognized non-feature columns (leakage/constant/targets)
+        # Known extra columns (labels, addresses, constant columns) are simply left out.
         keep_or_check = [c for c in cols if c not in optional_set]
 
         extra_cols = [c for c in keep_or_check if c not in self.feature_columns]
@@ -123,8 +131,8 @@ class PreprocessingService:
 
         return df[self.feature_columns].copy()
 
-    def _validate_and_encode_flgs(self, series: pd.Series) -> pd.Series:
-        """Validates 'Flgs' strings strictly against known classes without silent fallback."""
+    def _encode_flags(self, series: pd.Series) -> pd.Series:
+        """PURPOSE: Changes the connection flag (text) to a number. An unknown flag is an error."""
         if series.isnull().any():
             raise ValueError("Missing/null values found in categorical column 'Flgs'.")
         cleaned = series.astype(str).str.strip()
@@ -140,46 +148,37 @@ class PreprocessingService:
             name="Flgs",
         )
 
-    def _validate_and_normalize_sport(self, series: pd.Series) -> pd.Series:
+    @staticmethod
+    def clean_port_column(series: pd.Series) -> pd.Series:
         """
-        Safely maps known port aliases (dircproxy/fido/tfido) and parses integer ports
-        for single-record or batch inputs without median NaN imputation.
+        PURPOSE: Changes every source port (Sport) to a whole number from 0 to 65535.
+        WHY:     The recording tool sometimes writes a name (for example "dircproxy") and not
+                 the port number.
         """
         if series.isnull().any():
             raise ValueError("Missing/null values found in column 'Sport'.")
-
-        def _parse_single_port(val: Any) -> int:
-            if isinstance(val, bool):
-                raise ValueError(f"Invalid boolean value in 'Sport': {val}")
-            if isinstance(val, (int, np.integer)):
-                port = int(val)
-            elif isinstance(val, (float, np.floating)):
-                if not np.isfinite(val) or float(val) != int(val):
-                    raise ValueError(f"Non-integer float value in 'Sport': {val}")
-                port = int(val)
-            else:
-                s = str(val).strip()
-                if s in PORT_NAME_MAP:
-                    port = int(PORT_NAME_MAP[s])
-                else:
-                    try:
-                        f_val = float(s)
-                    except ValueError as exc:
-                        raise ValueError(f"Unparseable 'Sport' port value: '{val}'") from exc
-                    if not np.isfinite(f_val) or f_val != int(f_val):
-                        raise ValueError(f"Non-integer 'Sport' port value: '{val}'")
-                    port = int(f_val)
-
-            if port < 0 or port > 65535:
-                raise ValueError(f"Out-of-range 'Sport' port value: {port} (expected 0..65535)")
-            return port
-
-        parsed = [_parse_single_port(v) for v in series.tolist()]
-        return pd.Series(parsed, index=series.index, dtype=np.float64, name="Sport")
+        ports = [PreprocessingService._read_port(value) for value in series.tolist()]
+        return pd.Series(ports, index=series.index, dtype=np.float64, name="Sport")
 
     @staticmethod
-    def _coerce_strict_numeric(df: pd.DataFrame, exclude_cols: Iterable[str] = ()) -> pd.DataFrame:
-        """Validates numeric types, rejects booleans/non-numeric strings and NaN/Inf."""
+    def _read_port(value: Any) -> int:
+        """PURPOSE: Reads one port, given as a number, as text or as a known name."""
+        if isinstance(value, bool):
+            raise ValueError(f"Invalid boolean value in 'Sport': {value}")
+        text = str(value).strip()
+        try:
+            number = float(PORT_NAME_MAP.get(text, text))
+        except ValueError as exc:
+            raise ValueError(f"Unparseable 'Sport' port value: '{value}'") from exc
+        if not np.isfinite(number) or number != int(number):
+            raise ValueError(f"Non-integer 'Sport' port value: '{value}'")
+        if number < 0 or number > 65535:
+            raise ValueError(f"Out-of-range 'Sport' port value: {int(number)} (expected 0..65535)")
+        return int(number)
+
+    @staticmethod
+    def _check_numbers(df: pd.DataFrame, exclude_cols: Iterable[str] = ()) -> pd.DataFrame:
+        """PURPOSE: Every value must be a real number: no text, no True/False, not empty, not infinite."""
         excluded = set(exclude_cols)
         out = df.copy()
         for col in out.columns:
@@ -205,27 +204,21 @@ class PreprocessingService:
         input_mode: str,
     ) -> pd.DataFrame:
         """
-        Preprocesses input according to explicit input_mode:
-        - 'raw_wustl': validates & cleans raw telemetry, encodes 'Flgs' & 'Sport',
-          and applies fitted StandardScaler exactly once.
-        - 'prescaled_processed': validates feature names, ordering, finite numeric values,
-          and returns the 31-feature DataFrame WITHOUT re-applying the scaler.
+        PURPOSE: Prepares one or many WUSTL records for the original models.
+        INPUT:   data - the records, input_mode - raw_wustl or prescaled_processed
+        OUTPUT:  A table with the 31 features, scaled exactly once.
         """
         mode = self.validate_input_mode(input_mode)
-        df = self._to_dataframe(data)
+        df = self.to_dataframe(data)
 
         if mode == INPUT_MODE_RAW:
-            feat_df = self._check_missing_and_extra_columns(df, KNOWN_RAW_METADATA_COLUMNS)
-            feat_df["Flgs"] = self._validate_and_encode_flgs(feat_df["Flgs"])
-            feat_df["Sport"] = self._validate_and_normalize_sport(feat_df["Sport"])
-            feat_df = self._coerce_strict_numeric(feat_df, exclude_cols=("Flgs", "Sport"))
-            feat_df = feat_df[self.feature_columns]
+            features = self._keep_model_features(df, KNOWN_RAW_METADATA_COLUMNS)
+            features["Flgs"] = self._encode_flags(features["Flgs"])
+            features["Sport"] = self.clean_port_column(features["Sport"])
+            features = self._check_numbers(features, exclude_cols=("Flgs", "Sport"))
+            scaled = self.scaler.transform(features)
+            return pd.DataFrame(scaled, columns=self.feature_columns, index=features.index)
 
-            scaled_arr = self.scaler.transform(feat_df)
-            return pd.DataFrame(scaled_arr, columns=self.feature_columns, index=feat_df.index)
-
-        # mode == INPUT_MODE_PRESCALED
-        feat_df = self._check_missing_and_extra_columns(df, KNOWN_TARGET_COLUMNS)
-        feat_df = self._coerce_strict_numeric(feat_df)
-        feat_df = feat_df[self.feature_columns]
-        return feat_df
+        # The values are already scaled, so they are only checked.
+        features = self._keep_model_features(df, KNOWN_TARGET_COLUMNS)
+        return self._check_numbers(features)

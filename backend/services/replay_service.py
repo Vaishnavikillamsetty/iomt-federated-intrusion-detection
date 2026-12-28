@@ -1,16 +1,28 @@
 """
-Controlled Recorded WUSTL Traffic Replay and Alert Generation Service (Phase 6, Step 3).
-- Streams approved WUSTL CSVs incrementally using pandas chunksize (no full copy in RAM).
-- Uses shared InferenceCoordinator (global concurrency <= 1).
-- Keeps ground-truth labels strictly separated from operational alerts.
-- Enforces 5-state lifecycle: stopped | running | stopping | completed | error.
+PURPOSE: Plays recorded WUSTL traffic like a live stream and raises alerts.
+WHY:     We have no real hospital network. With a replay we can still show how the system
+         works in real time.
+HOW:     1. read a few rows from the CSV file (one batch)
+         2. put the real labels aside, so the model cannot see them
+         3. ask the model: Normal or Attack?
+         4. save an event for every record and an alert for every attack
+         5. wait a short time, then read the next rows
+         The replay runs in its own thread, so the website stays usable.
+
+VIVA: Is this live traffic?
+      No. It is recorded traffic, played in small batches. The page says this too.
+VIVA: Does the alert use the real label?
+      No. The alert uses only the answer of the model. The real label is used only to count
+      how many answers were correct.
+VIVA: What is a high alert?
+      Attack probability 0.85 or more. From 0.5 up to 0.85 the alert is medium.
 """
 
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 import threading
-from typing import Any, Deque, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional, Tuple
 import uuid
 import pandas as pd
 
@@ -24,6 +36,8 @@ DEFAULT_EVENTS_MAXLEN = 500
 DEFAULT_ALERTS_MAXLEN = 200
 DEFAULT_STOP_TIMEOUT_SEC = 5.0
 MAX_CONSECUTIVE_ERRORS = 5
+HIGH_ALERT_PROBABILITY = 0.85
+# These columns hold the real answer. The model must never see them.
 GROUND_TRUTH_COLUMNS = ("Label", "Attack_Category_Code", "Attack_Category", "Attack Category")
 
 SIMULATION_NOTE = (
@@ -33,20 +47,24 @@ SIMULATION_NOTE = (
 
 
 class ReplayConflictError(Exception):
-    """Raised when attempting to start a replay while another session is running or stopping."""
+    """PURPOSE: Raised when a replay is started while another one is still running."""
 
 
 def _utc_now_iso() -> str:
+    """PURPOSE: The time now, as text."""
     return datetime.now(timezone.utc).isoformat()
 
 
-def _sanitize_error_message(exc: Exception, sensitive_paths: List[Path]) -> str:
-    """Strips filesystem paths from error strings before exposing via API."""
-    return sanitize_error_message(exc, sensitive_paths)
-
-
 class ReplayService:
-    """Thread-safe incremental CSV replay and attack alert service."""
+    """
+    PURPOSE: Starts, stops and watches one replay.
+    WHY:     The replay thread and the website use the same counters at the same time. The
+             lock (_state_lock) lets only one of them read or change the counters at a time.
+
+    Status:  stopped -> running -> completed   (all rows were played)
+                                -> stopped     (the user pressed Stop)
+                                -> error       (5 batches failed one after another)
+    """
 
     def __init__(
         self,
@@ -60,7 +78,7 @@ class ReplayService:
     ):
         self.coordinator = coordinator
         self.project_root = (Path(project_root) if project_root else PROJECT_ROOT).resolve()
-        # Only injectable programmatically in tests; never exposed over HTTP.
+        # Tests can give a small file here. The website cannot.
         self._fixture_csv_path = Path(fixture_csv_path).resolve() if fixture_csv_path else None
         self.events_maxlen = int(events_maxlen)
         self.alerts_maxlen = int(alerts_maxlen)
@@ -68,7 +86,7 @@ class ReplayService:
         self.max_consecutive_errors = int(max_consecutive_errors)
 
         self._approved_sources: Dict[str, Path] = {
-            # Held-out test rows with raw values (built by data_processing/make_raw_test_split.py).
+            # Test rows that were not used for training (made by data_processing/make_raw_test_split.py).
             "wustl_raw_test": (self.project_root / "dataset" / "processed" / "wustl_raw_test.csv").resolve(),
             "wustl_processed_test": (self.project_root / "dataset" / "processed" / "test.csv").resolve(),
             "wustl_raw": (
@@ -111,7 +129,7 @@ class ReplayService:
         self._alerts: Deque[Dict[str, Any]] = deque(maxlen=self.alerts_maxlen)
 
     def _resolve_csv_path(self, source_dataset: str) -> Path:
-        """Resolves and validates only approved WUSTL CSV paths (or injected test fixture)."""
+        """PURPOSE: Finds the CSV file. Only the three files in _approved_sources can be used."""
         if source_dataset not in self._approved_sources:
             raise ValueError(f"Unsupported source_dataset '{source_dataset}'.")
         if self._fixture_csv_path is not None:
@@ -126,7 +144,7 @@ class ReplayService:
         return resolved
 
     def _sync_worker_state_locked(self) -> None:
-        """Finalizes stopping -> stopped once a terminated worker is observed."""
+        """PURPOSE: Changes "stopping" to "stopped" when the replay thread has ended."""
         if (
             self._status == "stopping"
             and self._worker_thread is not None
@@ -140,6 +158,7 @@ class ReplayService:
                 self._stopped_at = _utc_now_iso()
 
     def _snapshot_status_locked(self) -> Dict[str, Any]:
+        """PURPOSE: A copy of the status and all counters. The caller must hold the lock."""
         self._sync_worker_state_locked()
         eval_copy = dict(self._eval_counts) if self._eval_counts is not None else None
         return {
@@ -170,12 +189,12 @@ class ReplayService:
         }
 
     def get_status(self) -> Dict[str, Any]:
-        """Returns current replay status and counters."""
+        """PURPOSE: The status and counters for the website."""
         with self._state_lock:
             return self._snapshot_status_locked()
 
     def get_recent_events(self, limit: int = 50) -> Dict[str, Any]:
-        """Returns up to `limit` newest buffered prediction events."""
+        """PURPOSE: The newest predictions, at most `limit`."""
         bounded_limit = max(1, min(int(limit), self.events_maxlen))
         with self._state_lock:
             all_events = list(self._events)
@@ -191,7 +210,7 @@ class ReplayService:
         }
 
     def get_recent_alerts(self, limit: int = 50) -> Dict[str, Any]:
-        """Returns up to `limit` newest buffered attack alerts."""
+        """PURPOSE: The newest attack alerts, at most `limit`."""
         bounded_limit = max(1, min(int(limit), self.alerts_maxlen))
         with self._state_lock:
             all_alerts = list(self._alerts)
@@ -215,7 +234,13 @@ class ReplayService:
         interval_ms: int = 200,
         max_records: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Validates configuration and starts a single background replay worker."""
+        """
+        PURPOSE: Starts a replay in its own thread.
+        INPUT:   model_id       - which model checks the records
+                 source_dataset - which recorded file is played
+                 batch_size     - records per step, interval_ms - pause between steps
+                 max_records    - stop after this many records (None = whole file)
+        """
         self.coordinator.model_service.validate_model_id(model_id)
         expected_mode = EXPECTED_SOURCE_INPUT_MODE.get(source_dataset)
         if expected_mode is None or input_mode != expected_mode:
@@ -270,8 +295,9 @@ class ReplayService:
 
     def stop_replay(self, timeout: Optional[float] = None) -> Dict[str, Any]:
         """
-        Deterministically signals stop, waits up to timeout for worker termination,
-        and never reports 'stopped' while the worker remains alive.
+        PURPOSE: Stops the replay.
+        HOW:     Asks the thread to stop and waits for it. If the last batch needs longer
+                 than the timeout, the status stays "stopping" until the thread has ended.
         """
         with self._state_lock:
             self._sync_worker_state_locked()
@@ -310,6 +336,8 @@ class ReplayService:
                     self._stopped_at = _utc_now_iso()
             return self._snapshot_status_locked()
 
+    # ----- The work of the replay thread -----
+
     def _run_worker(
         self,
         csv_path: Path,
@@ -319,172 +347,144 @@ class ReplayService:
         interval_ms: int,
         max_records: Optional[int],
     ) -> None:
-        sensitive_paths = [self.project_root, csv_path]
-        consecutive_errors = 0
-        fatal_error = False
-        row_offset = 0
-
+        """PURPOSE: Plays the file from start to end, batch by batch."""
+        failed = False
         try:
-            with pd.read_csv(csv_path, chunksize=batch_size) as reader:
-                for chunk in reader:
-                    if self._stop_event.is_set():
-                        break
-                    if len(chunk) == 0:
-                        continue
-
-                    if max_records is not None:
-                        remaining = max_records - row_offset
-                        if remaining <= 0:
-                            break
-                        if len(chunk) > remaining:
-                            chunk = chunk.iloc[:remaining]
-
-                    # Separate ground-truth labels strictly BEFORE inference
-                    gt_labels: Optional[List[int]] = None
-                    if "Label" in chunk.columns:
-                        try:
-                            gt_labels = [int(v) for v in chunk["Label"].tolist()]
-                        except (ValueError, TypeError):
-                            gt_labels = None
-
-                    drop_gt = [c for c in GROUND_TRUTH_COLUMNS if c in chunk.columns]
-                    feature_chunk = chunk.drop(columns=drop_gt) if drop_gt else chunk
-
-                    try:
-                        batch_result = self.coordinator.predict_batch(
-                            feature_chunk,
-                            model_id=model_id,
-                            input_mode=input_mode,
-                        )
-                    except Exception as exc:
-                        sanitized = _sanitize_error_message(exc, sensitive_paths)
-                        consecutive_errors += 1
-                        with self._state_lock:
-                            self._error_count += 1
-                            self._last_error = sanitized
-                        row_offset += len(chunk)
-                        if consecutive_errors >= self.max_consecutive_errors:
-                            fatal_error = True
-                            break
-                        if interval_ms > 0 and not self._stop_event.is_set():
-                            self._stop_event.wait(timeout=interval_ms / 1000.0)
-                        continue
-
-                    consecutive_errors = 0
-                    batch_id = str(uuid.uuid4())
-                    now_ts = _utc_now_iso()
-                    preds = batch_result["predictions"]
-                    latency_per_sample = float(batch_result["latency_ms_per_sample"])
-
-                    new_events: List[Dict[str, Any]] = []
-                    new_alerts: List[Dict[str, Any]] = []
-                    batch_normal = 0
-                    batch_attack = 0
-                    batch_high = 0
-                    batch_medium = 0
-                    tp = fp = tn = fn = eval_n = 0
-
-                    with self._state_lock:
-                        for idx, pred_item in enumerate(preds):
-                            evt_id = str(uuid.uuid4())
-                            rec_idx = row_offset + idx
-                            pred_label = int(pred_item["predicted_label"])
-                            pred_class = str(pred_item["predicted_class"])
-                            attack_prob = float(pred_item["attack_probability"])
-
-                            new_events.append(
-                                {
-                                    "event_id": evt_id,
-                                    "batch_id": batch_id,
-                                    "record_index": rec_idx,
-                                    "timestamp": now_ts,
-                                    "timestamp_source": "replay_application_clock",
-                                    "timestamp_scope": "batch",
-                                    "model_id": model_id,
-                                    "prediction": pred_class,
-                                    "predicted_label": pred_label,
-                                    "attack_probability": attack_prob,
-                                    "inference_latency_ms": latency_per_sample,
-                                    "inference_latency_scope": "batch_amortized_per_sample",
-                                }
-                            )
-
-                            # Alert generated strictly from model prediction, NEVER ground truth
-                            if pred_label == 1:
-                                batch_attack += 1
-                                sev = "high" if attack_prob >= 0.85 else "medium"
-                                if sev == "high":
-                                    batch_high += 1
-                                else:
-                                    batch_medium += 1
-                                new_alerts.append(
-                                    {
-                                        "alert_id": str(uuid.uuid4()),
-                                        "event_id": evt_id,
-                                        "batch_id": batch_id,
-                                        "record_index": rec_idx,
-                                        "timestamp": now_ts,
-                                        "timestamp_source": "replay_application_clock",
-                                        "timestamp_scope": "batch",
-                                        "model_id": model_id,
-                                        "prediction": "Attack",
-                                        "attack_probability": attack_prob,
-                                        "severity": sev,
-                                        "inference_latency_ms": latency_per_sample,
-                                        "inference_latency_scope": "batch_amortized_per_sample",
-                                    }
-                                )
-                            else:
-                                batch_normal += 1
-
-                            if gt_labels is not None and idx < len(gt_labels):
-                                eval_n += 1
-                                gt = gt_labels[idx]
-                                if gt == 1 and pred_label == 1:
-                                    tp += 1
-                                elif gt == 0 and pred_label == 1:
-                                    fp += 1
-                                elif gt == 0 and pred_label == 0:
-                                    tn += 1
-                                elif gt == 1 and pred_label == 0:
-                                    fn += 1
-
-                        self._events.extend(new_events)
-                        self._alerts.extend(new_alerts)
-                        self._processed_count += len(preds)
-                        self._normal_count += batch_normal
-                        self._attack_alert_count += batch_attack
-                        self._high_severity_count += batch_high
-                        self._medium_severity_count += batch_medium
-
-                        if eval_n > 0:
-                            if self._eval_counts is None:
-                                self._eval_counts = {
-                                    "evaluated_records": 0,
-                                    "true_positive": 0,
-                                    "false_positive": 0,
-                                    "true_negative": 0,
-                                    "false_negative": 0,
-                                }
-                            self._eval_counts["evaluated_records"] += eval_n
-                            self._eval_counts["true_positive"] += tp
-                            self._eval_counts["false_positive"] += fp
-                            self._eval_counts["true_negative"] += tn
-                            self._eval_counts["false_negative"] += fn
-
-                    row_offset += len(chunk)
-                    if max_records is not None and row_offset >= max_records:
-                        break
-                    if interval_ms > 0 and not self._stop_event.is_set():
-                        self._stop_event.wait(timeout=interval_ms / 1000.0)
-
+            failed = self._play_file(csv_path, model_id, input_mode, batch_size, interval_ms, max_records)
         except Exception as exc:
-            fatal_error = True
-            sanitized = _sanitize_error_message(exc, sensitive_paths)
-            with self._state_lock:
-                self._error_count += 1
-                self._last_error = sanitized
+            failed = True
+            self._save_error(exc, csv_path)
+        self._finish(failed)
 
+    def _play_file(
+        self,
+        csv_path: Path,
+        model_id: str,
+        input_mode: str,
+        batch_size: int,
+        interval_ms: int,
+        max_records: Optional[int],
+    ) -> bool:
+        """
+        PURPOSE: The main loop of the replay.
+        OUTPUT:  True if too many batches failed one after another, otherwise False.
+        """
+        rows_played = 0
+        errors_in_a_row = 0
+        # nrows stops at max_records, chunksize reads only one batch at a time.
+        with pd.read_csv(csv_path, chunksize=batch_size, nrows=max_records) as batches:
+            for batch in batches:
+                if self._stop_event.is_set():
+                    break
+                if len(batch) == 0:  # the file has a header but no rows
+                    continue
+                records, real_labels = self._separate_labels(batch)
+                try:
+                    result = self.coordinator.predict_batch(records, model_id=model_id, input_mode=input_mode)
+                except Exception as exc:
+                    self._save_error(exc, csv_path)
+                    errors_in_a_row += 1
+                    if errors_in_a_row >= self.max_consecutive_errors:
+                        return True
+                else:
+                    errors_in_a_row = 0
+                    self._save_results(result, model_id, rows_played, real_labels)
+
+                rows_played += len(batch)
+                # Waits for the pause time, but wakes up at once if the user presses Stop.
+                self._stop_event.wait(timeout=interval_ms / 1000.0)
+        return False
+
+    @staticmethod
+    def _separate_labels(batch: pd.DataFrame) -> Tuple[pd.DataFrame, Optional[List[int]]]:
+        """
+        PURPOSE: Takes the real answers out of the records before the model sees them.
+        OUTPUT:  the records without labels, and the real labels (None if there are none)
+        """
+        real_labels = None
+        if "Label" in batch.columns:
+            try:
+                real_labels = [int(label) for label in batch["Label"].tolist()]
+            except (ValueError, TypeError):
+                real_labels = None
+        label_columns = [column for column in GROUND_TRUTH_COLUMNS if column in batch.columns]
+        return batch.drop(columns=label_columns), real_labels
+
+    def _save_results(
+        self, result: Dict[str, Any], model_id: str, first_row: int, real_labels: Optional[List[int]]
+    ) -> None:
+        """PURPOSE: Makes one event per record and one alert per attack, then updates the counters."""
+        batch_id = str(uuid.uuid4())
+        timestamp = _utc_now_iso()
+        predictions = result["predictions"]
+
+        events: List[Dict[str, Any]] = []
+        alerts: List[Dict[str, Any]] = []
+        for position, prediction in enumerate(predictions):
+            shared = {
+                "event_id": str(uuid.uuid4()),
+                "batch_id": batch_id,
+                "record_index": first_row + position,
+                "timestamp": timestamp,
+                "timestamp_source": "replay_application_clock",
+                "timestamp_scope": "batch",
+                "model_id": model_id,
+                "prediction": str(prediction["predicted_class"]),
+                "attack_probability": float(prediction["attack_probability"]),
+                "inference_latency_ms": float(result["latency_ms_per_sample"]),
+                "inference_latency_scope": "batch_amortized_per_sample",
+            }
+            predicted_label = int(prediction["predicted_label"])
+            events.append({**shared, "predicted_label": predicted_label})
+            if predicted_label == 1:
+                is_high = shared["attack_probability"] >= HIGH_ALERT_PROBABILITY
+                alerts.append({**shared, "alert_id": str(uuid.uuid4()), "severity": "high" if is_high else "medium"})
+
+        high_alerts = sum(alert["severity"] == "high" for alert in alerts)
+        with self._state_lock:
+            self._events.extend(events)
+            self._alerts.extend(alerts)
+            self._processed_count += len(events)
+            self._normal_count += len(events) - len(alerts)
+            self._attack_alert_count += len(alerts)
+            self._high_severity_count += high_alerts
+            self._medium_severity_count += len(alerts) - high_alerts
+            if real_labels is not None:
+                self._count_correct_answers(events, real_labels)
+
+    def _count_correct_answers(self, events: List[Dict[str, Any]], real_labels: List[int]) -> None:
+        """
+        PURPOSE: Compares the model's answers with the real labels.
+        WHY:     Only for the score on the website. The alerts are already made at this point.
+        """
+        if self._eval_counts is None:
+            self._eval_counts = {
+                "evaluated_records": 0,
+                "true_positive": 0,  # attack, and the model said Attack
+                "false_positive": 0,  # normal, but the model said Attack (false alarm)
+                "true_negative": 0,  # normal, and the model said Normal
+                "false_negative": 0,  # attack, but the model said Normal (missed attack)
+            }
+        outcome_names = {
+            (1, 1): "true_positive",
+            (0, 1): "false_positive",
+            (0, 0): "true_negative",
+            (1, 0): "false_negative",
+        }
+        for event, real_label in zip(events, real_labels):
+            self._eval_counts["evaluated_records"] += 1
+            outcome = outcome_names.get((real_label, event["predicted_label"]))
+            if outcome is not None:
+                self._eval_counts[outcome] += 1
+
+    def _save_error(self, exc: Exception, csv_path: Path) -> None:
+        """PURPOSE: Counts the error and keeps its text, without folder names of our computer."""
+        with self._state_lock:
+            self._error_count += 1
+            self._last_error = sanitize_error_message(exc, [self.project_root, csv_path])
+
+    def _finish(self, failed: bool) -> None:
+        """PURPOSE: Sets the final status when the replay thread ends."""
         with self._state_lock:
             self._is_running = False
             self._termination_pending = False
@@ -492,7 +492,7 @@ class ReplayService:
             self._stopped_at = _utc_now_iso()
             if self._stop_event.is_set() or self._status == "stopping":
                 self._status = "stopped"
-            elif fatal_error:
+            elif failed:
                 self._status = "error"
             else:
                 self._status = "completed"

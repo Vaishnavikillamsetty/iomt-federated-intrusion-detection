@@ -18,7 +18,7 @@ import os
 import secrets
 import threading
 import time
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request, Security, status

@@ -1,7 +1,8 @@
 """
-Read-only Historical Metrics Service (Phase 6, Step 2).
-Loads archived JSON evaluation artifacts verbatim without modifying files
-and without inventing or substituting missing metrics.
+PURPOSE: Reads the saved test results (JSON files in results/) for the website.
+WHY:     The backend must show the real saved numbers. It never changes or invents one.
+HOW:     The files are read once at start-up and kept in memory.
+         A file that is missing gives a FileNotFoundError, and the route answers with 503.
 """
 
 import json
@@ -28,151 +29,93 @@ FEDERATED_EFFICIENCY_FILE = "results/federated_efficiency.json"
 
 
 class MetricsService:
-    """Caches and serves read-only experimental evaluation artifacts."""
+    """PURPOSE: Keeps the saved results in memory and gives out copies of them."""
 
     def __init__(self, project_root: Optional[Path] = None):
         self.project_root = Path(project_root) if project_root else PROJECT_ROOT
+        self._cache: Dict[str, Any] = {}
+
+        # The files of the first project phases are needed for the overview page.
         self._raw_cache: Dict[str, Dict[str, Any]] = {}
-        self._efficiency_cache: Optional[Dict[str, Any]] = None
-        self._datasets_cache: Optional[Dict[str, Any]] = None
-        self._privacy_cache: Optional[Dict[str, Any]] = None
-        self._edge_cache: Optional[Dict[str, Any]] = None
-        self._load_all_read_only()
+        for name, relative_path in METRICS_FILES.items():
+            content = self._read_json(relative_path)
+            if content is None:
+                raise FileNotFoundError(f"Required metrics artifact not found: {self.project_root / relative_path}")
+            self._raw_cache[name] = content
 
-    def _load_all_read_only(self) -> None:
-        """Reads all required metric JSON artifacts once in read-only mode."""
-        loaded: Dict[str, Dict[str, Any]] = {}
-        for key, rel_path in METRICS_FILES.items():
-            full_path = self.project_root / rel_path
-            if not full_path.exists():
-                raise FileNotFoundError(f"Required metrics artifact not found: {full_path}")
-            with open(full_path, "r", encoding="utf-8") as f:
-                loaded[key] = json.load(f)
-        self._raw_cache = loaded
+        # These files are optional. Reading them now makes the first request faster.
+        for relative_path in (EFFICIENCY_METRICS_FILE, DATASETS_OVERVIEW_FILE, PRIVACY_SWEEP_FILE, EDGE_PROFILE_FILE):
+            self._read_cached(relative_path)
 
-        eff_path = self.project_root / EFFICIENCY_METRICS_FILE
-        if eff_path.exists():
-            with open(eff_path, "r", encoding="utf-8") as f:
-                self._efficiency_cache = json.load(f)
-        else:
-            self._efficiency_cache = None
-
-        self._datasets_cache = self._load_datasets_if_present()
-        priv_path = self.project_root / PRIVACY_SWEEP_FILE
-        if priv_path.exists():
-            with open(priv_path, "r", encoding="utf-8") as f:
-                self._privacy_cache = json.load(f)
-        else:
-            self._privacy_cache = None
-
-        edge_path = self.project_root / EDGE_PROFILE_FILE
-        if edge_path.exists():
-            with open(edge_path, "r", encoding="utf-8") as f:
-                self._edge_cache = json.load(f)
-        else:
-            self._edge_cache = None
-
-    def _load_datasets_if_present(self) -> Optional[Dict[str, Any]]:
-        overview_path = self.project_root / DATASETS_OVERVIEW_FILE
-        if not overview_path.exists():
+    def _read_json(self, relative_path: str) -> Optional[Dict[str, Any]]:
+        """PURPOSE: Reads one JSON file. OUTPUT: its content, or None if the file is missing."""
+        path = self.project_root / relative_path
+        if not path.exists():
             return None
-        with open(overview_path, "r", encoding="utf-8") as f:
-            index_data = json.load(f)
+        return json.loads(path.read_text(encoding="utf-8"))
 
-        reports: Dict[str, Dict[str, Any]] = {}
-        for entry in index_data.get("datasets", []):
-            did = str(entry.get("dataset_id", ""))
-            rel = str(entry.get("source_file", ""))
-            if not did or not rel:
-                continue
-            ds_path = self.project_root / rel
-            if ds_path.exists():
-                with open(ds_path, "r", encoding="utf-8") as f:
-                    reports[did] = json.load(f)
+    def _read_cached(self, relative_path: str) -> Optional[Dict[str, Any]]:
+        """PURPOSE: Reads a file only the first time. Later calls use the copy in memory."""
+        if self._cache.get(relative_path) is None:
+            self._cache[relative_path] = self._read_json(relative_path)
+        return self._cache[relative_path]
 
-        return {
-            "source_file": DATASETS_OVERVIEW_FILE,
-            "datasets": index_data.get("datasets", []),
-            "reports": reports,
-            "honesty_notes": index_data.get("honesty_notes", []),
-        }
+    def _get_saved_file(self, relative_path: str, name: str) -> Dict[str, Any]:
+        """PURPOSE: Gives a copy of one result file, plus the file name as the source."""
+        content = self._read_cached(relative_path)
+        if content is None:
+            raise FileNotFoundError(f"{name} not found at {relative_path}.")
+        return {**deepcopy(content), "source_file": relative_path}
 
-    def get_datasets_metrics(self) -> Dict[str, Any]:
-        """Returns multi-dataset binary & multiclass evaluation reports."""
-        if self._datasets_cache is None:
-            loaded = self._load_datasets_if_present()
-            if loaded is None:
-                raise FileNotFoundError(
-                    f"Multi-dataset metrics overview not found at {DATASETS_OVERVIEW_FILE}."
-                )
-            self._datasets_cache = loaded
-        return deepcopy(self._datasets_cache)
+    def get_efficiency(self) -> Dict[str, Any]:
+        """PURPOSE: Speed and memory of LightGBM compared with other tree models."""
+        return self._get_saved_file(EFFICIENCY_METRICS_FILE, "Model efficiency benchmark artifact")
 
     def get_privacy_sweep(self) -> Dict[str, Any]:
-        """Returns cached SecAgg + DP Histogram GBDT epsilon sweep metrics."""
-        if self._privacy_cache is None:
-            priv_path = self.project_root / PRIVACY_SWEEP_FILE
-            if not priv_path.exists():
-                raise FileNotFoundError(
-                    f"Privacy sweep artifact not found at {PRIVACY_SWEEP_FILE}."
-                )
-            with open(priv_path, "r", encoding="utf-8") as f:
-                self._privacy_cache = json.load(f)
-        payload = deepcopy(self._privacy_cache)
-        payload["source_file"] = PRIVACY_SWEEP_FILE
-        return payload
+        """PURPOSE: Scores of the first privacy experiment, for different epsilon values."""
+        return self._get_saved_file(PRIVACY_SWEEP_FILE, "Privacy sweep artifact")
 
     def get_edge_profile(self) -> Dict[str, Any]:
-        """Returns cached constrained edge resource profile (1 CPU core / 512 MB budget)."""
-        if self._edge_cache is None:
-            edge_path = self.project_root / EDGE_PROFILE_FILE
-            if not edge_path.exists():
-                raise FileNotFoundError(
-                    f"Edge resource profile artifact not found at {EDGE_PROFILE_FILE}."
-                )
-            with open(edge_path, "r", encoding="utf-8") as f:
-                self._edge_cache = json.load(f)
-        payload = deepcopy(self._edge_cache)
-        payload["source_file"] = EDGE_PROFILE_FILE
-        return payload
+        """PURPOSE: Speed and memory on a small computer (1 CPU core, 512 MB)."""
+        return self._get_saved_file(EDGE_PROFILE_FILE, "Edge resource profile artifact")
+
+    def get_datasets_metrics(self) -> Dict[str, Any]:
+        """PURPOSE: Scores of the older models on all three datasets."""
+        overview = self._read_cached(DATASETS_OVERVIEW_FILE)
+        if overview is None:
+            raise FileNotFoundError(f"Multi-dataset metrics overview not found at {DATASETS_OVERVIEW_FILE}.")
+        reports = {}
+        for entry in overview.get("datasets", []):
+            report = self._read_cached(entry["source_file"])
+            if report is not None:
+                reports[entry["dataset_id"]] = report
+        return deepcopy(
+            {
+                "source_file": DATASETS_OVERVIEW_FILE,
+                "datasets": overview.get("datasets", []),
+                "reports": reports,
+                "honesty_notes": overview.get("honesty_notes", []),
+            }
+        )
 
     def get_federated_lightgbm(self) -> Dict[str, Any]:
-        """Returns the Flower + SecAgg+ + DP federated LightGBM results and edge benchmark."""
-        out: Dict[str, Any] = {"source_files": []}
-        for key, rel in (
-            ("experiments", FEDLGBM_SUMMARY_FILE),
-            ("grouped_split", FEDLGBM_GROUPED_FILE),
-            ("edge_efficiency", FEDERATED_EFFICIENCY_FILE),
-        ):
-            path = self.project_root / rel
-            if path.exists():
-                with open(path, "r", encoding="utf-8") as f:
-                    out[key] = json.load(f)
-                out["source_files"].append(rel)
-            else:
-                out[key] = None
-        if not out["source_files"]:
+        """PURPOSE: Scores of our main models (Flower, SecAgg+, privacy noise) and their speed test."""
+        files = {
+            "experiments": FEDLGBM_SUMMARY_FILE,
+            "grouped_split": FEDLGBM_GROUPED_FILE,
+            "edge_efficiency": FEDERATED_EFFICIENCY_FILE,
+        }
+        # Read fresh every time, so new training results appear without a restart.
+        results: Dict[str, Any] = {name: self._read_json(relative_path) for name, relative_path in files.items()}
+        results["source_files"] = [files[name] for name in files if results[name] is not None]
+        if not results["source_files"]:
             raise FileNotFoundError(
                 f"Federated LightGBM results not found at {FEDLGBM_SUMMARY_FILE} or {FEDERATED_EFFICIENCY_FILE}."
             )
-        return out
-
-    def get_efficiency(self) -> Dict[str, Any]:
-        """Returns cached comparative efficiency benchmark metrics from results/model_efficiency.json."""
-        if self._efficiency_cache is None:
-            eff_path = self.project_root / EFFICIENCY_METRICS_FILE
-            if not eff_path.exists():
-                raise FileNotFoundError(
-                    f"Model efficiency benchmark artifact not found at {EFFICIENCY_METRICS_FILE}."
-                )
-            with open(eff_path, "r", encoding="utf-8") as f:
-                self._efficiency_cache = json.load(f)
-        payload = deepcopy(self._efficiency_cache)
-        payload["source_file"] = EFFICIENCY_METRICS_FILE
-        return payload
+        return results
 
     def get_overview(self) -> Dict[str, Any]:
-        """Returns consolidated read-only metrics overview across Phases 3, 4, and 5."""
+        """PURPOSE: Results of the first three experiments: normal model, soft voting, privacy trials."""
         baseline = self._raw_cache["baseline_evaluation"]
         federated = self._raw_cache["federated_evaluation"]
         comparative = self._raw_cache["comparative_experiments"]
