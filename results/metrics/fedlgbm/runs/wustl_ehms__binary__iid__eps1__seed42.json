@@ -6,28 +6,28 @@
   "epsilon": "1",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.8780637254901961,
-    "precision": 0.6122448979591837,
-    "recall": 0.07334963325183375,
-    "f1_score": 0.13100436681222707,
-    "macro_f1": 0.5327179988921102,
-    "roc_auc": 0.6727150497347337,
-    "pr_auc": 0.26628778773293993,
-    "fpr": 0.006654991243432574,
-    "fnr": 0.9266503667481663,
-    "latency_ms_per_sample": 0.0015445958947075981,
+    "accuracy": 0.8887867647058824,
+    "precision": 0.96,
+    "recall": 0.11735941320293398,
+    "f1_score": 0.20915032679738563,
+    "macro_f1": 0.5746690833196023,
+    "roc_auc": 0.7155734160033228,
+    "pr_auc": 0.5139799957497457,
+    "fpr": 0.0007005253940455342,
+    "fnr": 0.882640586797066,
+    "latency_ms_per_sample": 0.003934659313693609,
     "confusion_matrix": {
-      "true_negative": 2836,
-      "false_positive": 19,
-      "false_negative": 379,
-      "true_positive": 30
+      "true_negative": 2853,
+      "false_positive": 2,
+      "false_negative": 361,
+      "true_positive": 48
     }
   },
   "per_attack": {
     "Data Alteration": {
       "support": 184,
       "metric": "detection_rate",
-      "value": 0.16304347826086957
+      "value": 0.2608695652173913
     },
     "Spoofing": {
       "support": 225,
@@ -37,11 +37,11 @@
     "normal": {
       "support": 2855,
       "metric": "false_alarm_rate",
-      "value": 0.006654991243432574
+      "value": 0.0007005253940455342
     }
   },
   "model_file": "models/fedlgbm/wustl_ehms/binary/iid/eps1_seed42.txt",
-  "model_file_kb": 40.9,
+  "model_file_kb": 41.1,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -56,7 +56,8 @@
       "sigma_bins_total": 229.98291561155457,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -64,13 +65,13 @@
       4352,
       4350
     ],
-    "n_bins_used": 18,
+    "n_bins_used": 21,
     "communication_kb": {
-      "server_to_clients": 7325.0,
-      "clients_to_server_before_secagg": 10329.0
+      "server_to_clients": 7283.5,
+      "clients_to_server_before_secagg": 11026.5
     },
-    "wall_time_sec": 55.02,
-    "mean_client_compute_ms_per_round": 2.16,
+    "wall_time_sec": 56.2,
+    "mean_client_compute_ms_per_round": 3.526,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

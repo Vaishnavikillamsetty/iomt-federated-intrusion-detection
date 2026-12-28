@@ -102,9 +102,9 @@ non-IID; per class; repeated seeds) are in [`results/FEDERATED_RESULTS.md`](resu
 
 | Dataset | Binary Attack F1 (ε = 10) | Binary Attack F1 (no DP) | Multiclass macro F1 (ε = 10) | Multiclass macro F1 (no DP) |
 |---|---:|---:|---:|---:|
-| WUSTL-EHMS-2020 | 61.4% | 84.5% | 67.3% | 89.7% |
-| ECU-IoHT | 99.9% | 97.1% | 99.5% | 100.0% |
-| CICIoMT2024 | 99.8% | 99.9% | 80.2% | 85.8% |
+| WUSTL-EHMS-2020 | 59.9% | 84.5% | 66.3% | 89.7% |
+| ECU-IoHT | 99.9% | 97.1% | 99.3% | 100.0% |
+| CICIoMT2024 | 99.8% | 99.9% | 79.2% | 85.8% |
 
 Edge benchmark (WUSTL, 1 CPU core): the federated LightGBM detector runs in **0.019 ms per
 record** with **1.5 MB** of RAM, against 1.03 ms / 9.4 MB for federated XGBoost and

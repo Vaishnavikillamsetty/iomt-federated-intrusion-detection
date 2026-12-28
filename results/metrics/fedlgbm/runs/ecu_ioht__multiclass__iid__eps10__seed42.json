@@ -6,13 +6,13 @@
   "epsilon": "10",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.9965566861959091,
-    "macro_precision": 0.9922984030524272,
-    "macro_recall": 0.9975505231830276,
-    "macro_f1": 0.9948959677650884,
-    "weighted_f1": 0.9965680838339371,
-    "roc_auc_ovr_macro": 0.9995507045172755,
-    "latency_ms_per_sample": 0.0005461746325515093,
+    "accuracy": 0.995580224072361,
+    "macro_precision": 0.988959833270178,
+    "macro_recall": 0.9961116742621641,
+    "macro_f1": 0.9924566236790658,
+    "weighted_f1": 0.9956005380587202,
+    "roc_auc_ovr_macro": 0.9995655880216905,
+    "latency_ms_per_sample": 0.0026985364888387807,
     "class_names": [
       "No Attack",
       "Smurf Attack",
@@ -22,9 +22,9 @@
     ],
     "per_class_metrics": {
       "No Attack": {
-        "precision": 0.9841986455981941,
-        "recall": 0.9905338886785309,
-        "f1_score": 0.9873561049254577,
+        "precision": 0.9840848806366048,
+        "recall": 0.9833396440742143,
+        "f1_score": 0.9837121212121213,
         "support": 2641
       },
       "Smurf Attack": {
@@ -46,9 +46,9 @@
         "support": 572
       },
       "Nmap Port Scan": {
-        "precision": 0.9772933696639419,
+        "precision": 0.9607142857142857,
         "recall": 1.0,
-        "f1_score": 0.9885163068442812,
+        "f1_score": 0.9799635701275046,
         "support": 1076
       }
     },
@@ -62,11 +62,11 @@
       ],
       "matrix": [
         [
-          2616,
+          2597,
           0,
           0,
           0,
-          25
+          44
         ],
         [
           42,
@@ -118,7 +118,7 @@
     "No Attack": {
       "support": 2641,
       "metric": "correct_family_rate",
-      "value": 0.9905338886785309
+      "value": 0.9833396440742143
     },
     "Smurf Attack": {
       "support": 15101,
@@ -127,7 +127,7 @@
     }
   },
   "model_file": "models/fedlgbm/ecu_ioht/multiclass/iid/eps10_seed42.txt",
-  "model_file_kb": 194.3,
+  "model_file_kb": 216.8,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -142,7 +142,8 @@
       "sigma_bins_total": 20.61355386759859,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -150,13 +151,13 @@
       30583,
       30581
     ],
-    "n_bins_used": 35,
+    "n_bins_used": 38,
     "communication_kb": {
-      "server_to_clients": 29866.0,
-      "clients_to_server_before_secagg": 43567.5
+      "server_to_clients": 32865.3,
+      "clients_to_server_before_secagg": 47055.0
     },
-    "wall_time_sec": 57.01,
-    "mean_client_compute_ms_per_round": 33.665,
+    "wall_time_sec": 59.39,
+    "mean_client_compute_ms_per_round": 38.949,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

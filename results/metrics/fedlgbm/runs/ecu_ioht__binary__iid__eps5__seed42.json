@@ -6,21 +6,21 @@
   "epsilon": "5",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.995580224072361,
-    "precision": 0.9973839110529757,
-    "recall": 0.9975025272046144,
-    "f1_score": 0.9974432156023308,
-    "macro_f1": 0.990577668407226,
-    "roc_auc": 0.9999259237527558,
-    "pr_auc": 0.9999881167774447,
+    "accuracy": 0.9950149038955699,
+    "precision": 0.9973821989528796,
+    "recall": 0.9968484271867752,
+    "f1_score": 0.9971152416356878,
+    "macro_f1": 0.9893911116513348,
+    "roc_auc": 0.9999150262136476,
+    "pr_auc": 0.9999864048809639,
     "fpr": 0.016660355925785686,
-    "fnr": 0.0024974727953856217,
-    "latency_ms_per_sample": 0.0003940131565066194,
+    "fnr": 0.003151572813224713,
+    "latency_ms_per_sample": 0.0007566272998300658,
     "confusion_matrix": {
       "true_negative": 2597,
       "false_positive": 44,
-      "false_negative": 42,
-      "true_positive": 16775
+      "false_negative": 53,
+      "true_positive": 16764
     }
   },
   "per_attack": {
@@ -32,7 +32,7 @@
     "DoS Attack": {
       "support": 68,
       "metric": "detection_rate",
-      "value": 1.0
+      "value": 0.8382352941176471
     },
     "Nmap Port Scan": {
       "support": 1076,
@@ -51,7 +51,7 @@
     }
   },
   "model_file": "models/fedlgbm/ecu_ioht/binary/iid/eps5_seed42.txt",
-  "model_file_kb": 43.2,
+  "model_file_kb": 42.8,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -66,7 +66,8 @@
       "sigma_bins_total": 37.07962131737122,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -74,13 +75,13 @@
       30583,
       30581
     ],
-    "n_bins_used": 30,
+    "n_bins_used": 26,
     "communication_kb": {
-      "server_to_clients": 7071.5,
-      "clients_to_server_before_secagg": 9855.0
+      "server_to_clients": 7005.5,
+      "clients_to_server_before_secagg": 8925.0
     },
-    "wall_time_sec": 55.19,
-    "mean_client_compute_ms_per_round": 8.896,
+    "wall_time_sec": 59.89,
+    "mean_client_compute_ms_per_round": 20.465,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

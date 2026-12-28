@@ -6,13 +6,13 @@
   "epsilon": "10",
   "seed": 44,
   "metrics": {
-    "accuracy": 0.9169730392156863,
-    "macro_precision": 0.721294674682817,
-    "macro_recall": 0.6954141532074982,
-    "macro_f1": 0.6893848360663343,
-    "weighted_f1": 0.8990148458539604,
-    "roc_auc_ovr_macro": 0.8578884622099158,
-    "latency_ms_per_sample": 0.002690828737745277,
+    "accuracy": 0.9163602941176471,
+    "macro_precision": 0.7095869871815651,
+    "macro_recall": 0.6683047652083669,
+    "macro_f1": 0.6555446465671619,
+    "weighted_f1": 0.8926016050056468,
+    "roc_auc_ovr_macro": 0.855069232479547,
+    "latency_ms_per_sample": 0.0021012833946394503,
     "class_names": [
       "Normal",
       "Spoofing",
@@ -20,21 +20,21 @@
     ],
     "per_class_metrics": {
       "Normal": {
-        "precision": 0.9329758713136729,
-        "recall": 0.9751313485113835,
-        "f1_score": 0.9535879431409487,
+        "precision": 0.9280742459396751,
+        "recall": 0.9807355516637478,
+        "f1_score": 0.9536784741144414,
         "support": 2855
       },
       "Spoofing": {
-        "precision": 0.32894736842105265,
-        "recall": 0.1111111111111111,
-        "f1_score": 0.16611295681063123,
+        "precision": 0.34146341463414637,
+        "recall": 0.06222222222222222,
+        "f1_score": 0.10526315789473684,
         "support": 225
       },
       "Data Alteration": {
-        "precision": 0.9019607843137255,
-        "recall": 1.0,
-        "f1_score": 0.9484536082474226,
+        "precision": 0.8592233009708737,
+        "recall": 0.9619565217391305,
+        "f1_score": 0.9076923076923077,
         "support": 184
       }
     },
@@ -46,19 +46,19 @@
       ],
       "matrix": [
         [
-          2784,
-          51,
-          20
+          2800,
+          27,
+          28
         ],
         [
-          200,
-          25,
-          0
+          210,
+          14,
+          1
         ],
         [
+          7,
           0,
-          0,
-          184
+          177
         ]
       ]
     }
@@ -67,21 +67,21 @@
     "Data Alteration": {
       "support": 184,
       "metric": "correct_family_rate",
-      "value": 1.0
+      "value": 0.9619565217391305
     },
     "Spoofing": {
       "support": 225,
       "metric": "correct_family_rate",
-      "value": 0.1111111111111111
+      "value": 0.06222222222222222
     },
     "normal": {
       "support": 2855,
       "metric": "correct_family_rate",
-      "value": 0.9751313485113835
+      "value": 0.9807355516637478
     }
   },
   "model_file": "models/fedlgbm/wustl_ehms/multiclass/iid/eps10_seed44.txt",
-  "model_file_kb": 132.0,
+  "model_file_kb": 131.9,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -96,7 +96,8 @@
       "sigma_bins_total": 30.108022516350957,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -104,13 +105,13 @@
       4352,
       4350
     ],
-    "n_bins_used": 70,
+    "n_bins_used": 78,
     "communication_kb": {
-      "server_to_clients": 22041.0,
-      "clients_to_server_before_secagg": 54969.0
+      "server_to_clients": 22137.6,
+      "clients_to_server_before_secagg": 60549.0
     },
-    "wall_time_sec": 57.11,
-    "mean_client_compute_ms_per_round": 7.244,
+    "wall_time_sec": 59.34,
+    "mean_client_compute_ms_per_round": 10.387,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

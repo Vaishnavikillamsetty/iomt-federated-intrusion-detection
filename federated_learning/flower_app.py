@@ -72,10 +72,13 @@ class RunSpec:
     partition: str = "iid"  # "iid" or "non_iid"
     num_clients: int = 3
     dirichlet_alpha: float = 0.5
-    seed: int = 42
+    seed: int = 42  # client partition and feature order only; never the DP noise
+    # None (default): every gateway draws its DP noise from the operating system's randomness.
+    # A fixed value makes the noise repeatable, and therefore removable. Use it only in tests.
+    noise_seed: Optional[int] = None
 
     def key(self) -> str:
-        return f"{self.dataset_id}-{self.task}-{self.partition}-{self.num_clients}-{self.dirichlet_alpha}-{self.seed}"
+        return f"{self.dataset_id}-{self.task}-{self.partition}-{self.num_clients}-{self.dirichlet_alpha}-{self.seed}-{self.noise_seed}"
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +110,7 @@ def load_client_trainer(spec: RunSpec, partition_id: int) -> ClientTrainer:
             data.X_train[idx],
             data.labels(spec.task, "train")[idx],
             num_class=num_class,
-            seed=spec.seed * 1009 + int(partition_id),
+            seed=None if spec.noise_seed is None else spec.noise_seed * 1009 + int(partition_id),
         )
     return _TRAINERS[key]
 
@@ -388,6 +391,13 @@ def run_federated(
             "clip_norm": cfg.clip_norm,
             "sample_rate": cfg.sample_rate,
             "releases": 1 + cfg.total_steps,
+            "noise_source": (
+                "none (DP off)"
+                if not cfg.dp_enabled
+                else "operating system randomness, fresh for every client process"
+                if spec.noise_seed is None
+                else f"fixed test seed {spec.noise_seed} (NOT private)"
+            ),
         },
         "federated_rounds": strategy.num_rounds,
         "client_partition_sizes": [int(len(p)) for p in parts],

@@ -276,7 +276,9 @@ class FedLGBMModel:
 class ClientTrainer:
     """Holds one client's local telemetry and computes its private model update."""
 
-    def __init__(self, X: np.ndarray, y: np.ndarray, num_class: int, seed: int = 0):
+    def __init__(self, X: np.ndarray, y: np.ndarray, num_class: int, seed: Optional[int] = None):
+        # seed=None takes the DP noise from the operating system. A known seed would let
+        # anyone recreate the noise and subtract it, so only tests should pass one.
         self.X = np.asarray(X, dtype=np.float32)
         self.y = np.asarray(y, dtype=np.int64)
         self.num_class = int(num_class)

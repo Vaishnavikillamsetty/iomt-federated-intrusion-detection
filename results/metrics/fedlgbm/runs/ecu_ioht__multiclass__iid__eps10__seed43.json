@@ -11,8 +11,8 @@
     "macro_recall": 0.9942184519978703,
     "macro_f1": 0.9892835199821052,
     "weighted_f1": 0.9943343310449585,
-    "roc_auc_ovr_macro": 0.999490574407629,
-    "latency_ms_per_sample": 0.0006968789186964019,
+    "roc_auc_ovr_macro": 0.999728618683571,
+    "latency_ms_per_sample": 0.0015890654743665887,
     "class_names": [
       "No Attack",
       "Smurf Attack",
@@ -127,7 +127,7 @@
     }
   },
   "model_file": "models/fedlgbm/ecu_ioht/multiclass/iid/eps10_seed43.txt",
-  "model_file_kb": 181.8,
+  "model_file_kb": 168.0,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -142,7 +142,8 @@
       "sigma_bins_total": 20.61355386759859,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -150,13 +151,13 @@
       30583,
       30581
     ],
-    "n_bins_used": 31,
+    "n_bins_used": 30,
     "communication_kb": {
-      "server_to_clients": 28083.0,
-      "clients_to_server_before_secagg": 38917.5
+      "server_to_clients": 26256.6,
+      "clients_to_server_before_secagg": 37755.0
     },
-    "wall_time_sec": 58.48,
-    "mean_client_compute_ms_per_round": 33.048,
+    "wall_time_sec": 66.46,
+    "mean_client_compute_ms_per_round": 70.015,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

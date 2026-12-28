@@ -11,11 +11,11 @@
     "recall": 0.9975025272046144,
     "f1_score": 0.9967024152580137,
     "macro_f1": 0.9877898375053151,
-    "roc_auc": 0.99881601840081,
-    "pr_auc": 0.9998077475424801,
+    "roc_auc": 0.9989654542831686,
+    "pr_auc": 0.9998471930897257,
     "fpr": 0.026126467247254828,
     "fnr": 0.0024974727953856217,
-    "latency_ms_per_sample": 0.0002634045636689411,
+    "latency_ms_per_sample": 0.0006329012745409676,
     "confusion_matrix": {
       "true_negative": 2572,
       "false_positive": 69,
@@ -66,7 +66,8 @@
       "sigma_bins_total": 37.07962131737122,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -74,13 +75,13 @@
       27262,
       6782
     ],
-    "n_bins_used": 30,
+    "n_bins_used": 25,
     "communication_kb": {
-      "server_to_clients": 7066.4,
-      "clients_to_server_before_secagg": 9855.0
+      "server_to_clients": 7112.0,
+      "clients_to_server_before_secagg": 8692.5
     },
-    "wall_time_sec": 54.68,
-    "mean_client_compute_ms_per_round": 9.658,
+    "wall_time_sec": 58.11,
+    "mean_client_compute_ms_per_round": 13.775,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

@@ -6,38 +6,38 @@
   "epsilon": "5",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.9307598039215687,
-    "precision": 0.9790575916230366,
-    "recall": 0.4572127139364303,
-    "f1_score": 0.6233333333333333,
-    "macro_f1": 0.792604588394062,
-    "roc_auc": 0.840981591939676,
-    "pr_auc": 0.6448238987575222,
-    "fpr": 0.0014010507880910684,
-    "fnr": 0.5427872860635696,
-    "latency_ms_per_sample": 0.000989409926432927,
+    "accuracy": 0.9286151960784313,
+    "precision": 0.9835164835164835,
+    "recall": 0.43765281173594134,
+    "f1_score": 0.6057529610829103,
+    "macro_f1": 0.7832537754715545,
+    "roc_auc": 0.7892360590736451,
+    "pr_auc": 0.5883825055053583,
+    "fpr": 0.0010507880910683013,
+    "fnr": 0.5623471882640587,
+    "latency_ms_per_sample": 0.0051367892156517925,
     "confusion_matrix": {
-      "true_negative": 2851,
-      "false_positive": 4,
-      "false_negative": 222,
-      "true_positive": 187
+      "true_negative": 2852,
+      "false_positive": 3,
+      "false_negative": 230,
+      "true_positive": 179
     }
   },
   "per_attack": {
     "Data Alteration": {
       "support": 184,
       "metric": "detection_rate",
-      "value": 0.9510869565217391
+      "value": 0.9728260869565217
     },
     "Spoofing": {
       "support": 225,
       "metric": "detection_rate",
-      "value": 0.05333333333333334
+      "value": 0.0
     },
     "normal": {
       "support": 2855,
       "metric": "false_alarm_rate",
-      "value": 0.0014010507880910684
+      "value": 0.0010507880910683013
     }
   },
   "model_file": "models/fedlgbm/wustl_ehms/binary/iid/eps5_seed42.txt",
@@ -56,7 +56,8 @@
       "sigma_bins_total": 54.15825338472972,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -64,13 +65,13 @@
       4352,
       4350
     ],
-    "n_bins_used": 60,
+    "n_bins_used": 56,
     "communication_kb": {
-      "server_to_clients": 8519.0,
-      "clients_to_server_before_secagg": 20094.0
+      "server_to_clients": 8422.1,
+      "clients_to_server_before_secagg": 19164.0
     },
-    "wall_time_sec": 54.41,
-    "mean_client_compute_ms_per_round": 2.341,
+    "wall_time_sec": 57.08,
+    "mean_client_compute_ms_per_round": 3.917,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

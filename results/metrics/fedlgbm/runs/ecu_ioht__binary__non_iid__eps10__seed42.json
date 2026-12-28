@@ -6,19 +6,19 @@
   "epsilon": "10",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.995580224072361,
-    "precision": 0.9973839110529757,
+    "accuracy": 0.9978415047795252,
+    "precision": 1.0,
     "recall": 0.9975025272046144,
-    "f1_score": 0.9974432156023308,
-    "macro_f1": 0.990577668407226,
+    "f1_score": 0.9987497023100739,
+    "macro_f1": 0.9954304484503036,
     "roc_auc": 0.9999564999058737,
     "pr_auc": 0.9999928918651539,
-    "fpr": 0.016660355925785686,
+    "fpr": 0.0,
     "fnr": 0.0024974727953856217,
-    "latency_ms_per_sample": 0.00045621595229122417,
+    "latency_ms_per_sample": 0.000399308407860702,
     "confusion_matrix": {
-      "true_negative": 2597,
-      "false_positive": 44,
+      "true_negative": 2641,
+      "false_positive": 0,
       "false_negative": 42,
       "true_positive": 16775
     }
@@ -42,7 +42,7 @@
     "No Attack": {
       "support": 2641,
       "metric": "false_alarm_rate",
-      "value": 0.016660355925785686
+      "value": 0.0
     },
     "Smurf Attack": {
       "support": 15101,
@@ -51,7 +51,7 @@
     }
   },
   "model_file": "models/fedlgbm/ecu_ioht/binary/non_iid/eps10_seed42.txt",
-  "model_file_kb": 39.9,
+  "model_file_kb": 39.8,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -66,7 +66,8 @@
       "sigma_bins_total": 20.61355386759859,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -74,13 +75,13 @@
       27262,
       6782
     ],
-    "n_bins_used": 35,
+    "n_bins_used": 33,
     "communication_kb": {
-      "server_to_clients": 6703.2,
-      "clients_to_server_before_secagg": 11017.5
+      "server_to_clients": 6781.6,
+      "clients_to_server_before_secagg": 10552.5
     },
-    "wall_time_sec": 55.67,
-    "mean_client_compute_ms_per_round": 9.814,
+    "wall_time_sec": 58.64,
+    "mean_client_compute_ms_per_round": 15.183,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

@@ -27,6 +27,12 @@ come from `results/FEDERATED_RESULTS.md`.
   server sees carries the full σ. This holds if all K clients add their share honestly. If
   t clients collude with the server and reveal their noise, the remaining noise variance
   shrinks by (K − t)/K.
+- **Noise source:** each gateway takes its noise from the operating system's randomness, so
+  nobody can recreate it. Before the December 2026 review it came from a seed stored in this
+  repository, which would have let a reader subtract it. The generator is NumPy's PCG64 seeded
+  from the operating system. It is good for simulation, but a real deployment should use a
+  cryptographic generator. Seeds 43 and 44 now only change the client
+  partition and the feature order; the noise differs in every run.
 - **Category vocabularies are treated as public:** categorical columns (for example
   WUSTL `Flgs`) are mapped to integers with a vocabulary taken from the training data.
   These values are protocol-defined codes, so they are treated as public schema, not as
@@ -42,9 +48,9 @@ come from `results/FEDERATED_RESULTS.md`.
 - WUSTL-EHMS-2020 is small (13,054 training records, about 1,640 attacks). Under
   record-level DP the detector loses accuracy there: see the ε rows in
   `results/FEDERATED_RESULTS.md`. In particular, WUSTL **Spoofing (MitM)** records are
-  rarely flagged at ε = 10, while Data Alteration is detected. Without DP noise
+  not flagged by the binary model at ε = 10 (0 of 225), while Data Alteration is detected. Without DP noise
   (SecAgg+ only) Spoofing is detected.
-- ε = 1 is too strict for WUSTL-EHMS-2020 (Attack F1 collapses). The larger datasets
+- ε = 1 is too strict for WUSTL-EHMS-2020 (Attack F1 is unstable between runs). The larger datasets
   (ECU-IoHT, CICIoMT2024) keep high accuracy at ε = 10 and ε = 5.
 
 ## 4. Secure Aggregation threat model
@@ -80,9 +86,17 @@ come from `results/FEDERATED_RESULTS.md`.
   absent. To keep training fast, each of the ~45 DDoS / DoS flood captures is capped at
   15,000 training rows; every other capture (Benign, ARP spoofing, recon, MQTT malformed
   data) is used in full, and all 1,614,182 official test rows are evaluated.
-- WUSTL row-level random splits are optimistic: an earlier session-grouped (`Block_ID`)
-  split dropped centralized Attack F1 to about 20% (see the earlier results in
-  `RESULTS.md`).
+- **WUSTL row-level random splits are optimistic.** Rows from one attack burst land in both
+  training and testing. With whole bursts kept apart (5 folds,
+  `federated_learning/grouped_evaluation.py`), Attack F1 is 62% at ε = 10 and 58% without DP.
+  An older test with a single grouped split gave about 20% for the centralized model
+  (`RESULTS.md`).
+- **WUSTL Spoofing (MitM) is not detected reliably by either federated model on that harder test:** 5% at
+  ε = 10 and 11% without DP. The higher rate on the row split comes mostly from recognising
+  rows of a burst seen in training.
+- **Higher weights or a lower alert threshold do not fix WUSTL Spoofing at ε = 10.** On a
+  validation part of the training data, a setting that found 46% of the spoofing records also
+  raised a false alarm on 24% of normal records, so the settings were left as they were.
 
 ## 8. Earlier experiments kept for reference
 

@@ -6,13 +6,13 @@
   "epsilon": "5",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.995580224072361,
-    "macro_precision": 0.988959833270178,
-    "macro_recall": 0.9961116742621641,
-    "macro_f1": 0.9924566236790658,
-    "weighted_f1": 0.9956005380587202,
-    "roc_auc_ovr_macro": 0.9994770723792685,
-    "latency_ms_per_sample": 0.0008296719087274897,
+    "accuracy": 0.994295405488745,
+    "macro_precision": 0.9847341323007119,
+    "macro_recall": 0.9942184519978703,
+    "macro_f1": 0.9892835199821052,
+    "weighted_f1": 0.9943343310449585,
+    "roc_auc_ovr_macro": 0.9996991471456941,
+    "latency_ms_per_sample": 0.0010262943776360185,
     "class_names": [
       "No Attack",
       "Smurf Attack",
@@ -22,9 +22,9 @@
     ],
     "per_class_metrics": {
       "No Attack": {
-        "precision": 0.9840848806366048,
-        "recall": 0.9833396440742143,
-        "f1_score": 0.9837121212121213,
+        "precision": 0.9839326702371843,
+        "recall": 0.9738735327527451,
+        "f1_score": 0.9788772597526165,
         "support": 2641
       },
       "Smurf Attack": {
@@ -46,9 +46,9 @@
         "support": 572
       },
       "Nmap Port Scan": {
-        "precision": 0.9607142857142857,
+        "precision": 0.9397379912663756,
         "recall": 1.0,
-        "f1_score": 0.9799635701275046,
+        "f1_score": 0.9689329131022062,
         "support": 1076
       }
     },
@@ -62,11 +62,11 @@
       ],
       "matrix": [
         [
-          2597,
+          2572,
           0,
           0,
           0,
-          44
+          69
         ],
         [
           42,
@@ -118,7 +118,7 @@
     "No Attack": {
       "support": 2641,
       "metric": "correct_family_rate",
-      "value": 0.9833396440742143
+      "value": 0.9738735327527451
     },
     "Smurf Attack": {
       "support": 15101,
@@ -127,7 +127,7 @@
     }
   },
   "model_file": "models/fedlgbm/ecu_ioht/multiclass/iid/eps5_seed42.txt",
-  "model_file_kb": 214.9,
+  "model_file_kb": 214.6,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "Flower SecAgg+ (SecAggPlusWorkflow + secaggplus_mod)",
@@ -142,7 +142,8 @@
       "sigma_bins_total": 37.07962131737122,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -150,13 +151,13 @@
       30583,
       30581
     ],
-    "n_bins_used": 30,
+    "n_bins_used": 27,
     "communication_kb": {
-      "server_to_clients": 32566.9,
-      "clients_to_server_before_secagg": 37755.0
+      "server_to_clients": 32568.8,
+      "clients_to_server_before_secagg": 34267.5
     },
-    "wall_time_sec": 59.31,
-    "mean_client_compute_ms_per_round": 33.968,
+    "wall_time_sec": 64.21,
+    "mean_client_compute_ms_per_round": 53.913,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

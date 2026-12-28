@@ -11,11 +11,11 @@
     "recall": 0.9975025272046144,
     "f1_score": 0.9987497023100739,
     "macro_f1": 0.9954304484503036,
-    "roc_auc": 0.998989095638672,
-    "pr_auc": 0.9998504699595339,
+    "roc_auc": 0.9999564999058738,
+    "pr_auc": 0.9999928918651539,
     "fpr": 0.0,
     "fnr": 0.0024974727953856217,
-    "latency_ms_per_sample": 0.00019260669136356233,
+    "latency_ms_per_sample": 0.00024995539108833284,
     "confusion_matrix": {
       "true_negative": 2641,
       "false_positive": 0,
@@ -51,7 +51,7 @@
     }
   },
   "model_file": "models/fedlgbm/ecu_ioht/binary/iid/eps10_seed42_nosecagg.txt",
-  "model_file_kb": 40.2,
+  "model_file_kb": 36.4,
   "meta": {
     "framework": "Flower 1.30.0 simulation engine (ServerApp + 3 ClientApps)",
     "secure_aggregation": "off",
@@ -66,7 +66,8 @@
       "sigma_bins_total": 20.61355386759859,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -74,13 +75,13 @@
       30583,
       30581
     ],
-    "n_bins_used": 35,
+    "n_bins_used": 30,
     "communication_kb": {
-      "server_to_clients": 6722.7,
-      "clients_to_server_before_secagg": 11017.5
+      "server_to_clients": 6295.0,
+      "clients_to_server_before_secagg": 9855.0
     },
-    "wall_time_sec": 21.15,
-    "mean_client_compute_ms_per_round": 9.392,
+    "wall_time_sec": 21.39,
+    "mean_client_compute_ms_per_round": 12.275,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,

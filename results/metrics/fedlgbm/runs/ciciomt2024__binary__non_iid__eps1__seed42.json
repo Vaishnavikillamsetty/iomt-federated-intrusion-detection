@@ -6,113 +6,113 @@
   "epsilon": "1",
   "seed": 42,
   "metrics": {
-    "accuracy": 0.9964272925853467,
-    "precision": 0.9987426719364376,
-    "recall": 0.9975979575979576,
-    "f1_score": 0.9981699865739782,
-    "macro_f1": 0.961647151659381,
-    "roc_auc": 0.9995499339303113,
-    "pr_auc": 0.9999891748523578,
-    "fpr": 0.052649772648709015,
-    "fnr": 0.002402042402042402,
-    "latency_ms_per_sample": 0.00011846827928989371,
+    "accuracy": 0.9967333299466851,
+    "precision": 0.9986943131211058,
+    "recall": 0.9979601351029922,
+    "f1_score": 0.9983270891319169,
+    "macro_f1": 0.9646421823044262,
+    "roc_auc": 0.9993822562684743,
+    "pr_auc": 0.9999807557450151,
+    "fpr": 0.05469726380726992,
+    "fnr": 0.0020398648970077543,
+    "latency_ms_per_sample": 0.00013038753746471272,
     "confusion_matrix": {
-      "true_negative": 35627,
-      "false_positive": 1980,
-      "false_negative": 3787,
-      "true_positive": 1572788
+      "true_negative": 35550,
+      "false_positive": 2057,
+      "false_negative": 3216,
+      "true_positive": 1573359
     }
   },
   "per_attack": {
     "ARP_Spoofing": {
       "support": 1744,
       "metric": "detection_rate",
-      "value": 0.6989678899082569
+      "value": 0.7368119266055045
     },
     "Benign": {
       "support": 37607,
       "metric": "false_alarm_rate",
-      "value": 0.052649772648709015
+      "value": 0.05469726380726992
     },
     "MQTT-DDoS-Connect_Flood": {
       "support": 41916,
       "metric": "detection_rate",
-      "value": 0.9999522855234279
+      "value": 1.0
     },
     "MQTT-DDoS-Publish_Flood": {
       "support": 8416,
       "metric": "detection_rate",
-      "value": 0.9995247148288974
+      "value": 0.9988117870722434
     },
     "MQTT-DoS-Connect_Flood": {
       "support": 3131,
       "metric": "detection_rate",
-      "value": 0.9993612264452252
+      "value": 1.0
     },
     "MQTT-DoS-Publish_Flood": {
       "support": 8505,
       "metric": "detection_rate",
-      "value": 0.9982363315696648
+      "value": 1.0
     },
     "MQTT-Malformed_Data": {
       "support": 1747,
       "metric": "detection_rate",
-      "value": 0.4625071551230681
+      "value": 0.6244991413852318
     },
     "Recon-OS_Scan": {
       "support": 3834,
       "metric": "detection_rate",
-      "value": 0.8664580073030778
+      "value": 0.8826291079812206
     },
     "Recon-Ping_Sweep": {
       "support": 186,
       "metric": "detection_rate",
-      "value": 0.6290322580645161
+      "value": 0.5376344086021505
     },
     "Recon-Port_Scan": {
       "support": 22622,
       "metric": "detection_rate",
-      "value": 0.9827159402351693
+      "value": 0.9896560869949607
     },
     "Recon-VulScan": {
       "support": 1034,
       "metric": "detection_rate",
-      "value": 0.45357833655706
+      "value": 0.5096711798839458
     },
     "TCP_IP-DDoS-ICMP": {
       "support": 349699,
       "metric": "detection_rate",
-      "value": 0.9997197589927338
+      "value": 0.9997369166054235
     },
     "TCP_IP-DDoS-SYN": {
       "support": 172397,
       "metric": "detection_rate",
-      "value": 0.9984048446318672
+      "value": 0.9982830327673915
     },
     "TCP_IP-DDoS-TCP": {
       "support": 182598,
       "metric": "detection_rate",
-      "value": 0.9993044830721037
+      "value": 0.9992661474934008
     },
     "TCP_IP-DDoS-UDP": {
       "support": 362070,
       "metric": "detection_rate",
-      "value": 0.9998480956721076
+      "value": 0.9998701908470737
     },
     "TCP_IP-DoS-ICMP": {
       "support": 98432,
       "metric": "detection_rate",
-      "value": 0.997978299739922
+      "value": 0.997947821846554
     },
     "TCP_IP-DoS-SYN": {
       "support": 98595,
       "metric": "detection_rate",
-      "value": 0.9999898574978447
+      "value": 1.0
     },
     "TCP_IP-DoS-TCP": {
       "support": 82096,
       "metric": "detection_rate",
-      "value": 0.9999634574157085
+      "value": 0.9995371272656403
     },
     "TCP_IP-DoS-UDP": {
       "support": 137553,
@@ -136,7 +136,8 @@
       "sigma_bins_total": 275.7398291283156,
       "clip_norm": 1.0,
       "sample_rate": 1.0,
-      "releases": 101
+      "releases": 101,
+      "noise_source": "operating system randomness, fresh for every client process"
     },
     "federated_rounds": 101,
     "client_partition_sizes": [
@@ -146,11 +147,11 @@
     ],
     "n_bins_used": 214,
     "communication_kb": {
-      "server_to_clients": 13088.3,
+      "server_to_clients": 12981.3,
       "clients_to_server_before_secagg": 58587.0
     },
-    "wall_time_sec": 79.28,
-    "mean_client_compute_ms_per_round": 146.849,
+    "wall_time_sec": 76.55,
+    "mean_client_compute_ms_per_round": 138.862,
     "config": {
       "num_iterations": 20,
       "max_depth": 5,
