@@ -33,6 +33,10 @@ export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
 };
 
 export function resolveSafeApiBaseUrl(configured?: string | null): string {
+  // In Docker the website and the backend have the same address (docker/website_server.py).
+  if (configured === "same-origin") {
+    return `${window.location.origin}/api`;
+  }
   if (typeof configured === "string" && configured.trim().length > 0) {
     const cleaned = configured.trim().replace(/\/+$/, "");
     try {

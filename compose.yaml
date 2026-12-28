@@ -1,0 +1,15 @@
+# PURPOSE: Starts the whole project on your own computer with one command:
+#              docker compose up --build
+#          Then open http://localhost:8080
+# NOTE:    127.0.0.1 means that only this computer can open it, because the demo passwords are public.
+services:
+  iomt:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        WEBSITE_MODE: development # shows the demo login buttons
+    environment:
+      IOMT_ENV: development # the demo passwords work
+    ports:
+      - "127.0.0.1:8080:8080"

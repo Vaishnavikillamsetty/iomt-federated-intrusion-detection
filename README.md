@@ -156,6 +156,7 @@ Hard edge limits (needs Docker): `docker build -t iomt-edge . && docker run --rm
 * `models/fedlgbm/` — trained federated LightGBM models (`<dataset>/<task>/<partition>/eps<ε>_seed<seed>.txt`) and API preprocessors.
 * `results/metrics/fedlgbm/` — one JSON per run plus `summary.json`; `results/federated_efficiency.json`.
 * `backend/`, `frontend/` — FastAPI service and React SOC dashboard (sections below).
+* `docker/`, `compose.yaml`, `render.yaml` — run the website and backend together, on a computer or online. (The `Dockerfile` in the main folder is only for the edge speed test.)
 * `privacy/`, `local_model/`, `data_processing/` — earlier phases.
 * `docs/archive/` — earlier plans, reviews, audits and the previous README sections.
 
@@ -259,6 +260,22 @@ npm install
 ---
 
 ## 10. How to Run Backend & Frontend
+
+### Easiest: Docker (website and backend together)
+```bash
+docker compose up --build
+```
+Then open `http://localhost:8080` and use a demo button to sign in. Stop it with Ctrl+C.
+
+### Web link for the team (Render, free plan)
+Open <https://render.com/deploy?repo=https://github.com/Vaishnavikillamsetty/iomt-federated-intrusion-detection>,
+sign in, type a team password of at least 10 characters for `IOMT_TEAM_PASSWORD`, and press **Apply**.
+The demo passwords do not work on the web link. The accounts are `admin@iomt-soc.local`,
+`analyst@iomt-soc.local` and `viewer@iomt-soc.local`, all with the team password.
+Without visitors for 15 minutes the free website sleeps, and the next visit takes a minute or more.
+Settings: [`render.yaml`](render.yaml), [`docker/Dockerfile`](docker/Dockerfile).
+
+### Without Docker
 
 Open **two terminals** at the repository root:
 

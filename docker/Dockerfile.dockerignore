@@ -1,0 +1,16 @@
+# Send only the needed files to Docker. The raw datasets alone are more than 2 GB.
+*
+!backend
+!data_processing
+!docker
+!frontend
+!models/multi
+!models/fedlgbm
+!results
+!dataset/processed
+!dataset/raw/WUSTL_EHMS_2020
+**/node_modules
+**/__pycache__
+frontend/dist
+frontend/.env.local
+results/cache

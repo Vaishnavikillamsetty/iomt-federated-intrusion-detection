@@ -172,6 +172,7 @@ describe("API Client Validation", () => {
   it("enforces safe HTTP(S) schemes in resolveSafeApiBaseUrl and clamps replay query limits", async () => {
     expect(resolveSafeApiBaseUrl("javascript:alert(1)")).toBe(DEFAULT_API_BASE_URL);
     expect(resolveSafeApiBaseUrl("ftp://example.com")).toBe(DEFAULT_API_BASE_URL);
+    expect(resolveSafeApiBaseUrl("same-origin")).toBe(`${window.location.origin}/api`);
     expect(resolveSafeApiBaseUrl("https://soc.hospital.local/")).toBe("https://soc.hospital.local");
 
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({

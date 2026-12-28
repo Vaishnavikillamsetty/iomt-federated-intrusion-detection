@@ -1,0 +1,18 @@
+# PURPOSE: Tells Render (render.com, free plan) how to put the project online from the main branch.
+# HOW:     Render reads this file, asks for the team password, builds the image and gives a web link.
+services:
+  - type: web
+    name: iomt-intrusion-detection
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: IOMT_ENV # production switches the demo accounts off
+        value: production
+      - key: IOMT_JWT_SECRET # Render makes a random key that signs the logins
+        generateValue: true
+      - key: IOMT_TEAM_PASSWORD # Render asks for it: at least 10 characters, share it only with the team
+        sync: false
