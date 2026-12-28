@@ -2,7 +2,13 @@ export type DatasetId = "wustl_ehms" | "ecu_ioht" | "ciciomt2024";
 export type TaskType = "binary" | "multiclass";
 export type ModelId = string;
 export type InputMode = "raw_wustl" | "raw_dataset" | "prescaled_processed";
-export type SourceDataset = "wustl_raw_test" | "wustl_processed_test" | "wustl_raw";
+export type SourceDataset =
+  | "all_datasets_test"
+  | "wustl_raw_test"
+  | "wustl_processed_test"
+  | "wustl_raw"
+  | "ecu_ioht_raw_test"
+  | "ciciomt2024_raw_test";
 export type ReplayState = "stopped" | "running" | "stopping" | "completed" | "error";
 export type UserRole = "admin" | "analyst" | "viewer";
 
@@ -89,152 +95,6 @@ export interface ComparisonEntry {
   communication_kb: number;
 }
 
-export interface ComparativeExperimentEntry {
-  accuracy: number;
-  precision: number;
-  recall: number;
-  f1_score: number;
-  roc_auc: number;
-  fpr: number;
-  fnr: number;
-  false_positives: number;
-  false_negatives: number;
-  training_time_sec: number;
-  num_features: number;
-}
-
-export interface StatSummaryEntry {
-  n: number;
-  mean: number;
-  sample_std_ddof1: number;
-  ci_95_lower: number;
-  ci_95_upper: number;
-  min: number;
-  max: number;
-}
-
-export interface MetricsOverviewResponse {
-  success: boolean;
-  source_files: Record<string, string>;
-  baseline_evaluation: {
-    model_name: string;
-    test_samples: number;
-    accuracy: number;
-    precision: number;
-    recall: number;
-    f1_score: number;
-    macro_f1: number;
-    roc_auc: number;
-    pr_auc: number;
-    false_positive_rate: number;
-    false_negative_rate: number;
-    latency_ms_per_sample: number;
-    confusion_matrix: {
-      true_negative: number;
-      false_positive: number;
-      false_negative: number;
-      true_positive: number;
-    };
-    top_10_features: Array<{ feature: string; importance_gain: number }>;
-    classification_report?: Record<
-      string,
-      { precision?: number; recall?: number; "f1-score"?: number; support?: number }
-    >;
-  };
-  federated_evaluation: {
-    comparison: Record<string, ComparisonEntry>;
-    iid_full_results?: {
-      confusion_matrix?: {
-        true_negative: number;
-        false_positive: number;
-        false_negative: number;
-        true_positive: number;
-      };
-      per_client_metrics?: Record<
-        string,
-        {
-          client_id: number;
-          accuracy: number;
-          precision: number;
-          recall: number;
-          f1_score: number;
-          roc_auc: number;
-        }
-      >;
-    };
-    non_iid_full_results?: {
-      confusion_matrix?: {
-        true_negative: number;
-        false_positive: number;
-        false_negative: number;
-        true_positive: number;
-      };
-      per_client_metrics?: Record<
-        string,
-        {
-          client_id: number;
-          accuracy: number;
-          precision: number;
-          recall: number;
-          f1_score: number;
-          roc_auc: number;
-        }
-      >;
-    };
-  };
-  comparative_experiments: Record<string, ComparativeExperimentEntry>;
-  privacy_feasibility_stage1b: {
-    stage: string;
-    status: string;
-    experiment_scope: {
-      partition_type: string;
-      client_id: number;
-      nominal_epsilon: number;
-      delta: number;
-      clipping_threshold: number;
-      seeds: number[];
-      test_samples: number;
-    };
-    source_client_metrics_reference: Record<string, number>;
-    statistical_summary: Record<string, StatSummaryEntry>;
-    scientific_disclaimer: string;
-  };
-  privacy_option_c_summary: {
-    phase: string;
-    status: string;
-    authorized_tiers: string[];
-    tier3_sweep_executed: boolean;
-    discontinuation_rationale: string;
-    scientific_disclaimer: string;
-  };
-  scientific_disclaimers: string[];
-}
-
-export interface EfficiencyStatEntry {
-  mean: number;
-  std: number;
-  values?: number[];
-}
-
-export interface EfficiencyModelEntry {
-  model: string;
-  num_seeds: number;
-  seeds: number[];
-  native_model_size_kb?: EfficiencyStatEntry | null;
-  metrics: Record<string, EfficiencyStatEntry>;
-}
-
-export interface MetricsEfficiencyResponse {
-  success: boolean;
-  source_file: string;
-  benchmark_name: string;
-  dataset: string;
-  split_protocol: Record<string, unknown>;
-  measurement_methodology: Record<string, unknown>;
-  models: EfficiencyModelEntry[];
-  honesty_observations: string[];
-}
-
 export interface MultiClassMethodMetrics {
   accuracy: number;
   macro_precision: number;
@@ -308,105 +168,6 @@ export interface MultiDatasetMetricsResponse {
   honesty_notes: string[];
 }
 
-export interface PrivacySweepEntry {
-  epsilon_label: string;
-  target_epsilon: number | string;
-  achieved_epsilon: number | string;
-  delta: number | null;
-  noise_multiplier: number;
-  sigma_total: number;
-  communication_kb: number;
-  num_seeds: number;
-  seeds: number[];
-  max_lgb_export_diff: number;
-  metrics: Record<string, EfficiencyStatEntry>;
-  utility_cost_vs_dp_inf: {
-    accuracy_drop: number;
-    attack_f1_drop: number;
-    roc_auc_drop: number;
-  };
-  utility_cost_vs_soft_voting_non_private: {
-    accuracy_drop: number;
-    attack_f1_drop: number;
-    roc_auc_drop: number;
-  };
-}
-
-export interface PrivacyPartitionSweep {
-  label: string;
-  non_private_soft_voting_baseline: {
-    label: string;
-    epsilon: string;
-    accuracy: number;
-    attack_f1: number;
-    roc_auc: number;
-    pr_auc?: number | null;
-    communication_kb: number;
-  };
-  epsilon_sweep: PrivacySweepEntry[];
-}
-
-export interface PrivacySweepResponse {
-  success: boolean;
-  source_file: string;
-  benchmark_name: string;
-  dataset: string;
-  privacy_mechanism: Record<string, unknown>;
-  partitions: Record<string, PrivacyPartitionSweep>;
-  deprecated_posthoc_comparison?: {
-    method: string;
-    accuracy_mean: number | null;
-    attack_f1_mean: number | null;
-    roc_auc_mean: number | null;
-    note?: string;
-  } | null;
-  limitations_and_gaps_ref: string;
-  honesty_notes: string[];
-}
-
-export interface EdgeProfileModelEntry {
-  model_id: string;
-  display_name: string;
-  privacy_tag: string;
-  artifact_paths: string[];
-  model_size_kb: number;
-  load_time_ms: number;
-  model_only_memory_mb: number;
-  model_load_rss_delta_mb: number;
-  inference_tracemalloc_peak_mb: number;
-  peak_rss_mb: number;
-  memory_budget_mb: number;
-  within_512mb_budget: boolean;
-  budget_headroom_mb: number;
-  single_record_p50_ms: number;
-  single_record_p95_ms: number;
-  single_record_p99_ms: number;
-  batch500_p50_ms: number;
-  batch500_p95_ms: number;
-  throughput_records_per_sec: number;
-  cpu_affinity_applied: boolean;
-  pinned_cpu_cores: number[];
-}
-
-export interface EdgeProfileResponse {
-  success: boolean;
-  source_file: string;
-  benchmark_name: string;
-  dataset: string;
-  execution_environment: {
-    profiling_method: string;
-    host_os?: string;
-    python_version?: string;
-    docker_detected?: boolean;
-    cgroup_memory_limit_mb?: number | null;
-    cpu_constraint?: string;
-    memory_budget_mb?: number;
-    reproducible_docker_command?: string;
-    honesty_note?: string;
-  };
-  models: EdgeProfileModelEntry[];
-}
-
 export interface SinglePredictionRequest {
   model_id: ModelId;
   input_mode: InputMode;
@@ -470,6 +231,12 @@ export interface EvaluationSummary {
   false_negative: number;
 }
 
+export interface DatasetReplayCounts extends EvaluationSummary {
+  processed_count: number;
+  normal_count: number;
+  attack_alert_count: number;
+}
+
 export interface ReplayStatusResponse {
   success: boolean;
   status: ReplayState;
@@ -496,6 +263,7 @@ export interface ReplayStatusResponse {
   timestamp_source: string;
   simulation_note: string;
   evaluation_summary: EvaluationSummary | null;
+  per_dataset: Partial<Record<DatasetId, DatasetReplayCounts>>;
 }
 
 export interface PredictionEventItem {
@@ -506,6 +274,7 @@ export interface PredictionEventItem {
   timestamp_source: string;
   timestamp_scope: string;
   model_id: string;
+  dataset_id: DatasetId;
   prediction: "Normal" | "Attack";
   predicted_label: 0 | 1;
   attack_probability: number;
@@ -533,6 +302,7 @@ export interface AlertItem {
   timestamp_source: string;
   timestamp_scope: string;
   model_id: string;
+  dataset_id: DatasetId;
   prediction: "Attack";
   attack_probability: number;
   severity: "high" | "medium";
@@ -591,5 +361,70 @@ export interface FederatedLightGBMResponse {
     runs: FederatedRunSummary[];
     [key: string]: unknown;
   } | null;
+  grouped_split?: { summary: Record<string, GroupedSplitSummary> } | null;
   edge_efficiency: Record<string, unknown> | null;
+}
+
+/** WUSTL-EHMS-2020 scores when a whole attack burst is only in training or only in testing. */
+export interface GroupedSplitSummary {
+  attack_f1_mean: number;
+  attack_f1_min_fold: number;
+  attack_f1_max_fold: number;
+  spoofing_detection_mean: number;
+  data_alteration_detection_mean: number;
+}
+
+export type Partition = "iid" | "non_iid";
+
+export interface PrivacyPoint {
+  epsilon: string;
+  attack_f1: number;
+  macro_f1: number;
+}
+
+export interface EdgeMeasurement {
+  method: string;
+  model_size_kb: number;
+  latency_ms: number;
+  attack_f1: number;
+}
+
+export interface DashboardDataset {
+  dataset_id: DatasetId;
+  display_name: string;
+  num_features: number;
+  total_records: number;
+  attack_records: number;
+  train_records: number;
+  test_records: number;
+  detector: {
+    accuracy: number;
+    precision: number;
+    recall: number;
+    f1_score: number;
+    roc_auc: number;
+    fpr: number;
+    confusion_matrix: {
+      true_negative: number;
+      false_positive: number;
+      false_negative: number;
+      true_positive: number;
+    };
+    model_file_kb: number;
+  };
+  per_attack: Array<{ name: string; test_records: number; detection_rate: number }>;
+  attack_f1_by_method: { centralized: number; federated: number; federated_private: number };
+  privacy: Record<Partition, PrivacyPoint[]>;
+  edge: EdgeMeasurement[];
+}
+
+export interface DashboardResponse {
+  success: boolean;
+  headline_epsilon: string;
+  datasets: DashboardDataset[];
+  /** null means that the dataset does not contain this attack. */
+  attack_vectors: Array<{
+    attack: string;
+    results: Partial<Record<DatasetId, { test_records: number; detection_rate: number } | null>>;
+  }>;
 }

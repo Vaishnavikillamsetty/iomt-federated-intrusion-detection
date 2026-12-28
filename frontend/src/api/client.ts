@@ -3,16 +3,12 @@ import type {
   AuthModeResponse,
   BatchPredictionRequest,
   BatchPredictionResponse,
-  EdgeProfileResponse,
+  DashboardResponse,
   HealthResponse,
   InputMode,
   LoginRequest,
   LoginResponse,
-  MetricsEfficiencyResponse,
-  MetricsOverviewResponse,
-  ModelsListResponse,
   MultiDatasetMetricsResponse,
-  PrivacySweepResponse,
   FederatedLightGBMResponse,
   ReplayAlertsResponse,
   ReplayEventsResponse,
@@ -32,6 +28,9 @@ export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
   wustl_raw_test: "raw_wustl",
   wustl_processed_test: "prescaled_processed",
   wustl_raw: "raw_wustl",
+  ecu_ioht_raw_test: "raw_dataset",
+  ciciomt2024_raw_test: "raw_dataset",
+  all_datasets_test: "raw_dataset",
 };
 
 export function resolveSafeApiBaseUrl(configured?: string | null): string {
@@ -269,26 +268,14 @@ export const apiClient = {
   getAuthMe: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<AuthMeResponse>("/auth/me", { method: "GET", signal }, baseUrl, true),
 
-  getModels: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<ModelsListResponse>("/models", { method: "GET", signal }, baseUrl),
-
-  getMetricsOverview: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<MetricsOverviewResponse>("/metrics/overview", { method: "GET", signal }, baseUrl),
-
-  getMetricsEfficiency: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<MetricsEfficiencyResponse>("/metrics/efficiency", { method: "GET", signal }, baseUrl),
+  getDashboard: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<DashboardResponse>("/metrics/dashboard", { method: "GET", signal }, baseUrl),
 
   getMetricsDatasets: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<MultiDatasetMetricsResponse>("/metrics/datasets", { method: "GET", signal }, baseUrl),
 
-  getMetricsPrivacy: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<PrivacySweepResponse>("/metrics/privacy", { method: "GET", signal }, baseUrl),
-
   getMetricsFederated: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<FederatedLightGBMResponse>("/metrics/federated", { method: "GET", signal }, baseUrl),
-
-  getMetricsEdge: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<EdgeProfileResponse>("/metrics/edge", { method: "GET", signal }, baseUrl),
 
   getSystemMonitoring: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<SystemMonitoringResponse>("/monitoring/system", { method: "GET", signal }, baseUrl),

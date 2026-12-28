@@ -7,7 +7,8 @@ Edge-gateway efficiency benchmark: federated LightGBM + Flower vs. standard tree
 Question from the abstract: does the LightGBM + Flower integration lower memory overhead and
 execution latency compared to standard tree-based models in the same federated setting?
 
-Setting (WUSTL-EHMS-2020, binary, 3 IID clients, seed 42):
+Setting (binary, 3 IID clients, seed 42). WUSTL-EHMS-2020 is the default dataset;
+`--dataset ecu_ioht` and `--dataset ciciomt2024` run the same test on the other two:
 - FedLGBM (ours): the client side of `federated_learning/flower_app.py`, i.e. every round a
   client runs, with and without Differential Privacy. The server messages are recorded
   once and replayed so each client is measured on its own.
@@ -25,7 +26,8 @@ Measured per method:
 - global model on the gateway: model size, RAM to load it, 1-record and 500-record latency,
   Attack F1 / ROC-AUC on the held-out test set
 
-Output: results/federated_efficiency.json and results/federated_efficiency.csv
+Output: results/federated_efficiency.json and .csv for WUSTL-EHMS-2020, and
+        results/federated_efficiency_<dataset>.json and .csv for the other two datasets
 """
 
 from __future__ import annotations
@@ -54,7 +56,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 EDGE_MEMORY_BUDGET_MB = 512.0
-DATASET = "wustl_ehms"
+# The workers run as separate processes, so they read the dataset from this variable.
+DATASET = os.environ.get("IOMT_BENCHMARK_DATASET", "wustl_ehms")
 TASK = "binary"
 NUM_CLIENTS = 3
 SEED = 42
@@ -366,6 +369,7 @@ def run_benchmark() -> Dict[str, Any]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--dataset", choices=("wustl_ehms", "ecu_ioht", "ciciomt2024"), default="wustl_ehms")
     ap.add_argument("--worker", nargs="+")
     args = ap.parse_args()
     if args.worker:
@@ -381,6 +385,8 @@ def main() -> None:
 
     import platform
 
+    globals()["DATASET"] = args.dataset
+    os.environ["IOMT_BENCHMARK_DATASET"] = DATASET
     results = run_benchmark()
     payload = {
         "description": __doc__.strip().splitlines()[0],
@@ -393,7 +399,8 @@ def main() -> None:
         "methods": results,
     }
     out_dir = PROJECT_ROOT / "results"
-    (out_dir / "federated_efficiency.json").write_text(json.dumps(payload, indent=2))
+    file_name = "federated_efficiency" if DATASET == "wustl_ehms" else f"federated_efficiency_{DATASET}"
+    (out_dir / f"{file_name}.json").write_text(json.dumps(payload, indent=2))
     cols = [
         "client_train_memory_overhead_mb_mean",
         "client_peak_rss_mb_max",
@@ -407,12 +414,12 @@ def main() -> None:
         "roc_auc",
         "fits_512mb_edge_budget",
     ]
-    with open(out_dir / "federated_efficiency.csv", "w", newline="") as f:
+    with open(out_dir / f"{file_name}.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["method", *cols])
         for m, r in results.items():
             w.writerow([m, *[r[c] for c in cols]])
-    print(f"[bench] wrote {out_dir / 'federated_efficiency.json'}")
+    print(f"[bench] wrote {out_dir / file_name}.json")
 
 
 if __name__ == "__main__":

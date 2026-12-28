@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from backend.schemas.responses import (
+    DashboardResponse,
     EdgeProfileResponse,
     ErrorResponse,
     FederatedLightGBMMetricsResponse,
@@ -52,6 +53,18 @@ async def load_saved_metrics(request: Request, function_name: str) -> Dict[str, 
         return await run_in_threadpool(getattr(metrics_service, function_name))
     except FileNotFoundError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get(
+    "/metrics/dashboard",
+    response_model=DashboardResponse,
+    dependencies=EVERY_ROLE,
+    responses=possible_errors("Training results unavailable"),
+    summary="Facts and main-model scores of all three datasets for the overview page",
+)
+async def get_metrics_dashboard(request: Request):
+    """Returns the same facts, scores and measurements for WUSTL-EHMS-2020, ECU-IoHT and CICIoMT2024."""
+    return DashboardResponse(success=True, **await load_saved_metrics(request, "get_dashboard"))
 
 
 @router.get(

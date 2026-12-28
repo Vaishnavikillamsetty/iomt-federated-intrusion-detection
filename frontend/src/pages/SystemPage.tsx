@@ -1,254 +1,147 @@
-import { useCallback, useEffect, useState } from "react";
-import { Activity, Cpu, HardDrive, RefreshCw, Server } from "lucide-react";
+import { useEffect, useState } from "react";
+
 import { apiClient, ApiError } from "../api/client";
 import type { HealthResponse, SystemMonitoringResponse } from "../api/types";
-import { LineChart, type LinePoint } from "../components/charts/LineChart";
+import { MultiLineChart } from "../components/charts/MultiLineChart";
+import { DatasetTag } from "../components/DatasetTag";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { ScopeBanner } from "../components/ScopeBanner";
+import { PageIntro } from "../components/PageIntro";
+import { Panel } from "../components/Panel";
+import { DATASETS } from "../datasets";
+import { count, percent } from "../format";
 
-interface SystemPageProps {
-  health?: HealthResponse | null;
-  healthError?: string | null;
+const POLL_MS = 3000;
+const SAMPLES_SHOWN = 30;
+
+interface Sample {
+  time: string;
+  cpu: number;
+  memory: number;
 }
 
-const MAX_HISTORY_SAMPLES = 30;
+function uptimeText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return `${Math.floor(seconds)} s`;
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
 
-export function SystemPage({
-  health: propHealth = null,
-  healthError: propHealthError = null,
-}: SystemPageProps) {
-  const [sysData, setSysData] = useState<SystemMonitoringResponse | null>(null);
-  const [healthData, setHealthData] = useState<HealthResponse | null>(propHealth);
-  const [cpuHistory, setCpuHistory] = useState<LinePoint[]>([]);
-  const [ramHistory, setRamHistory] = useState<LinePoint[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(propHealthError);
+/** The older WUSTL models have no dataset name in their id. */
+function modelsOf(datasetId: string, loadedModels: string[]): string[] {
+  return loadedModels.filter((id) => (id.includes("__") ? id.startsWith(`${datasetId}__`) : datasetId === "wustl_ehms"));
+}
 
-  const appendSample = useCallback((sysRes: SystemMonitoringResponse) => {
-    const label = new Date().toLocaleTimeString([], {
-      hour12: false,
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-    setCpuHistory((prev) => [
-      ...prev.slice(-(MAX_HISTORY_SAMPLES - 1)),
-      { xLabel: label, yValue: sysRes.cpu_usage_percent },
-    ]);
-    setRamHistory((prev) => [
-      ...prev.slice(-(MAX_HISTORY_SAMPLES - 1)),
-      { xLabel: label, yValue: sysRes.ram_usage_percent },
-    ]);
+export function SystemPage({ health }: { health: HealthResponse | null }) {
+  const [system, setSystem] = useState<SystemMonitoringResponse | null>(null);
+  const [samples, setSamples] = useState<Sample[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer = 0;
+
+    const poll = async () => {
+      try {
+        const next = await apiClient.getSystemMonitoring(controller.signal);
+        if (controller.signal.aborted) return;
+        setSystem(next);
+        setError(null);
+        setSamples((previous) => [
+          ...previous.slice(1 - SAMPLES_SHOWN),
+          {
+            time: new Date().toLocaleTimeString([], { hour12: false }),
+            cpu: next.cpu_usage_percent / 100,
+            memory: next.ram_usage_percent / 100,
+          },
+        ]);
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
+        setError(err instanceof ApiError ? err.detailText : "The backend did not answer.");
+      }
+      timer = window.setTimeout(poll, POLL_MS);
+    };
+
+    void poll();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, []);
 
-  const loadSystem = useCallback(
-    (signal?: AbortSignal) => {
-      setLoading(true);
-      setError(null);
-      return Promise.all([
-        apiClient.getSystemMonitoring(signal),
-        apiClient.getHealth(signal),
-      ])
-        .then(([sysRes, healthRes]) => {
-          setSysData(sysRes);
-          setHealthData(healthRes);
-          appendSample(sysRes);
-        })
-        .catch((err: unknown) => {
-          if (signal?.aborted) return;
-          setError(err instanceof ApiError ? err.detailText : "Failed to fetch host metrics.");
-        })
-        .finally(() => {
-          if (!signal?.aborted) setLoading(false);
-        });
-    },
-    [appendSample]
-  );
-
-  // Initial fetch + live session polling of real measurements (never fabricated history)
-  useEffect(() => {
-    const initialController = new AbortController();
-    loadSystem(initialController.signal);
-
-    let pollCtrl: AbortController | null = null;
-    const timer = window.setInterval(() => {
-      if (pollCtrl) pollCtrl.abort();
-      pollCtrl = new AbortController();
-      apiClient
-        .getSystemMonitoring(pollCtrl.signal)
-        .then((sysRes) => {
-          setSysData(sysRes);
-          setError(null);
-          appendSample(sysRes);
-        })
-        .catch((err: unknown) => {
-          if (pollCtrl?.signal.aborted) return;
-          if (err instanceof DOMException && err.name === "AbortError") return;
-          setError(err instanceof ApiError ? err.detailText : "Failed to poll host telemetry.");
-        });
-    }, 3000);
-
-    return () => {
-      initialController.abort();
-      window.clearInterval(timer);
-      if (pollCtrl) pollCtrl.abort();
-    };
-  }, [loadSystem, appendSample]);
+  const loadedModels = health?.loaded_models ?? [];
 
   return (
     <>
-      <ScopeBanner
-        text={
-          sysData?.note ??
-          "Host / Application-Machine Telemetry (psutil): Measures the local machine running FastAPI, NOT physical IoMT medical devices or patient sensors."
-        }
-      />
+      <PageIntro title="The computer that runs the backend">
+        These numbers are measured on this computer. They are not from a medical device or a gateway.
+      </PageIntro>
 
-      {error && <ErrorBanner title="System Telemetry Error" message={error} />}
+      {error && <ErrorBanner title="System numbers could not be loaded" message={error} />}
 
-      <div className="btn-row">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={loading}
-          onClick={() => loadSystem()}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          {loading ? "Refreshing..." : "Refresh Host Telemetry"}
-        </button>
-        <span className="muted-text mono">
-          Collected real samples in session: {cpuHistory.length} / {MAX_HISTORY_SAMPLES}
-        </span>
-      </div>
-
-      <section className="card">
-        <div className="card-header-row">
-          <h2 className="section-title" style={{ margin: 0 }}>
-            <Server size={18} className="brand-accent" aria-hidden="true" />
-            Backend Health &amp; Loaded Models
-          </h2>
-          {healthData?.models_loaded ? (
-            <span className="badge badge-normal">
-              <Activity size={12} aria-hidden="true" />
-              {healthData.status}
-            </span>
-          ) : (
-            <span className="badge badge-warn">Unavailable</span>
-          )}
-        </div>
-        <div className="btn-row">
-          {(healthData?.loaded_models ?? []).length > 0 ? (
-            healthData!.loaded_models.map((mid) => (
-              <span key={mid} className="badge badge-info mono">
-                {mid}
-              </span>
-            ))
-          ) : (
-            <span className="muted-text">N/A</span>
-          )}
-        </div>
-      </section>
-
-      <div className="grid-kpi">
-        <div className="card">
-          <div className="card-header-row">
-            <p className="kpi-label">Host CPU Utilization</p>
-            <Cpu size={16} className="brand-accent" aria-hidden="true" />
-          </div>
-          <p className="kpi-value mono">
-            {sysData ? `${sysData.cpu_usage_percent.toFixed(1)}%` : "N/A"}
-          </p>
-          <p className="muted-text">Host OS CPU measurement</p>
-        </div>
-
-        <div className="card">
-          <div className="card-header-row">
-            <p className="kpi-label">Host RAM Utilization</p>
-            <HardDrive size={16} className="brand-accent" aria-hidden="true" />
-          </div>
-          <p className="kpi-value mono">
-            {sysData ? `${sysData.ram_usage_percent.toFixed(1)}%` : "N/A"}
-          </p>
-          <p className="muted-text">
-            {sysData
-              ? `${sysData.ram_used_mb.toFixed(0)} / ${sysData.ram_total_mb.toFixed(0)} MB`
-              : "N/A"}
-          </p>
-        </div>
-
-        <div className="card">
-          <div className="card-header-row">
-            <p className="kpi-label">Host RAM Available</p>
-            <HardDrive size={16} className="brand-accent" aria-hidden="true" />
-          </div>
-          <p className="kpi-value mono">
-            {sysData ? `${sysData.ram_available_mb.toFixed(0)} MB` : "N/A"}
-          </p>
-          <p className="muted-text">Free application-host memory</p>
-        </div>
-
-        <div className="card">
-          <div className="card-header-row">
-            <p className="kpi-label">Backend Uptime</p>
-            <Server size={16} className="brand-accent" aria-hidden="true" />
-          </div>
-          <p className="kpi-value mono">
-            {sysData ? `${sysData.backend_uptime_seconds.toFixed(1)} s` : "N/A"}
-          </p>
-          <p className="muted-text">Scope: {sysData?.measurement_scope ?? "N/A"}</p>
-        </div>
-      </div>
-
-      {/* Live-Collected Session Trend Line Charts (Real Measurements Only) */}
-      <div className="grid-2">
-        <LineChart
-          title="Host CPU Usage Trend (%)"
-          subtitle="Real psutil measurements collected while viewing this page (no invented history)"
-          points={cpuHistory}
-          color="#22d3ee"
-          unit="%"
-          minY={0}
-          maxY={100}
+      <div className="stat-row">
+        <Stat name="Processor in use" value={system ? percent(system.cpu_usage_percent / 100) : "N/A"} />
+        <Stat
+          name="Memory in use"
+          value={system ? percent(system.ram_usage_percent / 100) : "N/A"}
+          detail={
+            system &&
+            `${(system.ram_used_mb / 1024).toFixed(1)} of ${(system.ram_total_mb / 1024).toFixed(1)} GB`
+          }
         />
-        <LineChart
-          title="Host RAM Usage Trend (%)"
-          subtitle="Real psutil measurements collected while viewing this page (no invented history)"
-          points={ramHistory}
-          color="#f59e0b"
-          unit="%"
-          minY={0}
-          maxY={100}
-        />
+        <Stat name="Backend running for" value={system ? uptimeText(system.backend_uptime_seconds) : "N/A"} />
+        <Stat name="Models loaded" value={health ? count(loadedModels.length) : "N/A"} />
       </div>
 
-      <section className="card">
-        <h2 className="section-title">Deployment &amp; Security Scope</h2>
-        <ul style={{ margin: 0, paddingLeft: 18 }}>
-          <li>
-            <strong>Host Telemetry Disclaimer:</strong> CPU and memory metrics reflect the
-            application host running FastAPI, not physical IoMT medical hardware.
-          </li>
-          <li>
-            <strong>Implemented JWT &amp; RBAC Controls:</strong> All operational endpoints require
-            HS256 Bearer authentication (<span className="mono">/auth/login</span>,{" "}
-            <span className="mono">/auth/me</span>). System telemetry and replay control require{" "}
-            <span className="mono">admin</span>; prediction inference permits{" "}
-            <span className="mono">admin</span> and <span className="mono">analyst</span>;{" "}
-            <span className="mono">viewer</span> is strictly read-only.
-          </li>
-          <li>
-            <strong>CORS Notice:</strong> Browser origin restriction complements but never replaces
-            JWT authentication.
-          </li>
-          <li>
-            <strong>Production Launch Prerequisites:</strong> Enforce HTTPS/TLS termination with
-            HSTS, configure <span className="mono">IOMT_ENV=production</span> with a 32+ char{" "}
-            <span className="mono">IOMT_JWT_SECRET</span> and{" "}
-            <span className="mono">IOMT_USERS_JSON</span> (disabling demo auth), enforce per-IP
-            reverse-proxy rate limits, and verify SHA-256 model artifact digests.
-          </li>
-        </ul>
-      </section>
+      <Panel title="Processor and memory" description="Measured every 3 seconds while this page is open.">
+        {samples.length < 2 ? (
+          <p className="muted-text">The graph starts after two measurements.</p>
+        ) : (
+          <MultiLineChart
+            label="Processor and memory in use"
+            xLabels={samples.map((sample) => sample.time)}
+            series={[
+              { name: "Processor", color: "var(--data-wustl)", values: samples.map((sample) => sample.cpu) },
+              { name: "Memory", color: "var(--data-neutral)", values: samples.map((sample) => sample.memory) },
+            ]}
+          />
+        )}
+      </Panel>
+
+      <Panel
+        title="Loaded models"
+        description="Every dataset has models that answer Normal or Attack, and models that name the attack type."
+      >
+        <div className="three-columns">
+          {DATASETS.map(({ id }) => {
+            const models = modelsOf(id, loadedModels);
+            return (
+              <div key={id}>
+                <h4>
+                  <DatasetTag id={id} />
+                </h4>
+                <p className="muted-text">{models.length === 1 ? "1 model" : `${count(models.length)} models`}</p>
+                <details className="details-box">
+                  <summary>Show names</summary>
+                  <ul className="model-names mono">
+                    {models.map((model) => (
+                      <li key={model}>{model}</li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
     </>
+  );
+}
+
+function Stat({ name, value, detail }: { name: string; value: string; detail?: string | null }) {
+  return (
+    <div className="panel stat">
+      <span className="muted-text">{name}</span>
+      <strong>{value}</strong>
+      {detail && <span className="muted-text">{detail}</span>}
+    </div>
   );
 }

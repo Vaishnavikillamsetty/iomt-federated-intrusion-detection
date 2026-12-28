@@ -1,0 +1,481 @@
+{
+ "success": true,
+ "headline_epsilon": "10",
+ "datasets": [
+  {
+   "dataset_id": "wustl_ehms",
+   "display_name": "WUSTL-EHMS-2020",
+   "num_features": 31,
+   "total_records": 16318,
+   "attack_records": 2046,
+   "train_records": 13054,
+   "test_records": 3264,
+   "detector": {
+    "accuracy": 0.9261642156862745,
+    "precision": 0.9375,
+    "recall": 0.4400977995110024,
+    "f1_score": 0.5990016638935108,
+    "roc_auc": 0.8593356998188739,
+    "fpr": 0.004203152364273205,
+    "confusion_matrix": {
+     "true_negative": 2843,
+     "false_positive": 12,
+     "false_negative": 229,
+     "true_positive": 180
+    },
+    "model_file_kb": 44.2
+   },
+   "per_attack": [
+    {
+     "name": "Data Alteration",
+     "test_records": 184,
+     "detection_rate": 0.9782608695652174
+    },
+    {
+     "name": "Spoofing",
+     "test_records": 225,
+     "detection_rate": 0.0
+    }
+   ],
+   "attack_f1_by_method": {
+    "centralized": 0.8817204301075269,
+    "federated": 0.8454172366621067,
+    "federated_private": 0.5990016638935108
+   },
+   "privacy": {
+    "iid": [
+     {
+      "epsilon": "1",
+      "attack_f1": 0.20915032679738563,
+      "macro_f1": 0.5699291837437648
+     },
+     {
+      "epsilon": "5",
+      "attack_f1": 0.6057529610829103,
+      "macro_f1": 0.6491639433901882
+     },
+     {
+      "epsilon": "10",
+      "attack_f1": 0.5990016638935108,
+      "macro_f1": 0.6633281204132383
+     },
+     {
+      "epsilon": "inf",
+      "attack_f1": 0.8454172366621067,
+      "macro_f1": 0.897094655631241
+     }
+    ],
+    "non_iid": [
+     {
+      "epsilon": "1",
+      "attack_f1": 0.6056572379367721,
+      "macro_f1": 0.5599002317055316
+     },
+     {
+      "epsilon": "5",
+      "attack_f1": 0.6042003231017771,
+      "macro_f1": 0.662171039534444
+     },
+     {
+      "epsilon": "10",
+      "attack_f1": 0.6016806722689075,
+      "macro_f1": 0.6635409478242958
+     },
+     {
+      "epsilon": "inf",
+      "attack_f1": 0.8454172366621067,
+      "macro_f1": 0.9029577308367159
+     }
+    ]
+   },
+   "edge": [
+    {
+     "method": "FedLGBM (SecAgg+ + DP eps=10)",
+     "model_size_kb": 44.359375,
+     "latency_ms": 0.01925050000295414,
+     "attack_f1": 0.672077922077922
+    },
+    {
+     "method": "FedLGBM (SecAgg+, no DP)",
+     "model_size_kb": 128.478515625,
+     "latency_ms": 0.023826500001433715,
+     "attack_f1": 0.8524590163934426
+    },
+    {
+     "method": "Fed-XGBoost",
+     "model_size_kb": 1882.9833984375,
+     "latency_ms": 1.0333035000016366,
+     "attack_f1": 0.8179487179487179
+    },
+    {
+     "method": "Fed-RandomForest",
+     "model_size_kb": 40706.857421875,
+     "latency_ms": 20.152232500002754,
+     "attack_f1": 0.6666666666666666
+    },
+    {
+     "method": "Fed-ExtraTrees",
+     "model_size_kb": 119113.92578125,
+     "latency_ms": 21.653989999997236,
+     "attack_f1": 0.6858054226475279
+    },
+    {
+     "method": "Fed-DecisionTree",
+     "model_size_kb": 143.169921875,
+     "latency_ms": 0.22635250000035967,
+     "attack_f1": 0.75
+    }
+   ]
+  },
+  {
+   "dataset_id": "ecu_ioht",
+   "display_name": "ECU-IoHT",
+   "num_features": 14,
+   "total_records": 111207,
+   "attack_records": 87754,
+   "train_records": 91749,
+   "test_records": 19458,
+   "detector": {
+    "accuracy": 0.9978415047795252,
+    "precision": 1.0,
+    "recall": 0.9975025272046144,
+    "f1_score": 0.9987497023100739,
+    "roc_auc": 0.9989890956386721,
+    "fpr": 0.0,
+    "confusion_matrix": {
+     "true_negative": 2641,
+     "false_positive": 0,
+     "false_negative": 42,
+     "true_positive": 16775
+    },
+    "model_file_kb": 41.5
+   },
+   "per_attack": [
+    {
+     "name": "ARP Spoofing",
+     "test_records": 572,
+     "detection_rate": 1.0
+    },
+    {
+     "name": "DoS Attack",
+     "test_records": 68,
+     "detection_rate": 1.0
+    },
+    {
+     "name": "Nmap Port Scan",
+     "test_records": 1076,
+     "detection_rate": 1.0
+    },
+    {
+     "name": "Smurf Attack",
+     "test_records": 15101,
+     "detection_rate": 0.9972187272366069
+    }
+   ],
+   "attack_f1_by_method": {
+    "centralized": 0.9704821536774677,
+    "federated": 0.9704821536774677,
+    "federated_private": 0.9987497023100739
+   },
+   "privacy": {
+    "iid": [
+     {
+      "epsilon": "1",
+      "attack_f1": 0.9670963462813968,
+      "macro_f1": 0.881868010196888
+     },
+     {
+      "epsilon": "5",
+      "attack_f1": 0.9971152416356878,
+      "macro_f1": 0.9892835199821052
+     },
+     {
+      "epsilon": "10",
+      "attack_f1": 0.9987497023100739,
+      "macro_f1": 0.9924566236790658
+     },
+     {
+      "epsilon": "inf",
+      "attack_f1": 0.9704821536774677,
+      "macro_f1": 1.0
+     }
+    ],
+    "non_iid": [
+     {
+      "epsilon": "1",
+      "attack_f1": 0.9673048091338946,
+      "macro_f1": 0.7354393428736705
+     },
+     {
+      "epsilon": "5",
+      "attack_f1": 0.9967024152580137,
+      "macro_f1": 0.9924566236790658
+     },
+     {
+      "epsilon": "10",
+      "attack_f1": 0.9987497023100739,
+      "macro_f1": 0.9924566236790658
+     },
+     {
+      "epsilon": "inf",
+      "attack_f1": 0.9704821536774677,
+      "macro_f1": 1.0
+     }
+    ]
+   },
+   "edge": [
+    {
+     "method": "FedLGBM (SecAgg+ + DP eps=10)",
+     "model_size_kb": 38.736328125,
+     "latency_ms": 0.01799949998826378,
+     "attack_f1": 0.9987497023100739
+    },
+    {
+     "method": "FedLGBM (SecAgg+, no DP)",
+     "model_size_kb": 36.2822265625,
+     "latency_ms": 0.01825049997705719,
+     "attack_f1": 0.9704821536774677
+    },
+    {
+     "method": "Fed-XGBoost",
+     "model_size_kb": 929.6103515625,
+     "latency_ms": 0.4687185000022964,
+     "attack_f1": 0.9704821536774677
+    },
+    {
+     "method": "Fed-RandomForest",
+     "model_size_kb": 3348.9775390625,
+     "latency_ms": 16.91554499998915,
+     "attack_f1": 1.0
+    },
+    {
+     "method": "Fed-ExtraTrees",
+     "model_size_kb": 4858.5517578125,
+     "latency_ms": 17.679575499983002,
+     "attack_f1": 1.0
+    },
+    {
+     "method": "Fed-DecisionTree",
+     "model_size_kb": 9.5673828125,
+     "latency_ms": 0.10570750001193119,
+     "attack_f1": 0.9704821536774677
+    }
+   ]
+  },
+  {
+   "dataset_id": "ciciomt2024",
+   "display_name": "CICIoMT2024 (MQTT + WiFi)",
+   "num_features": 45,
+   "total_records": 8775013,
+   "attack_records": 8544674,
+   "train_records": 975408,
+   "test_records": 1614182,
+   "detector": {
+    "accuracy": 0.9967934223030612,
+    "precision": 0.9987754379126708,
+    "recall": 0.9979404722261865,
+    "f1_score": 0.9983577804908383,
+    "roc_auc": 0.9996382725604871,
+    "fpr": 0.05129364214109076,
+    "confusion_matrix": {
+     "true_negative": 35678,
+     "false_positive": 1929,
+     "false_negative": 3247,
+     "true_positive": 1573328
+    },
+    "model_file_kb": 44.8
+   },
+   "per_attack": [
+    {
+     "name": "ARP_Spoofing",
+     "test_records": 1744,
+     "detection_rate": 0.7505733944954128
+    },
+    {
+     "name": "MQTT-DDoS-Connect_Flood",
+     "test_records": 41916,
+     "detection_rate": 1.0
+    },
+    {
+     "name": "MQTT-DDoS-Publish_Flood",
+     "test_records": 8416,
+     "detection_rate": 0.9994058935361216
+    },
+    {
+     "name": "MQTT-DoS-Connect_Flood",
+     "test_records": 3131,
+     "detection_rate": 1.0
+    },
+    {
+     "name": "MQTT-DoS-Publish_Flood",
+     "test_records": 8505,
+     "detection_rate": 0.9997648442092887
+    },
+    {
+     "name": "MQTT-Malformed_Data",
+     "test_records": 1747,
+     "detection_rate": 0.5724098454493417
+    },
+    {
+     "name": "Recon-OS_Scan",
+     "test_records": 3834,
+     "detection_rate": 0.872717788210746
+    },
+    {
+     "name": "Recon-Ping_Sweep",
+     "test_records": 186,
+     "detection_rate": 0.5806451612903226
+    },
+    {
+     "name": "Recon-Port_Scan",
+     "test_records": 22622,
+     "detection_rate": 0.9873132349040756
+    },
+    {
+     "name": "Recon-VulScan",
+     "test_records": 1034,
+     "detection_rate": 0.45938104448742745
+    },
+    {
+     "name": "TCP_IP-DDoS-ICMP",
+     "test_records": 349699,
+     "detection_rate": 0.9997712318308031
+    },
+    {
+     "name": "TCP_IP-DDoS-SYN",
+     "test_records": 172397,
+     "detection_rate": 0.9986484683608183
+    },
+    {
+     "name": "TCP_IP-DDoS-TCP",
+     "test_records": 182598,
+     "detection_rate": 0.9993756777182664
+    },
+    {
+     "name": "TCP_IP-DDoS-UDP",
+     "test_records": 362070,
+     "detection_rate": 0.9999530477531969
+    },
+    {
+     "name": "TCP_IP-DoS-ICMP",
+     "test_records": 98432,
+     "detection_rate": 0.9979986183355006
+    },
+    {
+     "name": "TCP_IP-DoS-SYN",
+     "test_records": 98595,
+     "detection_rate": 0.9999898574978447
+    },
+    {
+     "name": "TCP_IP-DoS-TCP",
+     "test_records": 82096,
+     "detection_rate": 1.0
+    },
+    {
+     "name": "TCP_IP-DoS-UDP",
+     "test_records": 137553,
+     "detection_rate": 0.9999709202998117
+    }
+   ],
+   "attack_f1_by_method": {
+    "centralized": 0.9994331704107976,
+    "federated": 0.9985419879878071,
+    "federated_private": 0.9983577804908383
+   },
+   "privacy": {
+    "iid": [
+     {
+      "epsilon": "1",
+      "attack_f1": 0.9976719940439576,
+      "macro_f1": 0.6437272344938882
+     },
+     {
+      "epsilon": "5",
+      "attack_f1": 0.9983118695679757,
+      "macro_f1": 0.7796902645618117
+     },
+     {
+      "epsilon": "10",
+      "attack_f1": 0.9983577804908383,
+      "macro_f1": 0.7922312389735064
+     },
+     {
+      "epsilon": "inf",
+      "attack_f1": 0.9985419879878071,
+      "macro_f1": 0.8576923229768157
+     }
+    ],
+    "non_iid": [
+     {
+      "epsilon": "1",
+      "attack_f1": 0.9983270891319169,
+      "macro_f1": 0.6567899554271762
+     },
+     {
+      "epsilon": "5",
+      "attack_f1": 0.9984904573298798,
+      "macro_f1": 0.7579653480311748
+     },
+     {
+      "epsilon": "10",
+      "attack_f1": 0.9978455525959427,
+      "macro_f1": 0.8022649732597136
+     },
+     {
+      "epsilon": "inf",
+      "attack_f1": 0.9984676306793399,
+      "macro_f1": 0.8469883652828056
+     }
+    ]
+   },
+   "edge": []
+  }
+ ],
+ "attack_vectors": [
+  {
+   "attack": "DDoS",
+   "results": {
+    "wustl_ehms": null,
+    "ecu_ioht": {
+     "test_records": 15169,
+     "detection_rate": 0.9972311952007383
+    },
+    "ciciomt2024": {
+     "test_records": 1545408,
+     "detection_rate": 0.9995774578622604
+    }
+   }
+  },
+  {
+   "attack": "Data Injection",
+   "results": {
+    "wustl_ehms": {
+     "test_records": 184,
+     "detection_rate": 0.9782608695652174
+    },
+    "ecu_ioht": null,
+    "ciciomt2024": {
+     "test_records": 1747,
+     "detection_rate": 0.5724098454493417
+    }
+   }
+  },
+  {
+   "attack": "Man-in-the-Middle (MitM)",
+   "results": {
+    "wustl_ehms": {
+     "test_records": 225,
+     "detection_rate": 0.0
+    },
+    "ecu_ioht": {
+     "test_records": 572,
+     "detection_rate": 1.0
+    },
+    "ciciomt2024": {
+     "test_records": 1744,
+     "detection_rate": 0.7505733944954128
+    }
+   }
+  }
+ ]
+}

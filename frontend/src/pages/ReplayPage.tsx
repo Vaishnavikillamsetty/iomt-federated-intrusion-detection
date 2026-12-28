@@ -1,714 +1,308 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Lock, Play, RefreshCw, Square } from "lucide-react";
-import {
-  apiClient,
-  ApiError,
-  SOURCE_INPUT_MODE_MAP,
-  validateReplayStartInput,
-} from "../api/client";
-import type {
-  AlertItem,
-  ModelId,
-  PredictionEventItem,
-  ReplayStatusResponse,
-  SourceDataset,
-} from "../api/types";
-import { DonutChart } from "../components/charts/DonutChart";
-import { LineChart } from "../components/charts/LineChart";
-import { ErrorBanner } from "../components/ErrorBanner";
-import { MetricComparisonChart } from "../components/MetricComparisonChart";
-import { ScopeBanner } from "../components/ScopeBanner";
-import { useAuth } from "../context/AuthContext";
+import { useState } from "react";
+import { Play, Square } from "lucide-react";
 
-const STATUS_BADGE_MAP: Record<string, string> = {
-  stopped: "badge-neutral",
-  running: "badge-info",
-  stopping: "badge-warn",
-  completed: "badge-normal",
-  error: "badge-attack",
+import { SOURCE_INPUT_MODE_MAP } from "../api/client";
+import type { DatasetId, DatasetReplayCounts, PredictionEventItem, ReplayState, SourceDataset } from "../api/types";
+import { Legend } from "../components/charts/ColumnChart";
+import { ProbabilityTimeline } from "../components/charts/ProbabilityTimeline";
+import { DatasetTag } from "../components/DatasetTag";
+import { ErrorBanner } from "../components/ErrorBanner";
+import { PageIntro } from "../components/PageIntro";
+import { Panel } from "../components/Panel";
+import { Segmented } from "../components/Segmented";
+import { useAuth } from "../context/AuthContext";
+import { DATASETS, type DatasetInfo } from "../datasets";
+import { count, percent } from "../format";
+import { useReplay } from "../hooks/useReplay";
+
+type Choice = "all_datasets" | DatasetId;
+
+const SOURCES: Record<Choice, SourceDataset> = {
+  all_datasets: "all_datasets_test",
+  wustl_ehms: "wustl_raw_test",
+  ecu_ioht: "ecu_ioht_raw_test",
+  ciciomt2024: "ciciomt2024_raw_test",
+};
+
+const SPEEDS = {
+  slow: { label: "Slow", batch_size: 5, interval_ms: 600 },
+  normal: { label: "Normal", batch_size: 20, interval_ms: 300 },
+  fast: { label: "Fast", batch_size: 40, interval_ms: 50 },
+} as const;
+
+const STATUS_TEXT: Record<ReplayState, string> = {
+  stopped: "Stopped",
+  running: "Running",
+  stopping: "Stopping",
+  completed: "Finished",
+  error: "Stopped by an error",
 };
 
 export function ReplayPage() {
   const { role } = useAuth();
+  const { status, events, error, busy, active, start, stop } = useReplay();
+  const [choice, setChoice] = useState<Choice>("all_datasets");
+  const [model, setModel] = useState("fedlgbm_secagg_dp");
+  const [speed, setSpeed] = useState<keyof typeof SPEEDS>("normal");
+  const [limit, setLimit] = useState("600");
+
   const isAdmin = role === "admin";
-  const isViewer = role === "viewer";
-  const isAnalyst = role === "analyst";
+  const locked = !isAdmin || active || busy;
+  const played = Object.keys(status?.per_dataset ?? {});
+  const shownDatasets = DATASETS.filter((dataset) => played.length === 0 || played.includes(dataset.id));
+  const progress = status?.max_records ? Math.min(1, status.processed_count / status.max_records) : null;
 
-  const [modelId, setModelId] = useState<ModelId>("wustl_ehms__fedlgbm_secagg_dp");
-  const [sourceDataset, setSourceDataset] = useState<SourceDataset>("wustl_raw_test");
-  const [batchSize, setBatchSize] = useState<string>("25");
-  const [intervalMs, setIntervalMs] = useState<string>("200");
-  const [maxRecords, setMaxRecords] = useState<string>("200");
-
-  const [statusData, setStatusData] = useState<ReplayStatusResponse | null>(null);
-  const [events, setEvents] = useState<PredictionEventItem[]>([]);
-  const [alerts, setAlerts] = useState<AlertItem[]>([]);
-  const [loadingInitial, setLoadingInitial] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const [alertSeverityFilter, setAlertSeverityFilter] = useState<"all" | "high" | "medium">("all");
-  const [alertSearch, setAlertSearch] = useState("");
-  const [eventClassFilter, setEventClassFilter] = useState<"all" | "Attack" | "Normal">("all");
-  const [eventSearch, setEventSearch] = useState("");
-
-  const prevActiveRef = useRef<boolean>(false);
-  const pollControllerRef = useRef<AbortController | null>(null);
-
-  const fetchSnapshot = useCallback(async (signal?: AbortSignal) => {
-    const [st, ev, al] = await Promise.all([
-      apiClient.getReplayStatus(signal),
-      apiClient.getReplayEvents(200, signal),
-      apiClient.getReplayAlerts(200, signal),
-    ]);
-    setStatusData(st);
-    setEvents(ev.events);
-    setAlerts(al.alerts);
-    return st;
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingInitial(true);
-    fetchSnapshot(controller.signal)
-      .then((st) => {
-        prevActiveRef.current = st.status === "running" || st.status === "stopping";
-      })
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(err instanceof ApiError ? err.detailText : "Failed to load replay status.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingInitial(false);
-      });
-
-    return () => controller.abort();
-  }, [fetchSnapshot]);
-
-  const currentStatus = statusData?.status;
-  useEffect(() => {
-    const isActive = currentStatus === "running" || currentStatus === "stopping";
-    if (!isActive) {
-      if (prevActiveRef.current) {
-        prevActiveRef.current = false;
-        const finalController = new AbortController();
-        fetchSnapshot(finalController.signal).catch(() => {});
-        return () => finalController.abort();
-      }
-      return;
-    }
-
-    prevActiveRef.current = true;
-    const timer = window.setInterval(() => {
-      if (pollControllerRef.current) {
-        pollControllerRef.current.abort();
-      }
-      const ctrl = new AbortController();
-      pollControllerRef.current = ctrl;
-      fetchSnapshot(ctrl.signal).catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setError(err instanceof ApiError ? err.detailText : "Replay polling error.");
-      });
-    }, 350);
-
-    return () => {
-      window.clearInterval(timer);
-      if (pollControllerRef.current) {
-        pollControllerRef.current.abort();
-        pollControllerRef.current = null;
-      }
-    };
-  }, [currentStatus, fetchSnapshot]);
-
-  const handleStart = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAdmin) return;
-    setError(null);
-
-    const parsedBatch = batchSize.trim() === "" ? NaN : Number(batchSize.trim());
-    const parsedInterval = intervalMs.trim() === "" ? NaN : Number(intervalMs.trim());
-    const parsedMax = maxRecords.trim() === "" ? null : Number(maxRecords.trim());
-    const payload = {
-      model_id: modelId,
-      source_dataset: sourceDataset,
-      input_mode: SOURCE_INPUT_MODE_MAP[sourceDataset],
-      batch_size: parsedBatch,
-      interval_ms: parsedInterval,
-      max_records: parsedMax,
-    };
-
-    const clientErr = validateReplayStartInput(payload);
-    if (clientErr) {
-      setError(clientErr);
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      const st = await apiClient.startReplay(payload);
-      setStatusData(st);
-      await fetchSnapshot();
-    } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.detailText : "Failed to start replay.");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleStop = async () => {
-    if (!isAdmin) return;
-    setError(null);
-    setActionLoading(true);
-    try {
-      const st = await apiClient.stopReplay();
-      setStatusData(st);
-      await fetchSnapshot();
-    } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.detailText : "Failed to stop replay.");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const filteredAlerts = useMemo(() => {
-    const q = alertSearch.trim().toLowerCase();
-    return alerts.filter((a) => {
-      if (alertSeverityFilter !== "all" && a.severity !== alertSeverityFilter) return false;
-      if (!q) return true;
-      return (
-        a.alert_id.toLowerCase().includes(q) ||
-        a.batch_id.toLowerCase().includes(q) ||
-        String(a.record_index).includes(q)
-      );
+  const handleStart = (event: React.FormEvent) => {
+    event.preventDefault();
+    const source = SOURCES[choice];
+    void start({
+      model_id: `${choice}__${model}`,
+      source_dataset: source,
+      input_mode: SOURCE_INPUT_MODE_MAP[source],
+      batch_size: SPEEDS[speed].batch_size,
+      interval_ms: SPEEDS[speed].interval_ms,
+      max_records: limit === "all" ? null : Number(limit),
     });
-  }, [alerts, alertSeverityFilter, alertSearch]);
-
-  const filteredEvents = useMemo(() => {
-    const q = eventSearch.trim().toLowerCase();
-    return events.filter((ev) => {
-      if (eventClassFilter !== "all" && ev.prediction !== eventClassFilter) return false;
-      if (!q) return true;
-      return (
-        ev.event_id.toLowerCase().includes(q) ||
-        ev.batch_id.toLowerCase().includes(q) ||
-        String(ev.record_index).includes(q)
-      );
-    });
-  }, [events, eventClassFilter, eventSearch]);
-
-  const isRunningOrStopping =
-    statusData?.status === "running" || statusData?.status === "stopping";
-
-  const controlsLocked = !isAdmin || isRunningOrStopping || actionLoading;
-
-  const predictedSlices =
-    statusData && statusData.normal_count + statusData.attack_alert_count > 0
-      ? [
-          { label: "Predicted Normal", value: statusData.normal_count, color: "#22c55e" },
-          { label: "Predicted Attack", value: statusData.attack_alert_count, color: "#ef4444" },
-        ]
-      : [];
-
-  const highSeverityCount =
-    typeof statusData?.severity_breakdown?.high === "number"
-      ? statusData.severity_breakdown.high
-      : alerts.filter((a) => a.severity === "high").length;
-  const medSeverityCount =
-    typeof statusData?.severity_breakdown?.medium === "number"
-      ? statusData.severity_breakdown.medium
-      : alerts.filter((a) => a.severity === "medium").length;
-  const totalSeverityCount = highSeverityCount + medSeverityCount;
-  const maxSev = Math.max(1, highSeverityCount, medSeverityCount);
-  const severityItems =
-    totalSeverityCount > 0
-      ? [
-          {
-            label: "High Severity (>=0.85)",
-            value: highSeverityCount,
-            displayValue: String(highSeverityCount),
-            color: "#ef4444",
-          },
-          {
-            label: "Medium Severity (<0.85)",
-            value: medSeverityCount,
-            displayValue: String(medSeverityCount),
-            color: "#f59e0b",
-          },
-        ]
-      : [];
-
-  const timelinePoints = [...events]
-    .reverse()
-    .map((ev) => ({
-      xLabel: `#${ev.record_index}`,
-      yValue: ev.attack_probability * 100,
-    }));
+  };
 
   return (
     <>
-      <ScopeBanner
-        text={
-          statusData?.simulation_note ??
-          "Simulated replay of recorded WUSTL-EHMS-2020 CSV traffic, NOT live medical-device network capture. Timestamps use the replay application clock."
-        }
-      />
+      <PageIntro title="Recorded traffic, checked as it arrives">
+        The page plays test records that the models never saw. The three datasets take turns, and each one is checked
+        by its own model. This is recorded traffic, not a live hospital network.
+      </PageIntro>
 
-      {error && <ErrorBanner title="Replay Error" message={error} />}
+      {error && <ErrorBanner title="Replay" message={error} />}
+      {status?.last_error && <ErrorBanner title="Some records could not be checked" message={status.last_error} />}
 
-      {statusData?.termination_pending && (
-        <div className="banner banner-warn" role="status" aria-live="polite">
-          <span>
-            Stop requested: worker termination is pending while the active batch completes.
-          </span>
-        </div>
-      )}
-
-      {/* Horizontal Enterprise Replay Toolbar */}
-      <section className="card">
-        <div className="card-header-row">
-          <h2 className="section-title" style={{ margin: 0 }}>
-            Recorded Traffic Replay Toolbar
-          </h2>
-          <div className="btn-row">
-            {isViewer && (
-              <span className="badge badge-neutral">
-                <Lock size={11} aria-hidden="true" />
-                Read-Only Auditor Mode
-              </span>
-            )}
-            <span
-              className={`badge ${STATUS_BADGE_MAP[statusData?.status ?? "stopped"] ?? "badge-neutral"}`}
-              aria-live="polite"
-            >
-              Status: {statusData?.status ?? (loadingInitial ? "loading" : "N/A")}
-            </span>
+      <section className="panel" aria-label="Replay controls">
+        <form className="replay-controls" onSubmit={handleStart}>
+          <div>
+            <span className="control-label">Traffic</span>
+            <Segmented
+              label="Traffic"
+              value={choice}
+              onChange={setChoice}
+              disabled={locked}
+              options={[
+                { value: "all_datasets", label: "All three datasets" },
+                ...DATASETS.map(({ id }) => ({ value: id as Choice, label: <DatasetTag id={id} /> })),
+              ]}
+            />
           </div>
-        </div>
-
-        <form onSubmit={handleStart}>
-          <div className="toolbar-row">
-            <div className="field">
-              <label htmlFor="replay-model">Authoritative Model</label>
-              <select
-                id="replay-model"
-                value={modelId}
-                disabled={controlsLocked}
-                onChange={(e) => {
-                  const next = e.target.value as ModelId;
-                  setModelId(next);
-                  // Federated LightGBM models read raw feature values, so replay the raw test rows.
-                  if (next.includes("fedlgbm") && sourceDataset === "wustl_processed_test") {
-                    setSourceDataset("wustl_raw_test");
-                  }
-                }}
-              >
-                <option value="wustl_ehms__fedlgbm_secagg_dp">wustl_ehms__fedlgbm_secagg_dp (Flower + SecAgg+ + DP)</option>
-                <option value="wustl_ehms__fedlgbm_secagg">wustl_ehms__fedlgbm_secagg (Flower + SecAgg+)</option>
-                <option value="centralized_baseline">centralized_baseline</option>
-                <option value="federated_iid">federated_iid</option>
-                <option value="federated_non_iid">federated_non_iid</option>
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="replay-source">Recorded Dataset</label>
-              <select
-                id="replay-source"
-                value={sourceDataset}
-                disabled={controlsLocked}
-                onChange={(e) => setSourceDataset(e.target.value as SourceDataset)}
-              >
-                <option value="wustl_raw_test">wustl_raw_test (3,264 unseen test records)</option>
-                <option value="wustl_processed_test" disabled={modelId.includes("fedlgbm")}>
-                  wustl_processed_test (same records, prescaled)
-                </option>
-                <option value="wustl_raw">wustl_raw (full capture, includes training records)</option>
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="replay-batch">Batch (1–100)</label>
-              <input
-                id="replay-batch"
-                type="number"
-                min={1}
-                max={100}
-                value={batchSize}
-                disabled={controlsLocked}
-                onChange={(e) => setBatchSize(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="replay-interval">Interval ms (0–10000)</label>
-              <input
-                id="replay-interval"
-                type="number"
-                min={0}
-                max={10000}
-                value={intervalMs}
-                disabled={controlsLocked}
-                onChange={(e) => setIntervalMs(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="replay-max">Max Records</label>
-              <input
-                id="replay-max"
-                type="number"
-                min={1}
-                placeholder="e.g. 50"
-                value={maxRecords}
-                disabled={controlsLocked}
-                onChange={(e) => setMaxRecords(e.target.value)}
-              />
-            </div>
-
-            <div className="btn-row">
-              {!isViewer && isAnalyst && (
-                <>
-                  <span className="tooltip-wrap" tabIndex={0}>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                      disabled
-                      title="Requires Admin role"
-                      aria-describedby="analyst-replay-tooltip"
-                    >
-                      <Play size={14} aria-hidden="true" />
-                      Start Replay
-                    </button>
-                    <span id="analyst-replay-tooltip" role="tooltip" className="tooltip-bubble">
-                      Requires Admin role
-                    </span>
-                  </span>
-                  <span className="tooltip-wrap" tabIndex={0}>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      disabled
-                      title="Requires Admin role"
-                      aria-describedby="analyst-stop-tooltip"
-                    >
-                      <Square size={14} aria-hidden="true" />
-                      Stop Replay
-                    </button>
-                    <span id="analyst-stop-tooltip" role="tooltip" className="tooltip-bubble">
-                      Requires Admin role
-                    </span>
-                  </span>
-                </>
-              )}
-
-              {isAdmin && (
-                <>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={isRunningOrStopping || actionLoading}
-                  >
-                    <Play size={14} aria-hidden="true" />
-                    Start Replay
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    disabled={!isRunningOrStopping || actionLoading}
-                    onClick={handleStop}
-                  >
-                    <Square size={14} aria-hidden="true" />
-                    Stop Replay
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={actionLoading}
-                onClick={() => fetchSnapshot().catch(() => {})}
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                Refresh
-              </button>
-            </div>
+          <div className="field">
+            <label htmlFor="replay-model">Model</label>
+            <select id="replay-model" value={model} disabled={locked} onChange={(e) => setModel(e.target.value)}>
+              <option value="fedlgbm_secagg_dp">With privacy noise (main)</option>
+              <option value="fedlgbm_secagg">Without privacy noise</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="replay-limit">Records</label>
+            <select id="replay-limit" value={limit} disabled={locked} onChange={(e) => setLimit(e.target.value)}>
+              <option value="300">300</option>
+              <option value="600">600</option>
+              <option value="3000">3,000</option>
+              <option value="all">All test records</option>
+            </select>
+          </div>
+          <div>
+            <span className="control-label">Speed</span>
+            <Segmented
+              label="Speed"
+              value={speed}
+              onChange={setSpeed}
+              disabled={locked}
+              options={Object.entries(SPEEDS).map(([value, item]) => ({
+                value: value as keyof typeof SPEEDS,
+                label: item.label,
+              }))}
+            />
+          </div>
+          <div className="btn-row">
+            <button type="submit" className="btn btn-primary" disabled={locked}>
+              <Play size={14} aria-hidden="true" />
+              Start replay
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={!isAdmin || !active || busy}
+              onClick={() => void stop()}
+            >
+              <Square size={14} aria-hidden="true" />
+              Stop
+            </button>
           </div>
         </form>
-      </section>
+        <p className="muted-text">
+          WUSTL-EHMS-2020 and ECU-IoHT play their full test sets. CICIoMT2024 plays a mix of 5,000 test records with
+          every attack type, because its full test set has 1.6 million records.
+        </p>
+        {!isAdmin && <p className="muted-text">Only an admin can start or stop the replay. You can watch it here.</p>}
 
-      {/* Telemetry Strip */}
-      <div className="grid-kpi" aria-live="polite">
-        <div className="card">
-          <p className="kpi-label">Processed Records</p>
-          <p className="kpi-value mono">
-            {statusData?.processed_count ?? "N/A"}
-            {statusData?.max_records ? (
-              <span style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>
-                {" "}/ {statusData.max_records}
-              </span>
-            ) : null}
-          </p>
-          <p className="muted-text">
-            {statusData?.max_records
-              ? `Stream progress: ${Math.min(100, Math.round(((statusData.processed_count ?? 0) / statusData.max_records) * 100))}%`
-              : "Scored operational records"}
-          </p>
-        </div>
-        <div className="card">
-          <p className="kpi-label">Predicted Normal</p>
-          <p className="kpi-value mono">{statusData?.normal_count ?? "N/A"}</p>
-          <p className="muted-text">Benign classifications</p>
-        </div>
-        <div className="card">
-          <p className="kpi-label">Attack Alerts Generated</p>
-          <p className="kpi-value mono">{statusData?.attack_alert_count ?? "N/A"}</p>
-          <p className="muted-text mono">
-            High: {highSeverityCount} | Medium: {medSeverityCount}
-          </p>
-        </div>
-        <div className="card">
-          <p className="kpi-label">Failed Inference Batches</p>
-          <p className="kpi-value mono">{statusData?.error_count ?? "N/A"}</p>
-          <p className="muted-text">
-            {statusData?.last_error ? `Last: ${statusData.last_error}` : "No batch errors"}
-          </p>
-        </div>
-      </div>
-
-      {/* Chart Row: Class Distribution + Sequential Attack Probability Timeline */}
-      <div className="grid-2">
-        <DonutChart
-          title="Predicted Class Distribution"
-          subtitle="Operational replay classifications (normal_count vs. attack_alert_count)"
-          slices={predictedSlices}
-          centerLabel="Scored"
-        />
-
-        <LineChart
-          title="Sequential Replay Attack Probability Timeline"
-          subtitle="Buffered sequential record_index vs. predicted attack probability (%)"
-          points={timelinePoints}
-          color="#22d3ee"
-          unit="%"
-          minY={0}
-          maxY={100}
-          emptyMessage="Start a replay session to observe sequential prediction probabilities."
-        />
-      </div>
-
-      {/* Severity Breakdown & Optional Post-Hoc Ground-Truth Summary */}
-      <div className="grid-2">
-        <MetricComparisonChart
-          title="Buffered Alert Severity Breakdown"
-          subtitle="High (>=0.85) vs. Medium (<0.85) severity of generated alerts (binary attack output only)"
-          items={severityItems}
-          maxValue={maxSev}
-        />
-
-        <section className="card">
-          <h2 className="section-title">Optional Ground-Truth Evaluation (Separate from Alerts)</h2>
-          <p className="muted-text">
-            Ground-truth labels are stripped prior to inference and never trigger or suppress alerts.
-          </p>
-          {statusData?.evaluation_summary ? (
-            <div className="grid-2" style={{ gap: 10 }}>
-              <div>
-                <p className="kpi-label">Evaluated Records</p>
-                <p className="kpi-value mono">{statusData.evaluation_summary.evaluated_records}</p>
-              </div>
-              <div>
-                <p className="kpi-label">True Pos / False Pos</p>
-                <p className="kpi-value mono">
-                  {statusData.evaluation_summary.true_positive} /{" "}
-                  {statusData.evaluation_summary.false_positive}
-                </p>
-              </div>
-              <div>
-                <p className="kpi-label">True Neg / False Neg</p>
-                <p className="kpi-value mono">
-                  {statusData.evaluation_summary.true_negative} /{" "}
-                  {statusData.evaluation_summary.false_negative}
-                </p>
-              </div>
-              <div>
-                <p className="kpi-label">Timestamp Source</p>
-                <p className="mono" style={{ margin: 0 }}>{statusData.timestamp_source}</p>
-              </div>
+        <div>
+          <div className="card-header-row" style={{ marginBottom: 8 }}>
+            <span className="btn-row" aria-live="polite">
+              {active && <span className="live-dot" aria-hidden="true" />}
+              <strong>{status ? STATUS_TEXT[status.status] : "Loading"}</strong>
+            </span>
+            <span className="muted-text">
+              {count(status?.processed_count ?? 0)}
+              {status?.max_records ? ` of ${count(status.max_records)}` : ""} records checked,{" "}
+              {count(status?.attack_alert_count ?? 0)} alerts
+            </span>
+          </div>
+          {progress !== null && (
+            <div className="progress-line" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-label="Replay progress">
+              <span style={{ width: `${progress * 100}%` }} />
             </div>
-          ) : (
-            <p className="muted-text">N/A (no evaluation summary recorded yet)</p>
           )}
-        </section>
+        </div>
+      </section>
+
+      <div className="three-columns">
+        {shownDatasets.map((dataset) => (
+          <StreamCard key={dataset.id} dataset={dataset} counts={status?.per_dataset?.[dataset.id]} />
+        ))}
       </div>
 
-      {/* Filterable Recent Attack Alerts Table */}
-      <section className="card">
-        <div className="card-header-row">
-          <h2 className="section-title" style={{ margin: 0 }}>
-            Recent Attack Alerts ({filteredAlerts.length} / {alerts.length})
-          </h2>
-          <div className="btn-row">
-            <select
-              aria-label="Filter alerts by severity"
-              value={alertSeverityFilter}
-              onChange={(e) => setAlertSeverityFilter(e.target.value as "all" | "high" | "medium")}
-              style={{
-                minHeight: 30,
-                padding: "2px 8px",
-                background: "var(--color-surface-elevated)",
-                color: "var(--color-text-primary)",
-                border: "1px solid var(--color-border-strong)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 12,
-              }}
-            >
-              <option value="all">All Severities</option>
-              <option value="high">High Only</option>
-              <option value="medium">Medium Only</option>
-            </select>
-            <input
-              type="search"
-              aria-label="Search alerts"
-              placeholder="Filter ID / index..."
-              value={alertSearch}
-              onChange={(e) => setAlertSearch(e.target.value)}
-              style={{
-                minHeight: 30,
-                padding: "2px 8px",
-                background: "var(--color-surface-elevated)",
-                color: "var(--color-text-primary)",
-                border: "1px solid var(--color-border-strong)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 12,
-              }}
-            />
-          </div>
-        </div>
-        {filteredAlerts.length === 0 ? (
-          <p className="muted-text">No matching attack alerts in the current replay buffer.</p>
+      <Panel
+        title="How sure the model is"
+        description="Each dot is one record. Above the dashed line the answer is Attack."
+      >
+        {events.length === 0 ? (
+          <p className="muted-text">Start a replay to see the records here.</p>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Alert ID</th>
-                  <th scope="col">Batch ID</th>
-                  <th scope="col">Index</th>
-                  <th scope="col">Severity</th>
-                  <th scope="col">Attack Prob</th>
-                  <th scope="col">Timestamp (App Clock)</th>
-                  <th scope="col">Latency</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAlerts.map((a) => (
-                  <tr key={a.alert_id}>
-                    <td className="mono">{a.alert_id.slice(0, 8)}</td>
-                    <td className="mono">{a.batch_id.slice(0, 8)}</td>
-                    <td className="mono">{a.record_index}</td>
-                    <td>
-                      <span
-                        className={`badge ${a.severity === "high" ? "badge-attack" : "badge-warn"}`}
-                      >
-                        {a.severity}
-                      </span>
-                    </td>
-                    <td className="mono">{a.attack_probability.toFixed(4)}</td>
-                    <td className="mono">{a.timestamp}</td>
-                    <td className="mono">{a.inference_latency_ms.toFixed(3)} ms</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            <Legend series={shownDatasets} />
+            <ProbabilityTimeline events={[...events].reverse()} />
           </div>
         )}
-      </section>
+      </Panel>
 
-      {/* Filterable Recent Prediction Events Table */}
-      <section className="card">
-        <div className="card-header-row">
-          <h2 className="section-title" style={{ margin: 0 }}>
-            Recent Prediction Events ({filteredEvents.length} / {events.length})
-          </h2>
-          <div className="btn-row">
-            <select
-              aria-label="Filter events by predicted class"
-              value={eventClassFilter}
-              onChange={(e) => setEventClassFilter(e.target.value as "all" | "Attack" | "Normal")}
-              style={{
-                minHeight: 30,
-                padding: "2px 8px",
-                background: "var(--color-surface-elevated)",
-                color: "var(--color-text-primary)",
-                border: "1px solid var(--color-border-strong)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 12,
-              }}
-            >
-              <option value="all">All Classes</option>
-              <option value="Attack">Attack Only</option>
-              <option value="Normal">Normal Only</option>
-            </select>
-            <input
-              type="search"
-              aria-label="Search events"
-              placeholder="Filter ID / index..."
-              value={eventSearch}
-              onChange={(e) => setEventSearch(e.target.value)}
-              style={{
-                minHeight: 30,
-                padding: "2px 8px",
-                background: "var(--color-surface-elevated)",
-                color: "var(--color-text-primary)",
-                border: "1px solid var(--color-border-strong)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 12,
-              }}
-            />
-          </div>
-        </div>
-        {filteredEvents.length === 0 ? (
-          <p className="muted-text">No matching prediction events buffered yet.</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Event ID</th>
-                  <th scope="col">Batch ID</th>
-                  <th scope="col">Index</th>
-                  <th scope="col">Prediction</th>
-                  <th scope="col">Attack Prob</th>
-                  <th scope="col">Timestamp (App Clock)</th>
-                  <th scope="col">Latency</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEvents.map((ev) => (
-                  <tr key={ev.event_id}>
-                    <td className="mono">{ev.event_id.slice(0, 8)}</td>
-                    <td className="mono">{ev.batch_id.slice(0, 8)}</td>
-                    <td className="mono">{ev.record_index}</td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          ev.predicted_label === 1 ? "badge-attack" : "badge-normal"
-                        }`}
-                      >
-                        {ev.prediction}
-                      </span>
-                    </td>
-                    <td className="mono">{ev.attack_probability.toFixed(4)}</td>
-                    <td className="mono">{ev.timestamp}</td>
-                    <td className="mono">{ev.inference_latency_ms.toFixed(3)} ms</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <LiveFeed events={events} />
     </>
+  );
+}
+
+function StreamCard({ dataset, counts }: { dataset: DatasetInfo; counts?: DatasetReplayCounts }) {
+  const checked = counts?.evaluated_records ?? 0;
+  const attacks = counts ? counts.true_positive + counts.false_negative : 0;
+  const correct = counts && checked > 0 ? (counts.true_positive + counts.true_negative) / checked : null;
+
+  return (
+    <article
+      className="panel dataset-card stream-card"
+      style={{ "--dataset-color": dataset.color } as React.CSSProperties}
+    >
+      <h3>{dataset.name}</h3>
+      <div>
+        <div className="big-number">{count(counts?.processed_count ?? 0)}</div>
+        <p className="muted-text">records checked</p>
+      </div>
+      <div className="split-bar" aria-hidden="true">
+        <span style={{ flex: counts?.attack_alert_count ?? 0, background: dataset.color }} />
+        <span style={{ flex: counts?.normal_count ?? 0, background: "var(--data-neutral)" }} />
+      </div>
+      <dl className="facts">
+        <div>
+          <dt>Answered Attack</dt>
+          <dd>{count(counts?.attack_alert_count ?? 0)}</dd>
+        </div>
+        <div>
+          <dt>Answered Normal</dt>
+          <dd>{count(counts?.normal_count ?? 0)}</dd>
+        </div>
+        <div>
+          <dt>Real attacks found</dt>
+          <dd>{checked > 0 ? `${count(counts?.true_positive)} of ${count(attacks)}` : "None yet"}</dd>
+        </div>
+        <div>
+          <dt>Correct answers</dt>
+          <dd>{correct === null ? "None yet" : percent(correct)}</dd>
+        </div>
+      </dl>
+    </article>
+  );
+}
+
+function LiveFeed({ events }: { events: PredictionEventItem[] }) {
+  const [filter, setFilter] = useState<"all" | "Attack" | "Normal">("all");
+  const shown = events.filter((event) => filter === "all" || event.prediction === filter).slice(0, 60);
+
+  return (
+    <Panel
+      title="Newest answers"
+      description="An alert is high when the attack probability is 85% or more."
+      actions={
+        <Segmented
+          label="Answers to show"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "Attack", label: "Attacks" },
+            { value: "Normal", label: "Normal" },
+          ]}
+        />
+      }
+    >
+      {shown.length === 0 ? (
+        <p className="muted-text">No records to show yet.</p>
+      ) : (
+        <div className="table-wrap feed">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Dataset</th>
+                <th scope="col">Record</th>
+                <th scope="col">Answer</th>
+                <th scope="col">Attack probability</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((event) => (
+                <tr key={event.event_id}>
+                  <td className="mono">{new Date(event.timestamp).toLocaleTimeString([], { hour12: false })}</td>
+                  <td>
+                    <DatasetTag id={event.dataset_id} />
+                  </td>
+                  <td className="mono">{count(event.record_index + 1)}</td>
+                  <td>
+                    <AnswerBadge event={event} />
+                  </td>
+                  <td>
+                    <span className="probability-cell">
+                      <span className="meter-track">
+                        <span
+                          className="meter-fill"
+                          style={{
+                            display: "block",
+                            width: `${event.attack_probability * 100}%`,
+                            background: "var(--color-text-secondary)",
+                          }}
+                        />
+                      </span>
+                      {percent(event.attack_probability)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function AnswerBadge({ event }: { event: PredictionEventItem }) {
+  if (event.prediction === "Normal") return <span className="badge badge-normal">Normal</span>;
+  return event.attack_probability >= 0.85 ? (
+    <span className="badge badge-attack">Attack, high alert</span>
+  ) : (
+    <span className="badge badge-warn">Attack, medium alert</span>
   );
 }

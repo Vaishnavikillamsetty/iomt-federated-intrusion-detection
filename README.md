@@ -133,7 +133,7 @@ python tasks.py prepare-data      # cache the 3 datasets (CICIoMT2024 takes a fe
 python tasks.py federated-quick   # one Flower + SecAgg+ + DP run (WUSTL, binary, eps=10)
 python tasks.py federated         # full grid, about 3 hours on 4 cores
 python federated_learning/grouped_evaluation.py   # WUSTL test with whole attack bursts kept apart
-python data_processing/make_raw_test_split.py     # rebuild the test-only replay file
+python data_processing/make_raw_test_split.py     # rebuild the test-only replay files of all three datasets
 python tasks.py fed-benchmark     # edge efficiency benchmark (1 core)
 python federated_learning/report.py   # rebuild results/FEDERATED_RESULTS.md
 ```
@@ -173,13 +173,14 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. Returns `429` after 5 failed tries for one account from one address, for one minute. |
 | `GET` | `/auth/me` | `admin`, `analyst`, `viewer` | Validates the OAuth2 Bearer JWT and returns the authenticated user's `email`, `name`, and `role`. |
 | `GET` | `/models` | `admin`, `analyst`, `viewer` | Lists available authoritative Phase 3/4 models, normalized weights, `decision_threshold`, `max_batch_size` (`500`), 31 feature names, and relative `artifact_paths`. |
+| `GET` | `/metrics/dashboard` | `admin`, `analyst`, `viewer` | The scores of all three datasets in one answer. The Overview and Privacy pages use it. |
 | `GET` | `/metrics/overview` | `admin`, `analyst`, `viewer` | Read-only consolidated metrics across `baseline_evaluation.json`, `federated_evaluation.json`, `comparative_experiments.json`, Stage 1b, and Option C summaries. |
 | `POST` | `/predict` | `admin`, `analyst` | Single-record binary prediction (`raw_wustl` or `prescaled_processed`), returning label, `attack_probability`, latency, and per-client probabilities (for federated models). |
 | `POST` | `/predict/batch` | `admin`, `analyst` | Bounded batch prediction (`1–500` records per request). |
 | `GET` | `/replay/status` | `admin`, `analyst`, `viewer` | Returns replay lifecycle state (`stopped`, `running`, `stopping`, `completed`, `error`), operational counters, and post-hoc evaluation summary. |
 | `GET` | `/replay/events` | `admin`, `analyst`, `viewer` | Returns recent bounded (`<= 500`) scored prediction events. |
 | `GET` | `/replay/alerts` | `admin`, `analyst`, `viewer` | Returns recent bounded (`<= 200`) model-predicted attack alerts (`high` / `medium`), strictly independent of CSV ground-truth labels. |
-| `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_raw_test` by default, `wustl_processed_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
+| `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_raw_test` by default, `ecu_ioht_raw_test`, `ciciomt2024_raw_test`, `all_datasets_test`, `wustl_processed_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
 | `POST` | `/replay/stop` | `admin` only | Signals deterministic worker shutdown cleanly. |
 | `GET` | `/monitoring/system` | `admin` only | Host-machine CPU %, RAM %, and backend uptime via `psutil` (`measurement_scope: host_application_machine_only_not_iomt_medical_device`). |
 | `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with OAuth2 Password (`OAuth2PasswordBearer`) Authorize support via email/password (disabled when `IOMT_DISABLE_DOCS=1`). |
@@ -194,12 +195,14 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 
 ## 8. React SOC Dashboard (`frontend/`)
 
-Built with React 18, TypeScript (`strict: true`), Vite, and **Clinical Precision SOC** dark styling (`#09090B` `240px` sticky sidebar, `#0C0C0E` full-width workspace, `48px` sticky utility topbar, `1px` structured `#27272A` card grid in `frontend/src/styles/tokens.css`):
-1. **Authentication & Protected RBAC Routing (`LoginPage.tsx`, `AuthContext.tsx`, `RouterContext.tsx`, `AccessDeniedPage.tsx`):** Split-screen login workspace storing JWT tokens in `sessionStorage` (`iomt_soc_access_token`), restoring sessions via `GET /auth/me`, redirecting unauthenticated visitors to `/login`, logging out on `401` token expiry, showing dev-only demo quick-fill buttons only when `/auth/mode` reports `demo_auth_enabled=true` alongside `frontend/.env.development` flags, and rendering `403 — Access Denied` when an authenticated user opens a route above their role scope.
-2. **Overview (`OverviewPage.tsx`):** Backend health + Retry controls, 4-column KPI strip, sortable comparison matrices (`Centralized Baseline`, `Federated IID`, `Federated Non-IID`, ablation experiments), baseline `PR-AUC` (`0.9577`), keyboard-focusable Grouped Performance SVG bar chart & Binary Class Donut (`N=3,264`), Confusion Matrix Heatmaps, Top-10 Baseline Feature Importance bars, per-client IID/Non-IID comparison charts, and Phase 5 Option C discontinuation notes.
-3. **Recorded Traffic Replay (`ReplayPage.tsx`):** Horizontal toolbar (`Admin` start/stop controls, `Analyst` disabled controls with keyboard-focusable `Requires Admin role` tooltip, `Viewer` read-only auditor badge with Start/Stop hidden), polls `/replay/{status,events,alerts}` while active, displays operational counters, Class Distribution Donut, Alert Severity breakdown, Sequential Attack Probability Line Chart, filterable/searchable Alerts & Events tables, and separated post-hoc ground-truth evaluation.
-4. **Prediction Lab (`PredictPage.tsx`, `admin` & `analyst`):** Split-pane IDE workspace with 1-click authentic `WUSTL-EHMS-2020` sample loaders (`Load Sample Normal Record`, `Load Sample Attack Record` across `prescaled_processed` and `raw_wustl`), JSON formatter, client validation, single/batch (`<= 500`) inference visualizations, per-client soft-vote meters, and raw response JSON inspector.
-5. **System Monitoring (`SystemPage.tsx`, `admin` only):** Polls `GET /monitoring/system` every `3000ms` to plot real session-only CPU and RAM trends (`<= 30` samples, zero fabricated history), explicitly surfacing host-machine telemetry scope and polling recovery.
+Built with React 18, TypeScript (`strict: true`) and Vite. Charts are small SVG/CSS components in `frontend/src/components/charts/`, so there is no chart library to install. Every page shows all three datasets, each with one fixed colour (`frontend/src/datasets.ts`).
+
+1. **Sign in (`LoginPage.tsx`, `AuthContext.tsx`, `RouterContext.tsx`, `AccessDeniedPage.tsx`):** Keeps the JWT token in `sessionStorage`, signs out when it expires (`401`), and shows `403 — Access Denied` for pages the role may not open. The demo buttons appear only in development.
+2. **Overview (`OverviewPage.tsx`, parts in `pages/overview/`):** One card per dataset, scores side by side, cost of privacy, attacks found by type, one dataset in detail, comparison with training in one place, and model size and speed. All numbers come from one call, `GET /metrics/dashboard`.
+3. **Recorded Traffic Replay (`ReplayPage.tsx`, `hooks/useReplay.ts`):** Plays the test records of all three datasets in turn, or of one dataset. Each record goes to the model of its own dataset. Only an admin can start and stop it.
+4. **Prediction Lab (`PredictPage.tsx`, `admin` and `analyst`):** Checks one sample from each dataset at once, or your own record or list of records (up to 500).
+5. **Privacy (`PrivacyPage.tsx`):** The three protections, the scores at every privacy level, and the harder WUSTL test that keeps attack bursts together.
+6. **System Monitoring (`SystemPage.tsx`, `admin` only):** Processor and memory of the computer that runs the backend, and the loaded models of each dataset.
 
 ---
 
@@ -235,7 +238,8 @@ python3 -m venv .venv
 
 ### Step 2: Frontend Dependencies
 ```bash
-npm --prefix frontend install
+cd frontend
+npm install
 ```
 
 ### Optional Environment Variables (All Optional in Dev — Required Controls for Production)
@@ -272,7 +276,8 @@ Open **two terminals** at the repository root:
 
 ### Terminal 2 — Start React Dashboard (`http://127.0.0.1:5173`)
 ```bash
-npm --prefix frontend run dev
+cd frontend
+npm run dev
 ```
 Then open `http://127.0.0.1:5173/` in Chrome/Edge/Firefox.
 

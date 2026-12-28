@@ -272,11 +272,11 @@ The other 14 are removed. 5 are addresses and a counter, because the model could
 | Page | Address | Who can use it |
 |---|---|---|
 | Login | `/auth/login`, `/auth/me` | everyone |
-| Overview | `/metrics/overview`, `/metrics/datasets`, `/metrics/efficiency`, `/metrics/edge` | admin, analyst, viewer |
-| Privacy | `/metrics/privacy`, `/metrics/federated` | admin, analyst, viewer |
+| Overview | `/metrics/dashboard` | admin, analyst, viewer |
+| Privacy | `/metrics/dashboard`, `/metrics/federated` | admin, analyst, viewer |
 | Replay | `/replay/status`, `/replay/events`, `/replay/alerts` | admin, analyst, viewer |
 | Replay start and stop | `/replay/start`, `/replay/stop` | admin only |
-| Prediction Lab | `/predict`, `/predict/batch` | admin, analyst |
+| Prediction Lab | `/predict`, `/predict/batch`, `/metrics/datasets` (sample records) | admin, analyst |
 | System | `/monitoring/system` | admin only |
 
 ---
@@ -298,7 +298,7 @@ Your abstract also names a third dataset, **ECU-IoHT**. Keep it, because the pro
 
 ### Can we demonstrate it without hardware?
 
-Yes, and the code already does this. The **Replay** page reads recorded rows in small groups, checks each group with the model, and shows alerts. By default it uses the 3,264 WUSTL test rows that were not used for training. It takes 25 rows, waits 200 milliseconds, and repeats.
+Yes, and the code already does this. The **Replay** page reads recorded rows in small groups, checks each group with the model, and shows alerts. It uses test rows that were not used for training: 3,264 from WUSTL, 19,458 from ECU-IoHT and a mix of 5,000 from CICIoMT2024. The three datasets take turns, and each group of rows goes to the model of its own dataset. It takes 20 rows, waits 300 milliseconds, and repeats.
 
 Say this honestly: "This is recorded traffic played like a live stream. It is not live capture." The backend itself also sends this note.
 
@@ -350,7 +350,8 @@ Files are listed in the order that data moves through them. Learn the ones marke
 - Important function: `load_wustl_raw()`. Input: nothing. Output: a table of 16,318 rows.
 
 **`data_processing/make_raw_test_split.py`**
-- Does: saves only the test rows in `dataset/processed/wustl_raw_test.csv`, so the replay shows records the model has never seen.
+- Does: saves only test rows of each dataset in `dataset/processed/` (`wustl_raw_test.csv`, `ecu_ioht_raw_test.csv`, `ciciomt2024_raw_test.csv`), so the replay shows records the models have never seen.
+- The CICIoMT2024 file is a mix of 5,000 rows with every attack type, because the full test set has 1.6 million rows.
 
 **`data_processing/preprocess.py`**
 - Does: prepares WUSTL for the normal (centralized) model.
@@ -501,7 +502,7 @@ In this method each gateway trains its own complete model. The final answer is t
 - Does: the same work for the three original WUSTL models. These need scaled values.
 
 **`backend/services/replay_service.py` (main)**
-- Does: plays recorded traffic. `start_replay()` starts it in the background and `stop_replay()` stops it. `_play_file()` is the main loop: `_separate_labels()` removes the true labels, the model predicts, and `_save_results()` stores events and alerts.
+- Does: plays recorded traffic. `start_replay()` starts it in the background and `stop_replay()` stops it. `_play_streams()` is the main loop. The datasets take turns in it: `_separate_labels()` removes the true labels, the model predicts, and `_save_results()` stores events and alerts.
 - Good point for viva: the true label is removed before prediction. It is used only afterwards, to count right and wrong answers.
 
 **`backend/services/inference_coordinator.py`**
@@ -511,7 +512,7 @@ In this method each gateway trains its own complete model. The final answer is t
 - Does: checks passwords, creates tokens, and checks roles. Passwords are stored as bcrypt hashes, not as plain text. After 5 wrong passwords, the account is blocked for one minute.
 
 **`backend/services/metrics_service.py`**
-- Does: reads saved scores from `results/`. It never trains.
+- Does: reads saved scores from `results/`. It never trains. `get_dashboard()` collects the scores of all three datasets for the Overview page.
 
 **`backend/services/system_service.py`**
 - Does: reads CPU and memory of the laptop. This is not medical device data.
@@ -521,7 +522,7 @@ In this method each gateway trains its own complete model. The final answer is t
 
 ### 7.7 Speed tests
 
-- `benchmarks/federated_efficiency.py` compares our model with XGBoost, RandomForest, ExtraTrees and DecisionTree on one CPU core.
+- `benchmarks/federated_efficiency.py` compares our model with XGBoost, RandomForest, ExtraTrees and DecisionTree on one CPU core. `--dataset ecu_ioht` or `--dataset ciciomt2024` runs the same test on another dataset.
 - `benchmarks/model_efficiency.py` and `benchmarks/edge_profile.py` are earlier speed tests.
 
 ### 7.8 How the files connect
@@ -654,6 +655,7 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
 ```powershell
 cd frontend
+npm install
 npm run dev
 ```
 

@@ -109,7 +109,7 @@ function AppContent() {
         style={{ alignItems: "center", justifyContent: "center" }}
       >
         <div className="card" style={{ maxWidth: 380, textAlign: "center" }}>
-          <h1 className="page-title">IoMT SOC</h1>
+          <h1 className="page-title">IoMT Monitor</h1>
           <p className="muted-text">Verifying authenticated session...</p>
         </div>
       </div>
@@ -164,17 +164,10 @@ function AppContent() {
       case "/privacy":
         return <PrivacyPage />;
       case "/system":
-        return <SystemPage health={health} healthError={healthError} />;
+        return <SystemPage health={health} />;
       case "/overview":
       default:
-        return (
-          <OverviewPage
-            health={health}
-            healthError={healthError}
-            healthChecking={healthChecking}
-            onRetryHealth={checkHealth}
-          />
-        );
+        return <OverviewPage />;
     }
   };
 

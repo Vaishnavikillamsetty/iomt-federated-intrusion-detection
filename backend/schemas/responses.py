@@ -121,6 +121,17 @@ class PrivacySweepResponse(BaseModel):
     honesty_notes: List[str]
 
 
+class DashboardResponse(BaseModel):
+    """Facts and scores of all three datasets, with the same fields for each."""
+
+    success: bool = True
+    headline_epsilon: str = Field(..., description="Privacy level of the main models.")
+    datasets: List[Dict[str, Any]]
+    attack_vectors: List[Dict[str, Any]] = Field(
+        ..., description="Detection of the attacks named in the abstract; null if a dataset does not have the attack."
+    )
+
+
 class FederatedLightGBMMetricsResponse(BaseModel):
     """Federated LightGBM results (Flower + SecAgg+ + Differential Privacy)."""
 

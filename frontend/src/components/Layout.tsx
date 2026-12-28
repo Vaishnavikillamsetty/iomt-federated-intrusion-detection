@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
-  ChevronRight,
   Cpu,
   FlaskConical,
   Lock,
@@ -15,6 +14,8 @@ import {
 import type { HealthResponse, UserRole } from "../api/types";
 import { useAuth } from "../context/AuthContext";
 import { useRouter } from "../context/RouterContext";
+import { DATASETS } from "../datasets";
+import { DatasetTag } from "./DatasetTag";
 
 export interface NavItemConfig {
   id: "overview" | "replay" | "predict" | "privacy" | "system";
@@ -67,6 +68,8 @@ const ROLE_BADGE_CLASS: Record<UserRole, string> = {
   analyst: "badge-warn",
   viewer: "badge-neutral",
 };
+
+const ROLE_NAMES: Record<UserRole, string> = { admin: "Admin", analyst: "Analyst", viewer: "Viewer" };
 
 interface LayoutProps {
   health: HealthResponse | null;
@@ -127,15 +130,15 @@ export function Layout({
 
       <nav
         className={`sidebar ${drawerOpen ? "open" : ""}`}
-        aria-label="Primary SOC navigation"
+        aria-label="Main navigation"
       >
         <div className="brand-block">
           <div>
             <p className="brand-title">
               <ShieldCheck size={18} className="brand-accent" aria-hidden="true" />
-              <span>IoMT SOC Monitor</span>
+              <span>IoMT Monitor</span>
             </p>
-            <p className="brand-subtitle">Federated LightGBM + Flower</p>
+            <p className="brand-subtitle">Internet of Medical Things: intrusion detection</p>
           </div>
           {drawerOpen && (
             <button
@@ -153,7 +156,7 @@ export function Layout({
         </div>
 
         <div>
-          <p className="nav-section-label">SOC Workspaces</p>
+          <p className="nav-section-label">Pages</p>
           <ul className="nav-list">
             {visibleNavItems.map((item) => (
               <li key={item.id}>
@@ -172,11 +175,11 @@ export function Layout({
         </div>
 
         <div className="sidebar-footer">
-          <p className="kpi-label">API Telemetry Link</p>
+          <p className="kpi-label">Backend</p>
           {healthError ? (
             <>
               <span className="badge badge-attack" title={healthError}>
-                Offline / Unreachable
+                Offline
               </span>
               {onRetryHealth && (
                 <button
@@ -186,7 +189,7 @@ export function Layout({
                   disabled={healthChecking}
                   onClick={onRetryHealth}
                 >
-                  {healthChecking ? "Retrying..." : "Retry Health Check"}
+                  {healthChecking ? "Retrying..." : "Try again"}
                 </button>
               )}
             </>
@@ -198,9 +201,6 @@ export function Layout({
           ) : (
             <span className="badge badge-warn">Connecting...</span>
           )}
-          <p className="muted-text" style={{ fontSize: 11 }}>
-            Non-DP Authoritative Serving
-          </p>
         </div>
       </nav>
 
@@ -217,24 +217,22 @@ export function Layout({
             >
               <Menu size={18} aria-hidden="true" />
             </button>
-            <div className="breadcrumb" aria-label="Breadcrumb">
-              <span className="mono" style={{ fontSize: 11.5 }}>IoMT SOC</span>
-              <ChevronRight size={14} aria-hidden="true" />
-              <h1 className="page-title">{resolvedTitle}</h1>
-            </div>
+            <h1 className="page-title">{resolvedTitle}</h1>
           </div>
 
           <div className="topbar-right">
-            <span className="badge badge-neutral">WUSTL-EHMS-2020</span>
+            <div className="topbar-datasets" aria-label="Datasets used">
+              {DATASETS.map(({ id }) => (
+                <DatasetTag key={id} id={id} />
+              ))}
+            </div>
             {user && (
-              <span className="muted-text mono" style={{ color: "var(--color-text-primary)" }}>
+              <span className="muted-text">
                 {user.name}
               </span>
             )}
             {role && (
-              <span className={`badge ${ROLE_BADGE_CLASS[role]} mono`}>
-                {role.toUpperCase()}
-              </span>
+              <span className={`badge ${ROLE_BADGE_CLASS[role]}`}>{ROLE_NAMES[role]}</span>
             )}
             <button
               type="button"

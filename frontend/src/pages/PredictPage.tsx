@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Braces, FileCheck2, Send, ShieldAlert, Terminal } from "lucide-react";
+import { CircleCheck, Send, ShieldAlert } from "lucide-react";
+
 import { apiClient, ApiError, parseFeaturePayload } from "../api/client";
 import type {
   BatchPredictionResponse,
@@ -10,15 +11,20 @@ import type {
   SinglePredictionResponse,
   TaskType,
 } from "../api/types";
-import { DonutChart } from "../components/charts/DonutChart";
+import { BarList } from "../components/charts/BarList";
+import { DatasetTag } from "../components/DatasetTag";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { MetricComparisonChart } from "../components/MetricComparisonChart";
-import { ScopeBanner } from "../components/ScopeBanner";
+import { PageIntro } from "../components/PageIntro";
+import { Panel } from "../components/Panel";
+import { Segmented } from "../components/Segmented";
+import { attackName, DATASETS, datasetInfo } from "../datasets";
+import { count, percent } from "../format";
 
 type FeatureObject = Record<string, string | number>;
 
-// Authentic feature vectors taken verbatim from dataset/processed/test.csv (31 features)
-// and dataset/raw WUSTL-EHMS-2020 (excluding Dir/Label/Attack Category metadata columns).
+// WUSTL sample records. tests/test_review_fixes.py reads them from this file and checks the answers.
+// The samples of the other two datasets come from the backend (/metrics/datasets).
+// "PRESCALED" records are already scaled. Only the three older WUSTL models accept them.
 const SAMPLE_PRESCALED_NORMAL: FeatureObject = {
   Flgs: 0.2228296532484159,
   Sport: 1.384543748657444,
@@ -193,707 +199,421 @@ const SAMPLE_RAW_MISSED_ATTACK: FeatureObject = {
   ST: 0.3,
 };
 
-function getSamplePayload(mode: InputMode, kind: "normal" | "attack"): FeatureObject {
-  if (mode === "raw_wustl") {
-    return kind === "attack" ? SAMPLE_RAW_ATTACK : SAMPLE_RAW_NORMAL;
-  }
-  return kind === "attack" ? SAMPLE_PRESCALED_ATTACK : SAMPLE_PRESCALED_NORMAL;
-}
+type SampleKind = "normal" | "attack" | "missed";
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-type ModelVariant =
-  | "centralized_baseline"
-  | "federated_iid"
-  | "federated_non_iid"
-  | "fedlgbm_secagg_dp"
-  | "fedlgbm_secagg";
-
-// Federated LightGBM (Flower + SecAgg+ / DP) models read raw feature values, not scaled ones.
-function isRawFeatureVariant(variant: ModelVariant): boolean {
-  return variant === "fedlgbm_secagg_dp" || variant === "fedlgbm_secagg";
-}
-
-const DATASET_LABELS: Record<DatasetId, string> = {
-  wustl_ehms: "WUSTL-EHMS-2020 (31 features)",
-  ecu_ioht: "ECU-IoHT (14 features)",
-  ciciomt2024: "CICIoMT2024 WiFi+MQTT (45 features)",
+const SAMPLE_TRUTH: Record<SampleKind, string> = {
+  normal: "This sample really is normal traffic.",
+  attack: "This sample really is an attack.",
+  missed:
+    "This sample really is a spoofing attack. The main model misses it because of the privacy noise. " +
+    "The model without noise finds it.",
 };
 
-const DATASET_FEATURE_COUNTS: Record<DatasetId, number> = {
-  wustl_ehms: 31,
-  ecu_ioht: 14,
-  ciciomt2024: 45,
-};
+const MODELS = {
+  fedlgbm_secagg_dp: "Our model, with privacy noise (main)",
+  fedlgbm_secagg: "Our model, without privacy noise",
+  centralized_baseline: "All data on one computer (comparison)",
+  federated_iid: "Older federated version, equal gateways",
+  federated_non_iid: "Older federated version, different gateways",
+} as const;
 
-function resolveBackendModelId(dataset: DatasetId, task: TaskType, variant: ModelVariant): ModelId {
-  if (dataset === "wustl_ehms" && task === "binary" && !isRawFeatureVariant(variant)) {
-    return variant;
-  }
+type ModelVariant = keyof typeof MODELS;
+
+function modelIdFor(dataset: DatasetId, task: TaskType, variant: ModelVariant): ModelId {
+  const isOldModel = !variant.startsWith("fedlgbm");
+  if (dataset === "wustl_ehms" && task === "binary" && isOldModel) return variant;
   return task === "binary" ? `${dataset}__${variant}` : `${dataset}__multiclass__${variant}`;
 }
 
+function rawInputMode(dataset: DatasetId): InputMode {
+  return dataset === "wustl_ehms" ? "raw_wustl" : "raw_dataset";
+}
+
+function sampleRecord(
+  dataset: DatasetId,
+  kind: SampleKind,
+  scaled: boolean,
+  meta: MultiDatasetMetricsResponse | null
+): FeatureObject | undefined {
+  if (dataset !== "wustl_ehms") {
+    return kind === "missed" ? undefined : meta?.reports[dataset]?.sample_records?.[kind];
+  }
+  if (kind === "missed") return SAMPLE_RAW_MISSED_ATTACK;
+  if (scaled) return kind === "attack" ? SAMPLE_PRESCALED_ATTACK : SAMPLE_PRESCALED_NORMAL;
+  return kind === "attack" ? SAMPLE_RAW_ATTACK : SAMPLE_RAW_NORMAL;
+}
+
+function errorText(err: unknown): string {
+  return err instanceof ApiError ? err.detailText : "The backend did not answer.";
+}
+
 export function PredictPage() {
-  const [datasetId, setDatasetId] = useState<DatasetId>("wustl_ehms");
-  const [taskType, setTaskType] = useState<TaskType>("binary");
-  const [modelVariant, setModelVariant] = useState<ModelVariant>("fedlgbm_secagg_dp");
-  const [inputMode, setInputMode] = useState<InputMode>("raw_wustl");
-  const [isBatch, setIsBatch] = useState(false);
-  const [rawJson, setRawJson] = useState("");
-  const [datasetsMeta, setDatasetsMeta] = useState<MultiDatasetMetricsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [singleResult, setSingleResult] = useState<SinglePredictionResponse | null>(null);
-  const [batchResult, setBatchResult] = useState<BatchPredictionResponse | null>(null);
+  const [meta, setMeta] = useState<MultiDatasetMetricsResponse | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     apiClient
       .getMetricsDatasets(controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) setDatasetsMeta(res);
-      })
+      .then(setMeta)
       .catch(() => {
-        // Optional helper metadata for non-WUSTL sample payloads; WUSTL samples still work offline.
+        // Only the sample records of two datasets are missing then. The page says so when one is needed.
       });
     return () => controller.abort();
   }, []);
 
-  const modelId = resolveBackendModelId(datasetId, taskType, modelVariant);
-  const activeFeatureCount =
-    datasetsMeta?.reports?.[datasetId]?.num_features ?? DATASET_FEATURE_COUNTS[datasetId];
-
-  const loadSample = (kind: "normal" | "attack", targetMode: InputMode = inputMode) => {
-    setError(null);
-    if (datasetId === "wustl_ehms") {
-      const wustlMode: InputMode = targetMode === "raw_dataset" ? "raw_wustl" : targetMode;
-      const sample = getSamplePayload(wustlMode, kind);
-      setRawJson(JSON.stringify(isBatch ? [sample] : sample, null, 2));
-      return;
-    }
-
-    const remoteSample = datasetsMeta?.reports?.[datasetId]?.sample_records?.[kind];
-    if (remoteSample) {
-      setRawJson(JSON.stringify(isBatch ? [remoteSample] : remoteSample, null, 2));
-      return;
-    }
-    setError(`Sample ${kind} record for ${datasetId} is unavailable from /metrics/datasets.`);
-  };
-
-  const loadMissedAttack = () => {
-    setError(null);
-    setRawJson(JSON.stringify(isBatch ? [SAMPLE_RAW_MISSED_ATTACK] : SAMPLE_RAW_MISSED_ATTACK, null, 2));
-  };
-
-  const handleDatasetChange = (nextDs: DatasetId) => {
-    setDatasetId(nextDs);
-    setError(null);
-    setSingleResult(null);
-    setBatchResult(null);
-    if (nextDs === "wustl_ehms") {
-      if (inputMode === "raw_dataset") setInputMode("raw_wustl");
-    } else {
-      setInputMode("raw_dataset");
-      const remoteSample = datasetsMeta?.reports?.[nextDs]?.sample_records?.normal;
-      if (remoteSample) {
-        setRawJson(JSON.stringify(isBatch ? [remoteSample] : remoteSample, null, 2));
-      } else {
-        setRawJson("");
-      }
-    }
-  };
-
-  const handleInputModeChange = (nextMode: InputMode) => {
-    setError(null);
-    const trimmed = rawJson.trim();
-    if (trimmed) {
-      try {
-        const current = JSON.parse(trimmed) as unknown;
-        const prevNormal = getSamplePayload(inputMode, "normal");
-        const prevAttack = getSamplePayload(inputMode, "attack");
-        const matchKind = (obj: unknown): "normal" | "attack" | null => {
-          const serialized = JSON.stringify(obj);
-          if (serialized === JSON.stringify(prevNormal)) return "normal";
-          if (serialized === JSON.stringify(prevAttack)) return "attack";
-          return null;
-        };
-
-        if (isBatch && Array.isArray(current) && current.length > 0) {
-          const kinds = current.map(matchKind);
-          if (kinds.every((k) => k !== null)) {
-            const converted = kinds.map((k) => getSamplePayload(nextMode, k!));
-            setRawJson(JSON.stringify(converted, null, 2));
-          }
-        } else if (!isBatch) {
-          const detected = matchKind(current);
-          if (detected) {
-            setRawJson(JSON.stringify(getSamplePayload(nextMode, detected), null, 2));
-          }
-        }
-      } catch {
-        // Preserve custom or incomplete JSON text as-is.
-      }
-    }
-    setInputMode(nextMode);
-  };
-
-  const handleRequestModeChange = (nextBatch: boolean) => {
-    setError(null);
-    setIsBatch(nextBatch);
-    const trimmed = rawJson.trim();
-    if (!trimmed) return;
-    try {
-      const current = JSON.parse(trimmed) as unknown;
-      if (nextBatch && isPlainObject(current)) {
-        setRawJson(JSON.stringify([current], null, 2));
-      } else if (!nextBatch && Array.isArray(current) && current.length > 0 && isPlainObject(current[0])) {
-        setRawJson(JSON.stringify(current[0], null, 2));
-      }
-    } catch {
-      // Preserve custom or incomplete JSON text as-is.
-    }
-  };
-
-  const handleFormatJson = () => {
-    if (!rawJson.trim()) return;
-    try {
-      const parsed = JSON.parse(rawJson) as unknown;
-      setRawJson(JSON.stringify(parsed, null, 2));
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? `Invalid JSON syntax: ${err.message}` : "Invalid JSON syntax.");
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSingleResult(null);
-    setBatchResult(null);
-
-    const parsed = parseFeaturePayload(rawJson, isBatch);
-    if (parsed.error || !parsed.data) {
-      setError(parsed.error ?? "Invalid feature payload.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      if (isBatch) {
-        const res = await apiClient.predictBatch({
-          model_id: modelId,
-          input_mode: inputMode,
-          features: parsed.data as Array<Record<string, unknown>>,
-        });
-        setBatchResult(res);
-      } else {
-        const res = await apiClient.predictSingle({
-          model_id: modelId,
-          input_mode: inputMode,
-          features: parsed.data as Record<string, unknown>,
-        });
-        setSingleResult(res);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.detailText : "Prediction request failed.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const singleProbPct = singleResult
-    ? Math.max(0, Math.min(100, singleResult.attack_probability * 100))
-    : 0;
-  const normalProb = singleResult ? Math.max(0, 1 - singleResult.attack_probability) : 0;
-
-  const singleDonutSlices = singleResult
-    ? [
-        { label: "Normal", value: normalProb, color: "#22c55e" },
-        { label: "Attack", value: singleResult.attack_probability, color: "#ef4444" },
-      ]
-    : [];
-
-  const singleBarItems = singleResult
-    ? [
-        {
-          label: "Normal (1 - P)",
-          value: normalProb,
-          displayValue: `${(normalProb * 100).toFixed(2)}%`,
-          color: "#22c55e",
-        },
-        {
-          label: "Attack (P)",
-          value: singleResult.attack_probability,
-          displayValue: `${(singleResult.attack_probability * 100).toFixed(2)}%`,
-          color: "#ef4444",
-        },
-      ]
-    : [];
-
-  const batchNormalCount = batchResult
-    ? batchResult.predictions.filter((p) => p.predicted_label === 0).length
-    : 0;
-  const batchAttackCount = batchResult
-    ? batchResult.predictions.filter((p) => p.predicted_label > 0).length
-    : 0;
-  const batchSlices = batchResult
-    ? [
-        { label: "Predicted Normal", value: batchNormalCount, color: "#22c55e" },
-        { label: "Predicted Attack", value: batchAttackCount, color: "#ef4444" },
-      ]
-    : [];
-
   return (
     <>
-      <ScopeBanner text="Prediction Lab sends explicit single or batch feature payloads to the FastAPI backend with strict per-dataset schema validation (WUSTL-EHMS-2020: 31, ECU-IoHT: 14, CICIoMT2024: 45). Backend Pydantic validation is authoritative." />
+      <PageIntro title="Ask the models">
+        The three datasets record different features, so each one has its own model. Pick a dataset, give the model a
+        record, and it answers Normal or Attack.
+      </PageIntro>
+      <CheckAllDatasets meta={meta} />
+      <CheckOwnRecord meta={meta} />
+    </>
+  );
+}
 
-      {error && <ErrorBanner title="Prediction Validation / API Error" message={error} />}
+/** Sends one test record of each dataset to the main model of that dataset. */
+function CheckAllDatasets({ meta }: { meta: MultiDatasetMetricsResponse | null }) {
+  const [answers, setAnswers] = useState<Partial<Record<DatasetId, SinglePredictionResponse>>>({});
+  const [truth, setTruth] = useState<"normal" | "attack" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-      <div className="split-ide">
-        {/* Left Pane: IDE Request Editor */}
-        <section className="card" aria-label="Prediction request editor">
-          <div className="card-header-row">
-            <h2 className="section-title" style={{ margin: 0 }}>
-              <Terminal size={16} aria-hidden="true" />
-              Run Inference (POST /predict or POST /predict/batch)
-            </h2>
-            <span className="muted-text mono">
-              {activeFeatureCount} {datasetId} features ({modelId})
-            </span>
-          </div>
+  const run = async (kind: "normal" | "attack") => {
+    setBusy(true);
+    setError(null);
+    try {
+      const results = await Promise.all(
+        DATASETS.map(({ id }) => {
+          const features = sampleRecord(id, kind, false, meta);
+          if (!features) throw new ApiError(0, "no_sample", "The sample records are not loaded yet. Try again.");
+          return apiClient.predictSingle({
+            model_id: modelIdFor(id, "binary", "fedlgbm_secagg_dp"),
+            input_mode: rawInputMode(id),
+            features,
+          });
+        })
+      );
+      setAnswers(Object.fromEntries(DATASETS.map(({ id }, index) => [id, results[index]])));
+      setTruth(kind);
+    } catch (err: unknown) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-          <div className="btn-row" aria-label="Authentic sample records">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => loadSample("normal")}
-              disabled={loading}
-            >
-              <FileCheck2 size={14} aria-hidden="true" />
-              Load Sample Normal Record
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => loadSample("attack")}
-              disabled={loading}
-            >
-              <ShieldAlert size={14} aria-hidden="true" />
-              Load Sample Attack Record
-            </button>
-            {datasetId === "wustl_ehms" && inputMode === "raw_wustl" ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={loadMissedAttack}
-                disabled={loading}
-                title="A real Spoofing record that the privacy model misses and the model without noise detects"
-              >
-                <ShieldAlert size={14} aria-hidden="true" />
-                Load Missed Attack Example
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleFormatJson}
-              disabled={loading || !rawJson.trim()}
-            >
-              <Braces size={14} aria-hidden="true" />
-              Format JSON
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="pred-dataset">Target Dataset</label>
-                <select
-                  id="pred-dataset"
-                  value={datasetId}
-                  onChange={(e) => handleDatasetChange(e.target.value as DatasetId)}
-                >
-                  {(Object.keys(DATASET_LABELS) as DatasetId[]).map((did) => (
-                    <option key={did} value={did}>
-                      {DATASET_LABELS[did]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="pred-task">Classification Task</label>
-                <select
-                  id="pred-task"
-                  value={taskType}
-                  onChange={(e) => setTaskType(e.target.value as TaskType)}
-                >
-                  <option value="binary">Binary (Normal vs Attack)</option>
-                  <option value="multiclass">Multi-Class Attack Families</option>
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="pred-model">Authoritative Model</label>
-                <select
-                  id="pred-model"
-                  value={modelVariant}
-                  onChange={(e) => {
-                    const next = e.target.value as ModelVariant;
-                    setModelVariant(next);
-                    if (isRawFeatureVariant(next) && inputMode === "prescaled_processed") {
-                      handleInputModeChange(datasetId === "wustl_ehms" ? "raw_wustl" : "raw_dataset");
-                    }
-                  }}
-                >
-                  <option value="fedlgbm_secagg_dp">fedlgbm_secagg_dp (Flower + SecAgg+ + DP)</option>
-                  <option value="fedlgbm_secagg">fedlgbm_secagg (Flower + SecAgg+, no DP)</option>
-                  <option value="centralized_baseline">centralized_baseline</option>
-                  <option value="federated_iid">federated_iid</option>
-                  <option value="federated_non_iid">federated_non_iid</option>
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="pred-mode">Explicit Input Mode</label>
-                <select
-                  id="pred-mode"
-                  value={inputMode}
-                  onChange={(e) => handleInputModeChange(e.target.value as InputMode)}
-                >
-                  {!isRawFeatureVariant(modelVariant) ? (
-                    <option value="prescaled_processed">prescaled_processed</option>
-                  ) : null}
-                  {datasetId === "wustl_ehms" ? (
-                    <option value="raw_wustl">raw_wustl</option>
-                  ) : (
-                    <option value="raw_dataset">raw_dataset</option>
-                  )}
-                </select>
-              </div>
-
-              <div className="field">
-                <label htmlFor="pred-type">Request Mode</label>
-                <select
-                  id="pred-type"
-                  value={isBatch ? "batch" : "single"}
-                  onChange={(e) => handleRequestModeChange(e.target.value === "batch")}
-                >
-                  <option value="single">Single Record (POST /predict)</option>
-                  <option value="batch">Batch (POST /predict/batch, max 500)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="pred-json">
-                {isBatch
-                  ? "JSON Array of Feature Objects (1–500 records)"
-                  : datasetId === "wustl_ehms"
-                    ? "JSON Object of 31 WUSTL Features"
-                    : `JSON Object of ${activeFeatureCount} ${datasetId} Features`}
-              </label>
-              <textarea
-                id="pred-json"
-                spellCheck={false}
-                placeholder={
-                  isBatch
-                    ? '[{"Flgs": 0.0, "Sport": 0.1, ...}]'
-                    : '{"Flgs": 0.0, "Sport": 0.1, ...}'
-                }
-                value={rawJson}
-                onChange={(e) => setRawJson(e.target.value)}
-              />
-            </div>
-
-            <div className="btn-row">
-              <button type="submit" className="btn btn-primary" disabled={loading}>
-                <Send size={15} aria-hidden="true" />
-                {loading ? "Scoring..." : "Submit Prediction"}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Right Pane: Response & Diagnostic Inspector */}
-        <section className="card" aria-label="Prediction output inspector" aria-live="polite">
-          <div className="card-header-row">
-            <h2 className="section-title" style={{ margin: 0 }}>
-              {singleResult
-                ? "Single Prediction Result"
-                : batchResult
-                ? "Batch Inference Inspector"
-                : "Response Inspector"}
-            </h2>
-            {singleResult && (
-              <span
-                className={`badge ${
-                  singleResult.predicted_label > 0 ? "badge-attack" : "badge-normal"
-                }`}
-              >
-                {singleResult.prediction} (label={singleResult.predicted_label})
-              </span>
-            )}
-            {batchResult && (
-              <span className="badge badge-info mono">
-                {batchResult.total_records} records | {batchAttackCount} attack
-              </span>
-            )}
-          </div>
-
-          {!singleResult && !batchResult && (
-            <div className="banner banner-info" role="status">
-              <span>
-                Load a sample telemetry vector or paste a 31-feature JSON payload and submit to inspect
-                detector probabilities, federated client soft-votes, and raw response JSON.
-              </span>
-            </div>
-          )}
-
-          {singleResult && (
-            <>
-              <div className="grid-2">
-                <div>
-                  <p className="kpi-label">Model Used</p>
-                  <p className="mono" style={{ margin: "4px 0 0", fontWeight: 600 }}>
-                    {singleResult.model_id}
+  return (
+    <Panel
+      title="One record from each dataset"
+      description="Sends a real test record to all three main models at the same time."
+      actions={
+        <div className="btn-row">
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run("normal")}>
+            Check normal records
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run("attack")}>
+            Check attack records
+          </button>
+        </div>
+      }
+    >
+      {error && <ErrorBanner title="Check failed" message={error} />}
+      <div className="three-columns">
+        {DATASETS.map(({ id, color }) => {
+          const answer = answers[id];
+          return (
+            <div key={id} className="answer-card" style={{ "--dataset-color": color } as React.CSSProperties}>
+              <DatasetTag id={id} />
+              {answer ? (
+                <div key={answer.attack_probability} className="answer-body">
+                  <Verdict isAttack={answer.is_intrusion} text={answer.prediction} />
+                  <ProbabilityMeter value={answer.attack_probability} color={color} />
+                  <p className="muted-text">
+                    The record really is {truth === "attack" ? "an attack" : "normal"}, so the answer is{" "}
+                    {answer.is_intrusion === (truth === "attack") ? "correct" : "wrong"}.
                   </p>
                 </div>
-                <div>
-                  <p className="kpi-label">Attack Probability</p>
-                  <p className="kpi-value mono">{singleResult.attack_probability.toFixed(6)}</p>
-                </div>
-                <div>
-                  <p className="kpi-label">Inference Latency</p>
-                  <p className="kpi-value mono">
-                    {singleResult.inference_latency_ms.toFixed(3)} ms
-                  </p>
-                </div>
-                <div>
-                  <p className="kpi-label">Decision Threshold</p>
-                  <p className="kpi-value mono">0.50</p>
-                </div>
-              </div>
-
-              <div>
-                <div className="card-header-row" style={{ marginBottom: 6 }}>
-                  <span className="kpi-label">Attack Probability Meter</span>
-                  <span className="mono" style={{ fontSize: 12 }}>
-                    {singleProbPct.toFixed(2)}%
-                  </span>
-                </div>
-                <div
-                  className="meter-track"
-                  role="progressbar"
-                  aria-label="Attack probability meter"
-                  aria-valuenow={Math.round(singleProbPct)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className="meter-fill"
-                    style={{
-                      width: `${singleProbPct}%`,
-                      background:
-                        singleResult.predicted_label === 1
-                          ? "var(--color-danger)"
-                          : "var(--color-normal-fg)",
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <p className="kpi-label" style={{ marginBottom: 8 }}>
-                  Federated Client Probability Breakdown
-                </p>
-                {singleResult.client_probabilities ? (
-                  <div className="grid-3">
-                    {Object.entries(singleResult.client_probabilities).map(([cid, prob]) => {
-                      const pct = Math.max(0, Math.min(100, prob * 100));
-                      return (
-                        <div
-                          key={cid}
-                          style={{
-                            padding: 10,
-                            borderRadius: 6,
-                            border: "1px solid var(--color-border)",
-                            background: "var(--color-surface-elevated)",
-                          }}
-                        >
-                          <div className="card-header-row" style={{ marginBottom: 6 }}>
-                            <span style={{ fontSize: 12, fontWeight: 600 }}>Client {cid}</span>
-                            <span className="mono" style={{ fontSize: 12 }}>
-                              {prob.toFixed(4)}
-                            </span>
-                          </div>
-                          <div className="meter-track">
-                            <div
-                              className="meter-fill"
-                              style={{ width: `${pct}%`, background: "var(--color-cyan)" }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="muted-text">N/A (centralized single-model detector)</p>
-                )}
-              </div>
-
-              {singleResult.class_probabilities && (
-                <MetricComparisonChart
-                  title="Multi-Class Posterior Distribution"
-                  subtitle={`Predicted class probabilities from ${singleResult.model_id}`}
-                  items={Object.entries(singleResult.class_probabilities).map(([cname, prob]) => ({
-                    label: cname,
-                    value: prob,
-                    displayValue: `${(prob * 100).toFixed(2)}%`,
-                    color: cname.toLowerCase().includes("normal") || cname === "Benign" || cname === "No Attack"
-                      ? "#22c55e"
-                      : "#ef4444",
-                  }))}
-                  maxValue={1}
-                />
+              ) : (
+                <p className="muted-text">No record checked yet.</p>
               )}
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
 
-              <div>
-                <p className="kpi-label" style={{ marginBottom: 6 }}>
-                  Raw Response JSON
-                </p>
-                <pre className="json-preview mono" aria-label="Raw JSON response">
-                  {JSON.stringify(singleResult, null, 2)}
-                </pre>
-              </div>
-            </>
-          )}
+/** The form for one record, or a list of records, of one dataset. */
+function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) {
+  const [dataset, setDataset] = useState<DatasetId>("wustl_ehms");
+  const [task, setTask] = useState<TaskType>("binary");
+  const [variant, setVariant] = useState<ModelVariant>("fedlgbm_secagg_dp");
+  const [scaled, setScaled] = useState(false);
+  const [text, setText] = useState("");
+  const [sample, setSample] = useState<SampleKind | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [single, setSingle] = useState<SinglePredictionResponse | null>(null);
+  const [batch, setBatch] = useState<BatchPredictionResponse | null>(null);
 
-          {batchResult && (
-            <>
-              <div className="grid-2">
-                <div>
-                  <p className="kpi-label">Model Used</p>
-                  <p className="mono" style={{ margin: "4px 0 0", fontWeight: 600 }}>
-                    {batchResult.model_id}
-                  </p>
-                </div>
-                <div>
-                  <p className="kpi-label">Scored Records</p>
-                  <p className="kpi-value mono">{batchResult.total_records}</p>
-                </div>
-                <div>
-                  <p className="kpi-label">Total Batch Latency</p>
-                  <p className="kpi-value mono">
-                    {batchResult.inference_latency_ms.toFixed(2)} ms
-                  </p>
-                </div>
-                <div>
-                  <p className="kpi-label">Per-Sample Latency</p>
-                  <p className="kpi-value mono">
-                    {batchResult.latency_ms_per_sample.toFixed(3)} ms
-                  </p>
-                </div>
-              </div>
+  const modelId = modelIdFor(dataset, task, variant);
+  const acceptsScaled = dataset === "wustl_ehms" && !variant.startsWith("fedlgbm");
+  const useScaled = scaled && acceptsScaled;
+  const featureCount = datasetInfo(dataset).features;
 
-              <div>
-                <p className="kpi-label" style={{ marginBottom: 6 }}>
-                  Raw Response JSON
-                </p>
-                <pre className="json-preview mono" aria-label="Raw JSON response">
-                  {JSON.stringify(batchResult, null, 2)}
-                </pre>
-              </div>
-            </>
-          )}
-        </section>
+  const clearAnswer = () => {
+    setError(null);
+    setSingle(null);
+    setBatch(null);
+  };
+
+  const changeDataset = (next: DatasetId) => {
+    setDataset(next);
+    setText("");
+    setSample(null);
+    clearAnswer();
+  };
+
+  const loadSample = (kind: SampleKind) => {
+    clearAnswer();
+    const record = sampleRecord(dataset, kind, useScaled, meta);
+    if (!record) {
+      setError("The sample records are not loaded yet. Try again.");
+      return;
+    }
+    setText(JSON.stringify(record, null, 2));
+    setSample(kind);
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    clearAnswer();
+    const isList = text.trim().startsWith("[");
+    const parsed = parseFeaturePayload(text, isList);
+    if (parsed.error || !parsed.data) {
+      setError(parsed.error ?? "The record could not be read.");
+      return;
+    }
+    const target = {
+      model_id: modelId,
+      input_mode: useScaled ? ("prescaled_processed" as const) : rawInputMode(dataset),
+    };
+    setBusy(true);
+    try {
+      if (isList) {
+        const features = parsed.data as Array<Record<string, unknown>>;
+        setBatch(await apiClient.predictBatch({ ...target, features }));
+      } else {
+        setSingle(await apiClient.predictSingle({ ...target, features: parsed.data as Record<string, unknown> }));
+      }
+    } catch (err: unknown) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Your own record" description="Load a sample, change some values, and see how the answer changes.">
+      <div className="btn-row">
+        <Segmented
+          label="Dataset"
+          value={dataset}
+          onChange={changeDataset}
+          options={DATASETS.map(({ id }) => ({ value: id, label: <DatasetTag id={id} /> }))}
+        />
       </div>
 
-      {singleResult && (
-        <div className="grid-2">
-          <DonutChart
-            title="Predicted Class Probability Distribution"
-            subtitle="Binary Normal (1 - P) vs. Attack (P) probability"
-            slices={singleDonutSlices}
-            centerLabel="Probability"
-          />
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <MetricComparisonChart
-              title="Class Probability Bars"
-              subtitle="Binary detector output probabilities"
-              items={singleBarItems}
-              maxValue={1}
-            />
-            {!singleResult.class_probabilities && (
-              <div className="banner banner-info" role="note">
-                <span>
-                  Per-category probabilities are unavailable in binary mode; switch Classification
-                  Task to Multi-Class Attack Families to inspect full per-class probabilities.
-                </span>
-              </div>
+      <form className="predict-form" onSubmit={handleSubmit}>
+        <div className="predict-input">
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="predict-task">Question</label>
+              <select
+                id="predict-task"
+                value={task}
+                onChange={(e) => {
+                  setTask(e.target.value as TaskType);
+                  setSample(null);
+                  clearAnswer();
+                }}
+              >
+                <option value="binary">Is it an attack?</option>
+                <option value="multiclass">Which type of attack is it?</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="predict-model">Model</label>
+              <select
+                id="predict-model"
+                value={variant}
+                onChange={(e) => {
+                  setVariant(e.target.value as ModelVariant);
+                  clearAnswer();
+                }}
+              >
+                {Object.entries(MODELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="btn-row">
+            <button type="button" className="btn btn-secondary" onClick={() => loadSample("normal")}>
+              Load normal sample
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => loadSample("attack")}>
+              Load attack sample
+            </button>
+            {dataset === "wustl_ehms" && task === "binary" && !useScaled && (
+              <button type="button" className="btn btn-secondary" onClick={() => loadSample("missed")}>
+                Load hidden attack
+              </button>
             )}
           </div>
+
+          <div className="field">
+            <label htmlFor="predict-record">Record with {featureCount} features (JSON)</label>
+            <textarea
+              id="predict-record"
+              className="mono"
+              rows={14}
+              spellCheck={false}
+              value={text}
+              placeholder={'Load a sample, or paste one record { ... } or a list of records [ ... ]'}
+              onChange={(e) => {
+                setText(e.target.value);
+                setSample(null);
+              }}
+            />
+          </div>
+
+          {acceptsScaled && (
+            <label className="check-line">
+              <input type="checkbox" checked={scaled} onChange={(e) => setScaled(e.target.checked)} />
+              The values are already scaled
+            </label>
+          )}
+
+          <div className="btn-row">
+            <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
+              <Send size={14} aria-hidden="true" />
+              {busy ? "Checking" : "Check record"}
+            </button>
+          </div>
+        </div>
+
+        <div className="predict-answer" aria-live="polite">
+          {error && <ErrorBanner title="The record was not checked" message={error} />}
+          {single && <SingleAnswer result={single} dataset={dataset} />}
+          {single && sample && <p className="sample-truth">{SAMPLE_TRUTH[sample]}</p>}
+          {batch && <BatchAnswer result={batch} />}
+          {!error && !single && !batch && <p className="muted-text">The answer of the model appears here.</p>}
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+function SingleAnswer({ result, dataset }: { result: SinglePredictionResponse; dataset: DatasetId }) {
+  const { color } = datasetInfo(dataset);
+  const classes = Object.entries(result.class_probabilities ?? {}).sort((a, b) => b[1] - a[1]);
+  const gateways = Object.entries(result.client_probabilities ?? {});
+
+  return (
+    <div className="answer-body">
+      <Verdict isAttack={result.is_intrusion} text={attackName(result.prediction)} />
+      <ProbabilityMeter value={result.attack_probability} color={color} />
+      {classes.length > 2 && (
+        <div>
+          <h4>Probability of each type</h4>
+          <BarList
+            label="Probability of each type"
+            max={1}
+            items={classes.map(([name, value]) => ({ label: attackName(name), value, text: percent(value), color }))}
+          />
         </div>
       )}
-
-      {batchResult && (
-        <>
-          <DonutChart
-            title="Batch Prediction Class Distribution"
-            subtitle={`Predicted Normal vs. Attack across ${batchResult.total_records} scored records`}
-            slices={batchSlices}
-            centerLabel="Records"
+      {gateways.length > 0 && (
+        <div>
+          <h4>Attack probability from each gateway model</h4>
+          <BarList
+            label="Attack probability from each gateway model"
+            max={1}
+            items={gateways.map(([id, value]) => ({
+              label: `Gateway ${Number(id) + 1}`,
+              value,
+              text: percent(value),
+              color,
+            }))}
           />
-
-          <section className="card" aria-live="polite">
-            <h2 className="section-title">
-              Batch Result ({batchResult.total_records} records |{" "}
-              {batchResult.inference_latency_ms.toFixed(2)} ms total |{" "}
-              {batchResult.latency_ms_per_sample.toFixed(3)} ms/sample)
-            </h2>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Prediction</th>
-                    <th scope="col">Label</th>
-                    <th scope="col">Attack Probability</th>
-                    <th scope="col">Client Breakdown</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {batchResult.predictions.map((p, idx) => (
-                    <tr key={idx}>
-                      <td className="mono">{idx}</td>
-                      <td>
-                        <span
-                          className={`badge ${
-                            p.predicted_label === 1 ? "badge-attack" : "badge-normal"
-                          }`}
-                        >
-                          {p.prediction}
-                        </span>
-                      </td>
-                      <td className="mono">{p.predicted_label}</td>
-                      <td className="mono">{p.attack_probability.toFixed(6)}</td>
-                      <td className="mono">
-                        {p.client_probabilities
-                          ? Object.entries(p.client_probabilities)
-                              .map(([k, v]) => `C${k}:${v.toFixed(3)}`)
-                              .join(" | ")
-                          : "N/A"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
+        </div>
       )}
-    </>
+      <p className="muted-text">Answered in {result.inference_latency_ms.toFixed(2)} ms.</p>
+      <details className="details-box">
+        <summary>Full answer of the backend</summary>
+        <pre className="json-preview">{JSON.stringify(result, null, 2)}</pre>
+      </details>
+    </div>
+  );
+}
+
+function BatchAnswer({ result }: { result: BatchPredictionResponse }) {
+  const attacks = result.predictions.filter((item) => item.is_intrusion).length;
+  return (
+    <div className="answer-body">
+      <p className="verdict">
+        {count(attacks)} of {count(result.total_records)} records are attacks
+      </p>
+      <div className="table-wrap feed">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Record</th>
+              <th scope="col">Answer</th>
+              <th scope="col">Attack probability</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.predictions.map((item, index) => (
+              <tr key={index}>
+                <td className="mono">{index + 1}</td>
+                <td>
+                  <span className={`badge ${item.is_intrusion ? "badge-attack" : "badge-normal"}`}>
+                    {attackName(item.prediction)}
+                  </span>
+                </td>
+                <td className="mono">{percent(item.attack_probability)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Verdict({ isAttack, text }: { isAttack: boolean; text: string }) {
+  return (
+    <p className={`verdict ${isAttack ? "attack" : "normal"}`}>
+      {isAttack ? <ShieldAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />}
+      {text}
+    </p>
+  );
+}
+
+function ProbabilityMeter({ value, color }: { value: number; color: string }) {
+  return (
+    <BarList
+      label="Attack probability"
+      max={1}
+      items={[{ label: "Attack probability", value, text: percent(value), color }]}
+    />
   );
 }

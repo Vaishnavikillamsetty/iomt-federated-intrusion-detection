@@ -1,8 +1,9 @@
 """
-PURPOSE: Plays recorded WUSTL traffic like a live stream and raises alerts.
+PURPOSE: Plays recorded traffic of the three datasets like a live stream and raises alerts.
 WHY:     We have no real hospital network. With a replay we can still show how the system
          works in real time.
-HOW:     1. read a few rows from the CSV file (one batch)
+HOW:     1. read a few rows from the CSV file (one batch); with all three datasets the files
+            take turns: WUSTL, ECU-IoHT, CICIoMT2024, WUSTL, ...
          2. put the real labels aside, so the model cannot see them
          3. ask the model: Normal or Attack?
          4. save an event for every record and an alert for every attack
@@ -11,6 +12,9 @@ HOW:     1. read a few rows from the CSV file (one batch)
 
 VIVA: Is this live traffic?
       No. It is recorded traffic, played in small batches. The page says this too.
+VIVA: How are three datasets played together?
+      Every dataset has its own file and its own model, because the features are different.
+      The batches take turns, and every answer is counted for its own dataset.
 VIVA: Does the alert use the real label?
       No. The alert uses only the answer of the model. The real label is used only to count
       how many answers were correct.
@@ -19,6 +23,7 @@ VIVA: What is a high alert?
 """
 
 from collections import deque
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import threading
@@ -26,7 +31,13 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 import uuid
 import pandas as pd
 
-from backend.schemas.replay import EXPECTED_SOURCE_INPUT_MODE
+from backend.schemas.replay import (
+    ALL_DATASETS,
+    ALL_DATASETS_SOURCES,
+    EXPECTED_SOURCE_INPUT_MODE,
+    SOURCE_DATASET_ID,
+    dataset_of_model,
+)
 from backend.services.inference_coordinator import InferenceCoordinator
 from backend.services.security_utils import sanitize_error_message
 
@@ -41,9 +52,26 @@ HIGH_ALERT_PROBABILITY = 0.85
 GROUND_TRUTH_COLUMNS = ("Label", "Attack_Category_Code", "Attack_Category", "Attack Category")
 
 SIMULATION_NOTE = (
-    "Simulated replay of recorded WUSTL-EHMS-2020 dataset traffic, "
+    "Simulated replay of recorded dataset traffic (WUSTL-EHMS-2020, ECU-IoHT, CICIoMT2024), "
     "NOT live medical-device network capture. Timestamps use the replay application clock."
 )
+EMPTY_EVALUATION = {
+    "evaluated_records": 0,
+    "true_positive": 0,  # attack, and the model said Attack
+    "false_positive": 0,  # normal, but the model said Attack (false alarm)
+    "true_negative": 0,  # normal, and the model said Normal
+    "false_negative": 0,  # attack, but the model said Normal (missed attack)
+}
+
+
+@dataclass(frozen=True)
+class RecordedStream:
+    """PURPOSE: One recorded file, and the model that checks it."""
+
+    dataset_id: str
+    csv_path: Path
+    model_id: str
+    input_mode: str
 
 
 class ReplayConflictError(Exception):
@@ -89,6 +117,12 @@ class ReplayService:
             # Test rows that were not used for training (made by data_processing/make_raw_test_split.py).
             "wustl_raw_test": (self.project_root / "dataset" / "processed" / "wustl_raw_test.csv").resolve(),
             "wustl_processed_test": (self.project_root / "dataset" / "processed" / "test.csv").resolve(),
+            "ecu_ioht_raw_test": (
+                self.project_root / "dataset" / "processed" / "ecu_ioht_raw_test.csv"
+            ).resolve(),
+            "ciciomt2024_raw_test": (
+                self.project_root / "dataset" / "processed" / "ciciomt2024_raw_test.csv"
+            ).resolve(),
             "wustl_raw": (
                 self.project_root
                 / "dataset"
@@ -125,11 +159,12 @@ class ReplayService:
         self._stopped_at: Optional[str] = None
 
         self._eval_counts: Optional[Dict[str, int]] = None
+        self._per_dataset: Dict[str, Dict[str, int]] = {}
         self._events: Deque[Dict[str, Any]] = deque(maxlen=self.events_maxlen)
         self._alerts: Deque[Dict[str, Any]] = deque(maxlen=self.alerts_maxlen)
 
     def _resolve_csv_path(self, source_dataset: str) -> Path:
-        """PURPOSE: Finds the CSV file. Only the three files in _approved_sources can be used."""
+        """PURPOSE: Finds the CSV file. Only the files in _approved_sources can be used."""
         if source_dataset not in self._approved_sources:
             raise ValueError(f"Unsupported source_dataset '{source_dataset}'.")
         if self._fixture_csv_path is not None:
@@ -142,6 +177,28 @@ class ReplayService:
         if not resolved.exists() or not resolved.is_file():
             raise FileNotFoundError(f"Approved dataset file not available for '{source_dataset}'.")
         return resolved
+
+    def _make_streams(self, source_dataset: str, model_id: str, input_mode: str) -> List[RecordedStream]:
+        """
+        PURPOSE: The files to play, each with its own model.
+        OUTPUT:  One stream, or three streams for "all_datasets_test".
+        """
+        if source_dataset != "all_datasets_test":
+            self.coordinator.model_service.validate_model_id(model_id)
+            path = self._resolve_csv_path(source_dataset)
+            return [RecordedStream(SOURCE_DATASET_ID[source_dataset], path, model_id, input_mode)]
+
+        kind_of_model = model_id.split("__", 1)[1]
+        streams = []
+        for source in ALL_DATASETS_SOURCES:
+            dataset_id = SOURCE_DATASET_ID[source]
+            own_model = self.coordinator.model_service.validate_model_id(f"{dataset_id}__{kind_of_model}")
+            streams.append(
+                RecordedStream(
+                    dataset_id, self._resolve_csv_path(source), own_model, EXPECTED_SOURCE_INPUT_MODE[source]
+                )
+            )
+        return streams
 
     def _sync_worker_state_locked(self) -> None:
         """PURPOSE: Changes "stopping" to "stopped" when the replay thread has ended."""
@@ -186,6 +243,7 @@ class ReplayService:
             "timestamp_source": "replay_application_clock",
             "simulation_note": SIMULATION_NOTE,
             "evaluation_summary": eval_copy,
+            "per_dataset": {dataset_id: dict(counts) for dataset_id, counts in self._per_dataset.items()},
         }
 
     def get_status(self) -> Dict[str, Any]:
@@ -241,13 +299,15 @@ class ReplayService:
                  batch_size     - records per step, interval_ms - pause between steps
                  max_records    - stop after this many records (None = whole file)
         """
-        self.coordinator.model_service.validate_model_id(model_id)
+        plays_all = source_dataset == "all_datasets_test"
+        if plays_all != (dataset_of_model(model_id) == ALL_DATASETS):
+            raise ValueError(f"model '{model_id}' does not fit source_dataset '{source_dataset}'.")
         expected_mode = EXPECTED_SOURCE_INPUT_MODE.get(source_dataset)
         if expected_mode is None or input_mode != expected_mode:
             raise ValueError(
                 f"source_dataset '{source_dataset}' requires input_mode '{expected_mode}', got '{input_mode}'."
             )
-        csv_path = self._resolve_csv_path(source_dataset)
+        streams = self._make_streams(source_dataset, model_id, input_mode)
 
         with self._state_lock:
             self._sync_worker_state_locked()
@@ -279,13 +339,19 @@ class ReplayService:
             self._started_at = _utc_now_iso()
             self._stopped_at = None
             self._eval_counts = None
+            self._per_dataset = {
+                stream.dataset_id: {
+                    "processed_count": 0, "normal_count": 0, "attack_alert_count": 0, **EMPTY_EVALUATION
+                }
+                for stream in streams
+            }
             self._events.clear()
             self._alerts.clear()
 
             self._stop_event.clear()
             worker = threading.Thread(
                 target=self._run_worker,
-                args=(csv_path, model_id, input_mode, int(batch_size), int(interval_ms), self._max_records),
+                args=(streams, int(batch_size), int(interval_ms), self._max_records),
                 name="iomt-replay-worker",
                 daemon=True,
             )
@@ -340,59 +406,70 @@ class ReplayService:
 
     def _run_worker(
         self,
-        csv_path: Path,
-        model_id: str,
-        input_mode: str,
+        streams: List[RecordedStream],
         batch_size: int,
         interval_ms: int,
         max_records: Optional[int],
     ) -> None:
-        """PURPOSE: Plays the file from start to end, batch by batch."""
+        """PURPOSE: Plays the recorded files from start to end, batch by batch."""
         failed = False
         try:
-            failed = self._play_file(csv_path, model_id, input_mode, batch_size, interval_ms, max_records)
+            failed = self._play_streams(streams, batch_size, interval_ms, max_records)
         except Exception as exc:
             failed = True
-            self._save_error(exc, csv_path)
+            self._save_error(exc, streams)
         self._finish(failed)
 
-    def _play_file(
-        self,
-        csv_path: Path,
-        model_id: str,
-        input_mode: str,
-        batch_size: int,
-        interval_ms: int,
-        max_records: Optional[int],
+    def _play_streams(
+        self, streams: List[RecordedStream], batch_size: int, interval_ms: int, max_records: Optional[int]
     ) -> bool:
         """
         PURPOSE: The main loop of the replay.
+        HOW:     The streams take turns, one batch each. A stream that has no more rows leaves.
         OUTPUT:  True if too many batches failed one after another, otherwise False.
         """
         rows_played = 0
         errors_in_a_row = 0
-        # nrows stops at max_records, chunksize reads only one batch at a time.
-        with pd.read_csv(csv_path, chunksize=batch_size, nrows=max_records) as batches:
-            for batch in batches:
-                if self._stop_event.is_set():
+        waiting = deque()
+        try:
+            for stream in streams:
+                # chunksize reads only one batch at a time, so big files need little memory.
+                waiting.append((stream, pd.read_csv(stream.csv_path, chunksize=batch_size, nrows=max_records)))
+
+            while waiting and not self._stop_event.is_set():
+                if max_records is not None and rows_played >= max_records:
                     break
+                stream, batches = waiting.popleft()
+                batch = next(batches, None)
+                if batch is None:
+                    batches.close()
+                    continue
+                waiting.append((stream, batches))
+                if max_records is not None:
+                    batch = batch.head(max_records - rows_played)
                 if len(batch) == 0:  # the file has a header but no rows
                     continue
+
                 records, real_labels = self._separate_labels(batch)
                 try:
-                    result = self.coordinator.predict_batch(records, model_id=model_id, input_mode=input_mode)
+                    result = self.coordinator.predict_batch(
+                        records, model_id=stream.model_id, input_mode=stream.input_mode
+                    )
                 except Exception as exc:
-                    self._save_error(exc, csv_path)
+                    self._save_error(exc, streams)
                     errors_in_a_row += 1
                     if errors_in_a_row >= self.max_consecutive_errors:
                         return True
                 else:
                     errors_in_a_row = 0
-                    self._save_results(result, model_id, rows_played, real_labels)
+                    self._save_results(result, stream, rows_played, real_labels)
 
                 rows_played += len(batch)
                 # Waits for the pause time, but wakes up at once if the user presses Stop.
                 self._stop_event.wait(timeout=interval_ms / 1000.0)
+        finally:
+            for _, batches in waiting:
+                batches.close()
         return False
 
     @staticmethod
@@ -411,7 +488,7 @@ class ReplayService:
         return batch.drop(columns=label_columns), real_labels
 
     def _save_results(
-        self, result: Dict[str, Any], model_id: str, first_row: int, real_labels: Optional[List[int]]
+        self, result: Dict[str, Any], stream: RecordedStream, first_row: int, real_labels: Optional[List[int]]
     ) -> None:
         """PURPOSE: Makes one event per record and one alert per attack, then updates the counters."""
         batch_id = str(uuid.uuid4())
@@ -428,7 +505,8 @@ class ReplayService:
                 "timestamp": timestamp,
                 "timestamp_source": "replay_application_clock",
                 "timestamp_scope": "batch",
-                "model_id": model_id,
+                "model_id": stream.model_id,
+                "dataset_id": stream.dataset_id,
                 "prediction": str(prediction["predicted_class"]),
                 "attack_probability": float(prediction["attack_probability"]),
                 "inference_latency_ms": float(result["latency_ms_per_sample"]),
@@ -449,22 +527,24 @@ class ReplayService:
             self._attack_alert_count += len(alerts)
             self._high_severity_count += high_alerts
             self._medium_severity_count += len(alerts) - high_alerts
+            own_counts = self._per_dataset[stream.dataset_id]
+            own_counts["processed_count"] += len(events)
+            own_counts["normal_count"] += len(events) - len(alerts)
+            own_counts["attack_alert_count"] += len(alerts)
             if real_labels is not None:
-                self._count_correct_answers(events, real_labels)
+                if self._eval_counts is None:
+                    self._eval_counts = dict(EMPTY_EVALUATION)
+                self._count_correct_answers(events, real_labels, [self._eval_counts, own_counts])
 
-    def _count_correct_answers(self, events: List[Dict[str, Any]], real_labels: List[int]) -> None:
+    @staticmethod
+    def _count_correct_answers(
+        events: List[Dict[str, Any]], real_labels: List[int], counters: List[Dict[str, int]]
+    ) -> None:
         """
         PURPOSE: Compares the model's answers with the real labels.
         WHY:     Only for the score on the website. The alerts are already made at this point.
+        INPUT:   counters - where to add the result: the whole replay, and this dataset
         """
-        if self._eval_counts is None:
-            self._eval_counts = {
-                "evaluated_records": 0,
-                "true_positive": 0,  # attack, and the model said Attack
-                "false_positive": 0,  # normal, but the model said Attack (false alarm)
-                "true_negative": 0,  # normal, and the model said Normal
-                "false_negative": 0,  # attack, but the model said Normal (missed attack)
-            }
         outcome_names = {
             (1, 1): "true_positive",
             (0, 1): "false_positive",
@@ -472,16 +552,19 @@ class ReplayService:
             (1, 0): "false_negative",
         }
         for event, real_label in zip(events, real_labels):
-            self._eval_counts["evaluated_records"] += 1
             outcome = outcome_names.get((real_label, event["predicted_label"]))
-            if outcome is not None:
-                self._eval_counts[outcome] += 1
+            for counts in counters:
+                counts["evaluated_records"] += 1
+                if outcome is not None:
+                    counts[outcome] += 1
 
-    def _save_error(self, exc: Exception, csv_path: Path) -> None:
+    def _save_error(self, exc: Exception, streams: List[RecordedStream]) -> None:
         """PURPOSE: Counts the error and keeps its text, without folder names of our computer."""
         with self._state_lock:
             self._error_count += 1
-            self._last_error = sanitize_error_message(exc, [self.project_root, csv_path])
+            self._last_error = sanitize_error_message(
+                exc, [self.project_root, *(stream.csv_path for stream in streams)]
+            )
 
     def _finish(self, failed: bool) -> None:
         """PURPOSE: Sets the final status when the replay thread ends."""
