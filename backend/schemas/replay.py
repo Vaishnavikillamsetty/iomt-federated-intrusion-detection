@@ -100,6 +100,7 @@ class ReplayStartRequest(BaseModel):
     max_records: Optional[int] = Field(
         default=None,
         ge=1,
+        le=10_000_000,
         description="Optional cap on total records to replay before completing.",
     )
 

@@ -33,6 +33,7 @@ from fastapi.security import OAuth2PasswordBearer
 import jwt
 
 from backend.schemas.auth import AuthenticatedUser, RoleLiteral
+from backend.services.demo_passwords import load_demo_password
 
 logger = logging.getLogger("backend.auth")
 
@@ -100,15 +101,15 @@ JWT_ALGORITHM = "HS256"
 VALID_ROLES: Tuple[RoleLiteral, ...] = ("admin", "analyst", "viewer")
 DEFAULT_TOKEN_TTL_SECONDS = 3600
 MIN_PROD_JWT_SECRET_LEN = 32
+MAX_PASSWORD_BYTES = 72  # bcrypt cannot read more
 
-# Demo accounts for our own computer. Only the hashes are here, never the passwords.
+# Demo accounts for our own computer. The passwords are not in the code (see demo_passwords.py).
 _DEV_DEMO_ACCOUNT_SEEDS = (
     {
         "username": "admin",
         "email": "admin@iomt-soc.local",
         "name": "SOC Administrator",
         "role": "admin",
-        "default_hash": "$2b$10$7m4/3fo4BZtLT136lCz/jOvQd1c3YVf0ck9ZbiXLn9Jpae.ZAABQu",
         "env_email": "IOMT_DEMO_ADMIN_EMAIL",
         "env_password": "IOMT_DEMO_ADMIN_PASSWORD",
     },
@@ -117,7 +118,6 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
         "email": "analyst@iomt-soc.local",
         "name": "Security Analyst",
         "role": "analyst",
-        "default_hash": "$2b$10$oEsba1jPFbXo9fvBrK9bQ.W4xfyFRl3sZqzmjHuqo8ZkW2R/qbNYe",
         "env_email": "IOMT_DEMO_ANALYST_EMAIL",
         "env_password": "IOMT_DEMO_ANALYST_PASSWORD",
     },
@@ -126,7 +126,6 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
         "email": "viewer@iomt-soc.local",
         "name": "SOC Auditor",
         "role": "viewer",
-        "default_hash": "$2b$10$of9HtLlLdskCJpo7SBKRj.qXhgNGZXZpvQDka0eWruiY1xRMnO3km",
         "env_email": "IOMT_DEMO_VIEWER_EMAIL",
         "env_password": "IOMT_DEMO_VIEWER_PASSWORD",
     },
@@ -134,7 +133,7 @@ _DEV_DEMO_ACCOUNT_SEEDS = (
 
 # Used when the email does not exist, so that this case takes the same time as a wrong
 # password. Otherwise an attacker could find out which emails exist.
-_DUMMY_BCRYPT_HASH = b"$2b$10$7m4/3fo4BZtLT136lCz/jOvQd1c3YVf0ck9ZbiXLn9Jpae.ZAABQu"
+_DUMMY_BCRYPT_HASH = bcrypt.hashpw(secrets.token_bytes(32), bcrypt.gensalt(rounds=10))
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/auth/token",
@@ -180,6 +179,8 @@ def hash_password(plain_password: str) -> bytes:
     """PURPOSE: Makes the bcrypt hash of a password. A random "salt" makes equal passwords look different."""
     if not isinstance(plain_password, str) or not plain_password:
         raise AuthConfigurationError("Password cannot be empty.")
+    if len(plain_password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise AuthConfigurationError(f"Password cannot be longer than {MAX_PASSWORD_BYTES} bytes.")
     return bcrypt.hashpw(plain_password.encode("utf-8"), bcrypt.gensalt(rounds=10))
 
 
@@ -312,19 +313,14 @@ class AuthService:
                 email = os.environ.get(spec["env_email"], spec["email"]).strip().lower()
                 if email in self._users_by_email:
                     continue
-                pw_override = os.environ.get(spec["env_password"])
-                pw_hash = (
-                    hash_password(pw_override)
-                    if pw_override is not None and pw_override != ""
-                    else spec["default_hash"].encode("utf-8")
-                )
+                password = os.environ.get(spec["env_password"]) or load_demo_password(spec["role"])
                 self._register_user(
                     AuthUserRecord(
                         username=spec["username"],
                         email=email,
                         name=spec["name"],
                         role=spec["role"],  # type: ignore[arg-type]
-                        password_hash=pw_hash,
+                        password_hash=hash_password(password),
                     )
                 )
             logger.info(

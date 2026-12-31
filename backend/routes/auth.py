@@ -23,6 +23,7 @@ from backend.schemas.auth import (
     LoginResponse,
 )
 from backend.schemas.responses import ErrorResponse
+from backend.security import visitor_address
 from backend.services.auth import get_auth_service, get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -38,7 +39,7 @@ def _authenticate_and_issue_token(request: Request, email: str, password: str) -
              3. correct -> create the token
     """
     auth_svc = get_auth_service(request)
-    address = request.client.host if request.client else "unknown"
+    address = visitor_address(request)
     wait_seconds = auth_svc.login_limiter.begin(address, email)
     if wait_seconds > 0:
         retry_after = max(1, math.ceil(wait_seconds))

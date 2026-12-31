@@ -47,7 +47,3 @@ class DataLoader:
         df = pd.read_csv(file_path)
         print(f"[DataLoader] Successfully loaded {len(df):,} records and {df.shape[1]} columns.")
         return df
-
-    def get_ciciomt_dir(self) -> Path:
-        """PURPOSE: The folder of the CICIoMT2024 dataset."""
-        return self.raw_dir / "CICIoMT2024"

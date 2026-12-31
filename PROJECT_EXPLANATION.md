@@ -475,7 +475,7 @@ In this method each gateway trains its own complete model. The final answer is t
 - Does: starts the API. `start_services()` loads users, models and saved scores once. `create_app()` adds the safety checks and connects all addresses.
 
 **`backend/security.py`**
-- Does: refuses requests larger than 2 MB, adds safety headers, and decides which website may call the API.
+- Does: refuses requests larger than 2 MB, adds safety headers, and decides which website may call the API. On the public website it also tells the browser to use only HTTPS and to run only our own scripts.
 
 **`backend/error_handlers.py`**
 - Does: gives every error the same shape, so the website can show a clear message.
@@ -508,6 +508,9 @@ In this method each gateway trains its own complete model. The final answer is t
 
 **`backend/services/auth.py`**
 - Does: checks passwords, creates tokens, and checks roles. Passwords are stored as bcrypt hashes, not as plain text. After 5 wrong passwords, the account is blocked for one minute.
+
+**`backend/services/demo_passwords.py`**
+- Does: makes random passwords for the three demo accounts and saves them in `frontend/.env.development.local`. This file stays on your computer, so no password is on GitHub.
 
 **`backend/services/metrics_service.py`**
 - Does: reads saved scores from `results/`. It never trains. `get_dashboard()` collects the scores of all three datasets for the Overview page.
@@ -656,6 +659,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+Start the backend first. At its first start it makes the demo passwords, and the demo buttons on the login page then work. To see or change a password, open `frontend/.env.development.local`.
 
 Open `http://127.0.0.1:5173`. The API list is at `http://127.0.0.1:8000/docs`.
 

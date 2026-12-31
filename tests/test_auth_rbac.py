@@ -23,6 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from tests.demo_accounts import ADMIN_PASSWORD, ANALYST_PASSWORD, VIEWER_PASSWORD
 from backend.services.auth import AuthConfigurationError, AuthService
 
 
@@ -201,7 +202,7 @@ def test_http_jwt_and_rbac_matrix():
         ).status_code == 401
         assert requests.post(
             f"{base_url}/auth/login",
-            json={"email": "nobody@iomt-soc.local", "password": "Admin@123"},
+            json={"email": "nobody@iomt-soc.local", "password": ADMIN_PASSWORD},
             timeout=5.0,
         ).status_code == 401
 
@@ -212,8 +213,8 @@ def test_http_jwt_and_rbac_matrix():
         # - overlong password (>256 chars) -> 401 safely
         for bad_form in (
             {"username": "admin@iomt-soc.local", "password": "WrongPassword!", "grant_type": "password"},
-            {"username": "nobody@iomt-soc.local", "password": "Admin@123", "grant_type": "password"},
-            {"username": "admin", "password": "Admin@123", "grant_type": "password"},
+            {"username": "nobody@iomt-soc.local", "password": ADMIN_PASSWORD, "grant_type": "password"},
+            {"username": "admin", "password": ADMIN_PASSWORD, "grant_type": "password"},
             {"username": "admin@iomt-soc.local", "password": "X" * 300, "grant_type": "password"},
         ):
             r_bad_tok = requests.post(f"{base_url}/auth/token", data=bad_form, timeout=5.0)
@@ -223,9 +224,9 @@ def test_http_jwt_and_rbac_matrix():
         # Valid logins via BOTH OAuth2 form (/auth/token) and JSON (/auth/login) for all 3 roles + /auth/me
         tokens = {}
         creds = [
-            ("admin", "admin@iomt-soc.local", "Admin@123", "SOC Administrator"),
-            ("analyst", "analyst@iomt-soc.local", "Analyst@123", "Security Analyst"),
-            ("viewer", "viewer@iomt-soc.local", "Viewer@123", "SOC Auditor"),
+            ("admin", "admin@iomt-soc.local", ADMIN_PASSWORD, "SOC Administrator"),
+            ("analyst", "analyst@iomt-soc.local", ANALYST_PASSWORD, "Security Analyst"),
+            ("viewer", "viewer@iomt-soc.local", VIEWER_PASSWORD, "SOC Auditor"),
         ]
         for role, email, pw, expected_name in creds:
             # 1. OAuth2 Password form (/auth/token, including case/whitespace tolerance)
@@ -355,12 +356,12 @@ def test_http_jwt_and_rbac_matrix():
         # Default demo account MUST be disabled in production (both JSON and OAuth2 token routes)
         assert requests.post(
             f"{prod_url}/auth/login",
-            json={"email": "admin@iomt-soc.local", "password": "Admin@123"},
+            json={"email": "admin@iomt-soc.local", "password": ADMIN_PASSWORD},
             timeout=5.0,
         ).status_code == 401
         assert requests.post(
             f"{prod_url}/auth/token",
-            data={"username": "admin@iomt-soc.local", "password": "Admin@123", "grant_type": "password"},
+            data={"username": "admin@iomt-soc.local", "password": ADMIN_PASSWORD, "grant_type": "password"},
             timeout=5.0,
         ).status_code == 401
         # Provisioned production account MUST work via both /auth/login and OAuth2 /auth/token

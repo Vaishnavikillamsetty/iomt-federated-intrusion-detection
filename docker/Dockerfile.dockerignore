@@ -13,4 +13,5 @@
 **/__pycache__
 frontend/dist
 frontend/.env.local
+frontend/.env.*.local
 results/cache

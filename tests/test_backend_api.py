@@ -22,6 +22,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from tests.demo_accounts import ADMIN_PASSWORD
 from backend.services.model_service import ALL_KNOWN_MODEL_IDS, UnifiedModelService
 from backend.services.record_preparation import INPUT_MODE_RAW
 from data_processing.cleaner import DataCleaner
@@ -156,7 +157,7 @@ def run_all_http_tests():
         # Authenticate as SOC Admin to obtain Bearer JWT for protected endpoints
         r_login = requests.post(
             f"{base_url}/auth/login",
-            json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+            json={"email": "admin@iomt-soc.local", "password": ADMIN_PASSWORD},
             timeout=5.0,
         )
         assert r_login.status_code == 200, r_login.text
@@ -509,7 +510,7 @@ def run_all_http_tests():
 
             r_fail_login = requests.post(
                 f"{fail_url}/auth/login",
-                json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+                json={"email": "admin@iomt-soc.local", "password": ADMIN_PASSWORD},
                 timeout=5.0,
             )
             assert r_fail_login.status_code == 200, r_fail_login.text

@@ -19,6 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from tests.demo_accounts import ADMIN_PASSWORD
 from pydantic import ValidationError
 from backend.schemas.prediction import (
     MAX_FEATURE_KEYS,
@@ -157,7 +158,7 @@ def test_http_hardening_and_startup_redaction():
         # Authenticate as demo admin before checking protected GET /models
         r_login = requests.post(
             f"{base_url}/auth/login",
-            json={"email": "admin@iomt-soc.local", "password": os.environ.get("IOMT_DEMO_ADMIN_PASSWORD", "Admin@123")},
+            json={"email": "admin@iomt-soc.local", "password": ADMIN_PASSWORD},
             timeout=5.0,
         )
         assert r_login.status_code == 200, r_login.text

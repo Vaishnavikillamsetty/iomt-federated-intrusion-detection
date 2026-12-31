@@ -129,6 +129,8 @@ def _text_to_numbers(table: pd.DataFrame, model: LoadedModel) -> pd.DataFrame:
         return table
 
     for column in text_columns:
+        if not table[column].map(_is_text_or_number).all():
+            raise ValueError(f"Missing or invalid value in column '{column}' for dataset '{model.dataset_id}'.")
         table[column] = table[column].astype(str).str.strip()
         if table[column].eq("").any():
             raise ValueError(f"Empty categorical value in column '{column}' for dataset '{model.dataset_id}'.")
@@ -139,6 +141,11 @@ def _text_to_numbers(table: pd.DataFrame, model: LoadedModel) -> pd.DataFrame:
             raise ValueError(f"Unknown Flgs value(s): {unknown}")
     table[text_columns] = encoder.transform(table[text_columns])
     return table
+
+
+def _is_text_or_number(value: Any) -> bool:
+    """PURPOSE: False for an empty value, true/false, a list or an object. str() would accept them all."""
+    return isinstance(value, (str, int, float, np.number)) and not isinstance(value, bool) and not pd.isna(value)
 
 
 def _clean_ports(series: pd.Series) -> pd.Series:

@@ -6,6 +6,7 @@ WHY:     The website uses it to show "online" or "offline". No login is needed.
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 from backend.schemas.responses import HealthResponse
+from backend.security import is_production
 
 router = APIRouter(tags=["Health"])
 
@@ -27,12 +28,15 @@ async def get_health(request: Request):
 
     if model_service is None or auth_service is None:
         loaded = list(model_service.list_models().keys()) if model_service is not None else []
+        reason = model_load_error or auth_load_error or "Service initialization failed."
+        if is_production():
+            reason = "Service initialization failed."  # the real reason is in the log
         payload = HealthResponse(
             success=False,
             status="unhealthy",
             models_loaded=model_service is not None,
             loaded_models=loaded,
-            model_load_error=model_load_error or auth_load_error or "Service initialization failed.",
+            model_load_error=reason,
             uptime_seconds=round(uptime, 3),
         )
         return JSONResponse(

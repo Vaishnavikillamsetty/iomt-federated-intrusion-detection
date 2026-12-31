@@ -34,7 +34,7 @@ from backend.routes.models import router as models_router
 from backend.routes.monitoring import router as monitoring_router
 from backend.routes.predictions import router as predictions_router
 from backend.routes.replay import router as replay_router
-from backend.security import MaxBodySizeMiddleware, SecurityHeadersMiddleware, allowed_websites
+from backend.security import MaxBodySizeMiddleware, SecurityHeadersMiddleware, allowed_websites, is_production
 from backend.services.auth import AuthService
 from backend.services.inference_coordinator import InferenceCoordinator
 from backend.services.metrics_service import MetricsService
@@ -150,7 +150,8 @@ def create_app(project_root: Optional[Path] = None) -> FastAPI:
     INPUT:   project_root - folder with models/ and results/. Tests can give another folder.
     """
     root_folder = project_root or Path(os.environ.get("IOMT_PROJECT_ROOT") or PROJECT_ROOT)
-    hide_docs = os.environ.get("IOMT_DISABLE_DOCS", "").strip().lower() in {"1", "true", "yes"}
+    # The test page /docs lists every address of the backend, so the public website hides it.
+    hide_docs = is_production() or os.environ.get("IOMT_DISABLE_DOCS", "").strip().lower() in {"1", "true", "yes"}
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

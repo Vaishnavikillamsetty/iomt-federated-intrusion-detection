@@ -6,15 +6,20 @@ HOW:     A "middleware" is code that sees every request and every answer.
          MaxBodySizeMiddleware     - refuses requests larger than 2 MB (error 413)
          SecurityHeadersMiddleware - adds safety headers to every answer
          allowed_websites          - the websites that may call this backend (CORS)
+         visitor_address           - who sends the request (for the login limit)
 
 VIVA: What is CORS?
       A browser rule. A page may call our backend only if its address is on our list.
+VIVA: What is a Content Security Policy?
+      A list for the browser: which files our page may load. A script from another website
+      is not on the list, so the browser does not run it.
 """
 
 import json
 import os
 from typing import List
 
+from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 DEFAULT_CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]  # our own frontend
@@ -23,6 +28,29 @@ MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024  # 2 MB is enough for a batch of 500 re
 
 class PayloadTooLargeError(Exception):
     """PURPOSE: Raised when a request is larger than the limit."""
+
+
+def is_production() -> bool:
+    """PURPOSE: True on the public website, False on our own computer."""
+    return os.environ.get("IOMT_ENV", "").strip().lower() == "production"
+
+
+def visitor_address(request: Request) -> str:
+    """
+    PURPOSE: The internet address of the visitor.
+    WHY:     On the public website every request comes through the servers of the hosting
+             service. Without this, all visitors would look like one, and one bot with wrong
+             passwords would block the login for the whole team.
+    HOW:     The hosting service writes the real address into a header. Its name is in the
+             setting IOMT_CLIENT_IP_HEADER (render.yaml). Without the setting the header is
+             ignored, because then a visitor could write any address into it.
+    """
+    header_name = os.environ.get("IOMT_CLIENT_IP_HEADER", "").strip()
+    if header_name:
+        address = request.headers.get(header_name, "").strip()
+        if address:
+            return address[:64]
+    return request.client.host if request.client else "unknown"
 
 
 def allowed_websites() -> List[str]:
@@ -105,6 +133,15 @@ class SecurityHeadersMiddleware:
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
         (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
     )
+    # Only on the public website. HTTPS: the browser must always use the encrypted address.
+    PRODUCTION_HEADERS = (
+        (b"strict-transport-security", b"max-age=31536000"),
+        (
+            b"content-security-policy",
+            b"default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+            b"form-action 'self'; frame-ancestors 'none'",
+        ),
+    )
     DOCUMENTATION_PAGES = {"/docs", "/redoc", "/openapi.json"}
 
     def __init__(self, app: ASGIApp) -> None:
@@ -116,6 +153,8 @@ class SecurityHeadersMiddleware:
             return
 
         new_headers = list(self.HEADERS)
+        if is_production():
+            new_headers += self.PRODUCTION_HEADERS
         if scope.get("path", "") not in self.DOCUMENTATION_PAGES:
             # The browser must not keep a copy, because answers can contain patient values.
             new_headers.append((b"cache-control", b"no-store"))

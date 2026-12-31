@@ -1,5 +1,5 @@
 # PURPOSE: Tells Render (render.com, free plan) how to put the project online from the main branch.
-# HOW:     Render reads this file, asks for the team password, builds the image and gives a web link.
+# HOW:     Render reads this file, asks for the two passwords, builds the image and gives a web link.
 services:
   - type: web
     name: iomt-intrusion-detection
@@ -14,5 +14,9 @@ services:
         value: production
       - key: IOMT_JWT_SECRET # Render makes a random key that signs the logins
         generateValue: true
-      - key: IOMT_TEAM_PASSWORD # Render asks for it: at least 10 characters, share it only with the team
+      - key: IOMT_CLIENT_IP_HEADER # the header with the real visitor address, for the login limit
+        value: CF-Connecting-IP
+      - key: IOMT_TEAM_PASSWORD # Render asks for it: analyst and viewer, at least 10 characters
+        sync: false
+      - key: IOMT_ADMIN_PASSWORD # Render asks for it: only for the admin, must be a different one
         sync: false

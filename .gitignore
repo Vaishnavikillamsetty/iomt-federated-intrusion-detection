@@ -17,4 +17,11 @@ models/temp/
 node_modules/
 frontend/dist/
 frontend/.env.local
+frontend/.env.*.local
+
+# Passwords and keys
+.env
+*.pem
+*.key
+
 results/cache/

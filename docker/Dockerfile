@@ -10,10 +10,8 @@ WORKDIR /website
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
-# "development" adds the demo login buttons. Use it only on your own computer.
-ARG WEBSITE_MODE=production
 ENV VITE_API_BASE_URL=same-origin
-RUN npx vite build --mode "$WEBSITE_MODE"
+RUN npx vite build
 
 # ----- Stage 2: the backend with the website files -----
 FROM python:3.11-slim
@@ -21,7 +19,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1
 # LightGBM needs libgomp1.
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
-# Safe by default: the public demo passwords do not work unless compose.yaml switches them on.
+# Safe by default: no demo accounts, and errors do not show details.
 ENV IOMT_ENV=production
 WORKDIR /app
 COPY docker/requirements.txt docker/requirements.txt

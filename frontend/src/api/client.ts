@@ -137,7 +137,7 @@ async function requestJson<T>(
         if (response.status === 401 && authRequired && unauthorizedHandler) {
           unauthorizedHandler();
         }
-        throw new ApiError(response.status, "http_error", text);
+        throw new ApiError(response.status, "http_error", `The server could not answer (error ${response.status}). Try again in a minute.`);
       }
       throw new ApiError(response.status, "invalid_json", "Backend returned non-JSON response.");
     }

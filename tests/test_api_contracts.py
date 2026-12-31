@@ -17,6 +17,8 @@ import time
 import pytest
 import requests
 
+from tests.demo_accounts import ADMIN_PASSWORD, ANALYST_PASSWORD, VIEWER_PASSWORD
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -106,7 +108,7 @@ def test_health_and_metrics_contracts(base_url: str):
     ):
         assert requests.get(f"{base_url}{path}", timeout=5.0).status_code == 401
 
-    viewer_hdrs = _login_headers(base_url, "viewer@iomt-soc.local", "Viewer@123")
+    viewer_hdrs = _login_headers(base_url, "viewer@iomt-soc.local", VIEWER_PASSWORD)
 
     r_ov = requests.get(f"{base_url}/metrics/overview", headers=viewer_hdrs, timeout=5.0)
     assert r_ov.status_code == 200 and r_ov.json()["success"] is True
@@ -133,8 +135,8 @@ def test_health_and_metrics_contracts(base_url: str):
 
 
 def test_predict_rbac_and_cross_dataset_validation(base_url: str):
-    viewer_hdrs = _login_headers(base_url, "viewer@iomt-soc.local", "Viewer@123")
-    analyst_hdrs = _login_headers(base_url, "analyst@iomt-soc.local", "Analyst@123")
+    viewer_hdrs = _login_headers(base_url, "viewer@iomt-soc.local", VIEWER_PASSWORD)
+    analyst_hdrs = _login_headers(base_url, "analyst@iomt-soc.local", ANALYST_PASSWORD)
 
     ds = requests.get(f"{base_url}/metrics/datasets", headers=analyst_hdrs, timeout=5.0).json()["reports"]
     ecu_sample = ds["ecu_ioht"]["sample_records"]["attack"]
@@ -171,8 +173,8 @@ def test_predict_rbac_and_cross_dataset_validation(base_url: str):
 
 
 def test_replay_continuous_streaming_and_severity_breakdown(base_url: str):
-    admin_hdrs = _login_headers(base_url, "admin@iomt-soc.local", "Admin@123")
-    analyst_hdrs = _login_headers(base_url, "analyst@iomt-soc.local", "Analyst@123")
+    admin_hdrs = _login_headers(base_url, "admin@iomt-soc.local", ADMIN_PASSWORD)
+    analyst_hdrs = _login_headers(base_url, "analyst@iomt-soc.local", ANALYST_PASSWORD)
 
     # Analyst cannot start replay (403)
     r_denied = requests.post(

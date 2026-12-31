@@ -168,7 +168,7 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 
 | Method | Endpoint | Required Role | Description |
 | --- | --- | --- | --- |
-| `GET` | `/health` | Public | Returns startup health, the IDs of the 30 loaded models, uptime, or HTTP `503` with path-redacted startup error details. |
+| `GET` | `/health` | Public | Returns startup health, the IDs of the 30 loaded models, uptime, or HTTP `503` with path-redacted startup error details (in `production` only a general text; the reason is in the log). |
 | `GET` | `/auth/mode` | Public | Reports active environment (`development` / `production`) and whether local development demo credentials are enabled (never exposes secrets). |
 | `POST` | `/auth/token` | Public | OAuth2 Password token endpoint (`application/x-www-form-urlencoded`, treating `username` as the user's email address) used by Swagger UI Authorize to auto-issue and attach `HS256` Bearer JWTs. |
 | `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. Returns `429` after 5 failed tries for one account from one address, for one minute. |
@@ -184,13 +184,15 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `POST` | `/replay/start` | `admin` only | Starts incremental chunked CSV replay (`wustl_raw_test` by default, `ecu_ioht_raw_test`, `ciciomt2024_raw_test`, `all_datasets_test` or `wustl_raw`, `batch_size` `1–100`, `interval_ms` `0–10000`, optional `max_records`). Returns `409` on conflict. |
 | `POST` | `/replay/stop` | `admin` only | Signals deterministic worker shutdown cleanly. |
 | `GET` | `/monitoring/system` | `admin` only | Host-machine CPU %, RAM %, and backend uptime via `psutil` (`measurement_scope: host_application_machine_only_not_iomt_medical_device`). |
-| `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with OAuth2 Password (`OAuth2PasswordBearer`) Authorize support via email/password (disabled when `IOMT_DISABLE_DOCS=1`). |
+| `GET` | `/docs`, `/redoc`, `/openapi.json` | Public (dev) | Interactive OpenAPI schema/UI with OAuth2 Password (`OAuth2PasswordBearer`) Authorize support via email/password (disabled in `production` and when `IOMT_DISABLE_DOCS=1`). |
 
 **Authentication, RBAC & Baseline Hardening:**
 * `AuthService` (`backend/services/auth.py`) enforces `PyJWT` (`HS256` explicit algorithm whitelist + required `sub`, `role`, `iat`, `exp` claims), `OAuth2PasswordBearer(tokenUrl="/auth/token")` (`Authorization: Bearer` extraction and OpenAPI integration), and salted `bcrypt` password verification (`verify_password` equalizes work on unknown emails). Never serves plaintext passwords or hashes.
 * Local dev demo accounts (`admin`, `analyst`, `viewer`) are automatically disabled when `IOMT_ENV=production`, `IOMT_ENABLE_DEMO_AUTH=false`, or `IOMT_USERS_JSON` is provided; production mode fails closed (`AuthConfigurationError` -> `503`) if a 32+ char `IOMT_JWT_SECRET` or `IOMT_USERS_JSON` is missing.
 * `InferenceCoordinator` serializes model calls via `BoundedSemaphore(1)` + ordered per-model locks to keep background replay and interactive `/predict` calls thread-safe and deadlock-free.
 * Enforces a `2 MiB` HTTP request body limit (`HTTP 413`), Pydantic caps (`extra="forbid"`, non-finite `NaN`/`Inf` rejection, `<= 64` feature keys, `<= 128` char string values), path-redacted HTTP errors (`backend/services/security_utils.py`), CORS defaults restricted to loopback Vite dev origins, and baseline response security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store`).
+* `production` also sends `Strict-Transport-Security` and `Content-Security-Policy`, hides `/docs`, and replaces the details of `5xx` errors with a general text.
+* No password is in the repository. In development the backend makes random demo passwords in `frontend/.env.development.local` (ignored by Git), and the demo buttons read them from there. To choose your own, change that file and restart the backend.
 
 ---
 
@@ -251,27 +253,32 @@ npm install
 | `IOMT_JWT_SECRET` | Backend (`backend/services/auth.py`) | Ephemeral random secret in `development`; required (`>= 32` chars) in `production` |
 | `IOMT_JWT_EXPIRE_SECONDS` | Backend (`backend/services/auth.py`) | `3600` seconds (1 hour) |
 | `IOMT_USERS_JSON` | Backend (`backend/services/auth.py`) | JSON array of provisioned `{email, name, role, password_hash\|password}` users; required in `production` |
-| `IOMT_DEMO_{ADMIN,ANALYST,VIEWER}_{EMAIL,PASSWORD}` | Backend (`backend/services/auth.py`) | Optional overrides for dev-only demo identities (`@iomt-soc.local`) |
+| `IOMT_DEMO_{ADMIN,ANALYST,VIEWER}_{EMAIL,PASSWORD}` | Backend (`backend/services/auth.py`) | Optional overrides for dev-only demo identities (`@iomt-soc.local`); unset passwords come from `frontend/.env.development.local` |
+| `IOMT_TEAM_PASSWORD`, `IOMT_ADMIN_PASSWORD` | Docker (`docker/website_server.py`) | Passwords of the public website: analyst and viewer / admin. The team password is required; without the admin password the admin account is off |
+| `IOMT_CLIENT_IP_HEADER` | Backend (`backend/security.py`) | Not used. On a hosting service: the header that holds the real visitor address, for the login limit. Set it only if the service always overwrites this header |
 | `IOMT_CORS_ORIGINS` | Backend (`backend/main.py`) | `http://localhost:5173,http://127.0.0.1:5173` (wildcard `*` entries are ignored) |
-| `IOMT_DISABLE_DOCS` | Backend (`backend/main.py`) | Docs enabled (`false`); set `1` / `true` / `yes` to disable `/docs`, `/redoc`, `/openapi.json` |
+| `IOMT_DISABLE_DOCS` | Backend (`backend/main.py`) | Docs enabled in `development`, always off in `production`; set `1` / `true` / `yes` to disable `/docs`, `/redoc`, `/openapi.json` |
 | `VITE_API_BASE_URL` | Frontend (`frontend/src/api/client.ts`) | `http://127.0.0.1:8000` (non-`http:`/`https:` values fall back to default) |
-| `VITE_DEMO_AUTH_ENABLED` / `VITE_DEMO_*` | Frontend (`frontend/.env.development`) | Dev-only quick-fill controls omitted from production `vite build` |
+| `VITE_DEMO_AUTH_ENABLED` / `VITE_DEMO_*` | Frontend (`frontend/.env.development`, passwords in `.env.development.local`) | Dev-only quick-fill controls omitted from production `vite build` |
 
 ---
 
 ## 10. How to Run Backend & Frontend
 
 ### Easiest: Docker (website and backend together)
+1. Copy `.env.example` to `.env` and write two different passwords in it (at least 10 characters each). Git ignores `.env`.
+2. Start it:
 ```bash
 docker compose up --build
 ```
-Then open `http://localhost:8080` and use a demo button to sign in. Stop it with Ctrl+C.
+Then open `http://localhost:8080` and sign in, for example as `admin@iomt-soc.local` with your admin password. Stop it with Ctrl+C.
 
 ### Web link for the team (Render, free plan)
 Open <https://render.com/deploy?repo=https://github.com/Vaishnavikillamsetty/iomt-federated-intrusion-detection>,
-sign in, type a team password of at least 10 characters for `IOMT_TEAM_PASSWORD`, and press **Apply**.
-The demo passwords do not work on the web link. The accounts are `admin@iomt-soc.local`,
-`analyst@iomt-soc.local` and `viewer@iomt-soc.local`, all with the team password.
+sign in, type two different passwords of at least 10 characters, and press **Apply**:
+`IOMT_TEAM_PASSWORD` is for `analyst@iomt-soc.local` and `viewer@iomt-soc.local`.
+`IOMT_ADMIN_PASSWORD` is for `admin@iomt-soc.local`. Without it the admin account is off.
+The demo accounts do not work on the web link. Render sends every visitor to HTTPS.
 Without visitors for 15 minutes the free website sleeps, and the next visit takes a minute or more.
 Settings: [`render.yaml`](render.yaml), [`docker/Dockerfile`](docker/Dockerfile).
 
