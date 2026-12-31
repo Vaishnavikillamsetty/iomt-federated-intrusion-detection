@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: One dot for every checked record of the replay: how sure is the model that it is an attack?
+ * HOW:     Above the dashed 50% line the answer is Attack.
+ */
 import { useWidth } from "../../hooks/useWidth";
 import type { PredictionEventItem } from "../../api/types";
 import { datasetInfo } from "../../datasets";
@@ -6,7 +10,6 @@ import { percent } from "../../format";
 const HEIGHT = 240;
 const MARGIN = { top: 12, right: 12, bottom: 28, left: 44 };
 
-/** One dot for every checked record: how sure the model is that it is an attack. */
 export function ProbabilityTimeline({ events }: { events: PredictionEventItem[] }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const plotWidth = width - MARGIN.left - MARGIN.right;

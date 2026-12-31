@@ -52,7 +52,7 @@ API_DESCRIPTION = (
     "The main models were trained with federated learning in Flower: SecAgg+ hides each gateway's "
     "update, and record-level Differential Privacy (epsilon = 10, delta = 1e-5) protects the training "
     "records. Their IDs end in 'fedlgbm_secagg_dp'. Models without privacy noise "
-    "('fedlgbm_secagg'), older soft-voting federated models and centralized models are kept for "
+    "('fedlgbm_secagg'), soft-voting federated models and centralized models are kept for "
     "comparison and carry no Differential Privacy guarantee. "
     "Datasets: WUSTL-EHMS-2020 (main), ECU-IoHT and CICIoMT2024. "
     "Replay uses recorded traffic, not a live hospital network."

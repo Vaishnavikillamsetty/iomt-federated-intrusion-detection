@@ -1,5 +1,5 @@
 """
-Live HTTP End-to-End Test Suite for Phase 6 Step 2 FastAPI Backend.
+Live HTTP End-to-End Test Suite for the FastAPI Backend.
 Starts a real Uvicorn HTTP server and verifies all 17 requirements via `requests`,
 including prediction parity against Step 1 UnifiedModelService, error handling,
 CORS headers, psutil monitoring, Swagger docs, and missing-artifact failure behavior.
@@ -94,16 +94,12 @@ def _stop_uvicorn(proc: subprocess.Popen) -> None:
 
 
 def _load_sample_data():
-    test_df = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "test.csv")
-    with open(PROJECT_ROOT / "dataset" / "processed" / "feature_names.json", "r", encoding="utf-8") as f:
-        feature_names = json.load(f)["features"]
-
     raw_df = DataLoader().load_wustl_raw()
     cleaned_raw, _ = DataCleaner().clean(raw_df)
     y_multi = cleaned_raw["Attack Category"].map({"normal": 0, "Spoofing": 1, "Data Alteration": 2}).astype(int)
     _, raw_test_idx = train_test_split(raw_df.index, test_size=0.20, stratify=y_multi, random_state=42)
     raw_test_df = raw_df.loc[raw_test_idx].reset_index(drop=True)
-    return test_df, feature_names, raw_df, raw_test_df
+    return raw_df, raw_test_df
 
 
 def _to_json_safe_records(df: pd.DataFrame) -> list:
@@ -122,8 +118,9 @@ def _to_json_safe_records(df: pd.DataFrame) -> list:
 
 
 def run_all_http_tests():
-    test_df, feature_names, raw_df, raw_test_df = _load_sample_data()
+    raw_df, raw_test_df = _load_sample_data()
     step1_service = UnifiedModelService()
+    feature_names = step1_service.feature_columns
 
     # Representative feature-only and full raw samples (normal, Spoofing, Data Alteration, port alias 'fido')
     feature_rows = _to_json_safe_records(raw_test_df[feature_names].iloc[:10])
@@ -181,82 +178,16 @@ def run_all_http_tests():
         assert set(m["supported_input_modes"]) >= {INPUT_MODE_RAW, "raw_dataset"}
         print("[PASS] H02: GET /models listed WUSTL + prefixed multi-dataset models and schemas")
 
-        # 3. Historical metrics endpoint
-        r_metrics = http.get(f"{base_url}/metrics/overview", timeout=5.0)
-        assert r_metrics.status_code == 200, r_metrics.text
-        met = r_metrics.json()
-        assert met["success"] is True
-        expected_baseline = json.loads((PROJECT_ROOT / "results/metrics/baseline_evaluation.json").read_text())
-        assert met["baseline_evaluation"]["accuracy"] == expected_baseline["accuracy"]
-        assert "comparison" in met["federated_evaluation"]
-        assert len(met["scientific_disclaimers"]) >= 1
-        print("[PASS] H03: GET /metrics/overview returned verified read-only JSON metrics")
-
-        # 3b. Step 1 efficiency benchmark endpoint (requires auth, 200 when authorized)
-        assert requests.get(f"{base_url}/metrics/efficiency", timeout=5.0).status_code == 401
-        r_eff = http.get(f"{base_url}/metrics/efficiency", timeout=5.0)
-        assert r_eff.status_code == 200, r_eff.text
-        eff = r_eff.json()
-        assert eff["success"] is True
-        assert eff["dataset"] == "WUSTL-EHMS-2020"
-        assert {item["model"] for item in eff["models"]} == {
-            "LightGBM",
-            "XGBoost",
-            "RandomForest",
-            "ExtraTrees",
-            "DecisionTree",
-        }
-        for item in eff["models"]:
-            assert item["num_seeds"] == 5
-            assert set(item["seeds"]) == {42, 43, 44, 45, 46}
-            for key in (
-                "model_only_memory_mb",
-                "model_load_rss_delta_mb",
-                "inference_tracemalloc_peak_mb",
-                "peak_rss_mb",
-            ):
-                assert key in item["metrics"], f"Missing {key} in efficiency response"
-        assert len(eff["honesty_observations"]) >= 1
-        print("[PASS] H03b: GET /metrics/efficiency returned 5-model x 5-seed benchmark results")
-
-        # 3c. Step 2 multi-dataset evaluation endpoint
-        assert requests.get(f"{base_url}/metrics/datasets", timeout=5.0).status_code == 401
-        r_ds = http.get(f"{base_url}/metrics/datasets", timeout=5.0)
-        assert r_ds.status_code == 200, r_ds.text
-        ds_body = r_ds.json()
-        assert ds_body["success"] is True
-        assert set(ds_body["reports"].keys()) == {"wustl_ehms", "ecu_ioht", "ciciomt2024"}
-        print("[PASS] H03c: GET /metrics/datasets returned WUSTL, ECU-IoHT, and CICIoMT2024 results")
-
-        # 3e. Step 3 SecAgg + DP privacy sweep endpoint
-        assert requests.get(f"{base_url}/metrics/privacy", timeout=5.0).status_code == 401
-        r_priv = http.get(f"{base_url}/metrics/privacy", timeout=5.0)
-        assert r_priv.status_code == 200, r_priv.text
-        priv_body = r_priv.json()
-        assert priv_body["success"] is True
-        assert "federated_iid" in priv_body["partitions"]
-        assert [r["epsilon_label"] for r in priv_body["partitions"]["federated_iid"]["epsilon_sweep"]] == [
-            "1",
-            "5",
-            "10",
-            "inf",
-        ]
-        print("[PASS] H03e: GET /metrics/privacy returned 5-seed SecAgg+DP epsilon sweep")
-
-        # 3f. Step 4 constrained edge resource profile endpoint
-        assert requests.get(f"{base_url}/metrics/edge", timeout=5.0).status_code == 401
-        r_edge = http.get(f"{base_url}/metrics/edge", timeout=5.0)
-        assert r_edge.status_code == 200, r_edge.text
-        edge_body = r_edge.json()
-        assert edge_body["success"] is True
-        assert len(edge_body["models"]) >= 3
-        assert edge_body["execution_environment"]["memory_budget_mb"] == 512.0
-        assert all(m["within_512mb_budget"] is True for m in edge_body["models"])
-        print("[PASS] H03f: GET /metrics/edge returned 1-core / 512 MB edge profile")
+        # 3. Saved results and sample records
+        r_dash = http.get(f"{base_url}/metrics/dashboard", timeout=5.0)
+        assert r_dash.status_code == 200, r_dash.text
+        assert len(r_dash.json()["datasets"]) == 3
+        samples = http.get(f"{base_url}/predict/samples", timeout=5.0).json()["samples"]
+        print("[PASS] H03: GET /metrics/dashboard and /predict/samples returned the saved files")
 
         # 3d. Step 2 per-dataset prediction & feature schema enforcement
-        ecu_atk = ds_body["reports"]["ecu_ioht"]["sample_records"]["attack"]
-        cic_atk = ds_body["reports"]["ciciomt2024"]["sample_records"]["attack"]
+        ecu_atk = samples["ecu_ioht"]["attack"]
+        cic_atk = samples["ciciomt2024"]["attack"]
         r_ecu_ok = http.post(
             f"{base_url}/predict",
             json={"model_id": "ecu_ioht__multiclass__federated_iid", "input_mode": "raw_dataset", "features": ecu_atk},
@@ -353,7 +284,7 @@ def run_all_http_tests():
                 assert abs(item["attack_probability"] - ref_batch["predictions"][idx]["attack_probability"]) <= 1e-12
         print("[PASS] H06_H17: Raw WUSTL single ('fido') & batch parity verified across all 3 models")
 
-        # 8. Invalid model ID (including Phase 5 experimental rejection)
+        # 8. Invalid model ID (including a noisy model that is not loaded)
         for bad_mid in ("unknown_model", "privacy_eps50", ""):
             r_bad = http.post(
                 f"{base_url}/predict",
@@ -533,7 +464,7 @@ def run_all_http_tests():
         finally:
             _stop_uvicorn(fail_proc)
 
-    print("\nALL Phase 6 Step 2 live HTTP backend tests passed!")
+    print("\nALL live HTTP backend tests passed!")
 
 
 def test_all_backend_addresses():

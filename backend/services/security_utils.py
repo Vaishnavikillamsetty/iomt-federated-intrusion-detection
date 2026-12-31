@@ -4,7 +4,8 @@ WHY:     An error text such as "C:/Users/name/project/..." would tell an attacke
          our computer.
 """
 
-from pathlib import Path
+import os
+from pathlib import Path, PureWindowsPath
 import re
 from typing import Iterable, List, Optional
 
@@ -39,9 +40,12 @@ def sanitize_error_message(exc: Exception, sensitive_paths: Iterable[Path] = ())
 
 
 def to_relative_artifact_path(path_str: str, project_root: Optional[Path]) -> str:
-    """PURPOSE: Shows only the path inside the project, for example "models/baseline/..."."""
+    """PURPOSE: Shows only the path inside the project, for example "models/fedlgbm/..."."""
+    # PureWindowsPath understands both "/" and "\\", so the file name is found on every computer.
+    file_name = PureWindowsPath(path_str).name
     raw = Path(path_str)
-    if project_root is not None:
+    is_foreign_windows_path = os.name != "nt" and _WINDOWS_DRIVE_RE.match(path_str)
+    if project_root is not None and not is_foreign_windows_path:
         try:
             resolved_path = raw.resolve()
             resolved_root = project_root.resolve()
@@ -49,4 +53,4 @@ def to_relative_artifact_path(path_str: str, project_root: Optional[Path]) -> st
                 return resolved_path.relative_to(resolved_root).as_posix()
         except OSError:
             pass
-    return f"<external>/{raw.name}"
+    return f"<external>/{file_name}"

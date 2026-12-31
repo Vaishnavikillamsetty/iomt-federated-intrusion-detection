@@ -197,20 +197,20 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .pipeline li {
   position: relative;
-  padding-top: 26px;
+  padding-left: 30px;
 }
 
 .pipeline li::before {
   content: "";
   position: absolute;
-  top: 5px;
+  top: 6px;
   left: 0;
   width: 10px;
   height: 10px;
@@ -221,13 +221,13 @@
 .pipeline li:not(:last-child)::after {
   content: "";
   position: absolute;
-  top: 9px;
-  left: 18px;
-  right: calc(-1 * var(--space-6) + 8px);
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--color-text-secondary), transparent) no-repeat
+  top: 22px;
+  bottom: calc(-1 * var(--space-5));
+  left: 4px;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, var(--color-text-secondary), transparent) no-repeat
     var(--color-border);
-  background-size: 40% 100%;
+  background-size: 100% 40%;
   animation: travel 2.6s linear infinite;
 }
 
@@ -284,6 +284,29 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary) !important;
+}
+
+/* A weak result must be seen at once: warning colour, icon and text */
+.weak-spot.warning,
+.weak-cell {
+  background: var(--color-warn-bg);
+  box-shadow: inset 0 0 0 1px var(--color-warn-border);
+}
+
+.weak-spot.warning svg,
+.weak-cell svg {
+  color: var(--color-warn-fg);
+}
+
+.weak-cell svg {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.weak-reason {
+  margin: 8px 0 0;
+  max-width: 44ch;
+  font-size: 12.5px;
 }
 
 .weak-spot svg {
@@ -409,7 +432,7 @@
   bottom: calc(100% + 4px);
   left: 50%;
   transform: translateX(-50%);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -528,6 +551,12 @@
   gap: 12px;
 }
 
+/* Two bars next to each other */
+.bar-list.wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px var(--space-6);
+}
+
 .bar-list li {
   display: grid;
   grid-template-columns: minmax(110px, 38%) minmax(40px, 1fr) minmax(58px, auto);
@@ -566,9 +595,14 @@
 
 /* ----- Answers of the model compared with the truth ----- */
 
+.detail-rows {
+  display: grid;
+  gap: var(--space-5);
+}
+
 .answers {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -605,6 +639,15 @@
 .not-present {
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+
+.attack-table {
+  min-width: 720px;
+  table-layout: fixed;
+}
+
+.attack-table th:first-child {
+  width: 31%;
 }
 
 .attack-table td {
@@ -747,6 +790,12 @@
   gap: var(--space-6);
 }
 
+.key-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
 .predict-input {
   display: grid;
   gap: var(--space-4);
@@ -788,15 +837,27 @@
 .login-datasets {
   list-style: none;
   display: grid;
-  gap: var(--space-3);
-  max-width: 520px;
-  margin: var(--space-6) 0 0;
+  gap: var(--space-4);
+  margin: 0;
   padding: 0;
 }
 
 .login-datasets li {
   display: grid;
   gap: 2px;
+}
+
+.login-intro {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+}
+
+.login-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 /* ----- Loading ----- */
@@ -850,10 +911,10 @@
 
 @keyframes travel {
   from {
-    background-position: -70% 0;
+    background-position: 0 -70%;
   }
   to {
-    background-position: 170% 0;
+    background-position: 0 170%;
   }
 }
 
@@ -889,12 +950,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .pipeline {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .answers {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .pipeline li:not(:last-child)::after {
-    display: none;
+  .bar-list.wide {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .stat-row {
@@ -916,17 +977,17 @@
 }
 
 @media (max-width: 600px) {
-  .pipeline {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
   .panel {
     padding: var(--space-4);
   }
 
   .column {
     width: 16px;
+  }
+
+  /* The numbers stand upright, because they are wider than the narrow columns. */
+  .column-value {
+    writing-mode: vertical-rl;
   }
 
   .bar-list li {

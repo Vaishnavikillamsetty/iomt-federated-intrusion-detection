@@ -3,8 +3,8 @@ Pytest FastAPI Contract Suite (live loopback Uvicorn + requests).
 Verifies:
 - Public /health and OAuth2/JWT /auth/login
 - RBAC enforcement (401 unauthenticated, 403 viewer on /predict & analyst on /replay/start)
-- Backward-compatible legacy & prefixed /models and /predict contracts
-- All metrics endpoints (/metrics/overview, /metrics/efficiency, /metrics/datasets, /metrics/privacy, /metrics/edge)
+- Prefixed /models and /predict contracts
+- The score endpoint /metrics/dashboard and the sample records
 - Continuous multi-batch replay streaming & cumulative severity_breakdown
 """
 
@@ -98,49 +98,23 @@ def test_health_and_metrics_contracts(base_url: str):
     assert r_health.status_code == 200
     assert r_health.json()["status"] == "healthy"
 
-    # Unauthenticated metrics endpoints must reject with 401
-    for path in (
-        "/metrics/overview",
-        "/metrics/efficiency",
-        "/metrics/datasets",
-        "/metrics/privacy",
-        "/metrics/edge",
-    ):
+    for path in ("/metrics/dashboard", "/predict/samples"):
         assert requests.get(f"{base_url}{path}", timeout=5.0).status_code == 401
 
     viewer_hdrs = _login_headers(base_url, "viewer@iomt-soc.local", VIEWER_PASSWORD)
-
-    r_ov = requests.get(f"{base_url}/metrics/overview", headers=viewer_hdrs, timeout=5.0)
-    assert r_ov.status_code == 200 and r_ov.json()["success"] is True
-
-    r_eff = requests.get(f"{base_url}/metrics/efficiency", headers=viewer_hdrs, timeout=5.0)
-    assert r_eff.status_code == 200
-    eff = r_eff.json()
-    assert len(eff["models"]) == 5
-    assert "model_only_memory_mb" in eff["models"][0]["metrics"]
-
-    r_ds = requests.get(f"{base_url}/metrics/datasets", headers=viewer_hdrs, timeout=5.0)
-    assert r_ds.status_code == 200
-    assert set(r_ds.json()["reports"].keys()) == {"wustl_ehms", "ecu_ioht", "ciciomt2024"}
-
-    r_priv = requests.get(f"{base_url}/metrics/privacy", headers=viewer_hdrs, timeout=5.0)
-    assert r_priv.status_code == 200
-    assert "federated_iid" in r_priv.json()["partitions"]
-
-    r_edge = requests.get(f"{base_url}/metrics/edge", headers=viewer_hdrs, timeout=5.0)
-    assert r_edge.status_code == 200
-    edge = r_edge.json()
-    assert edge["execution_environment"]["memory_budget_mb"] == 512.0
-    assert all(m["within_512mb_budget"] is True for m in edge["models"])
+    dashboard = requests.get(f"{base_url}/metrics/dashboard", headers=viewer_hdrs, timeout=5.0)
+    assert dashboard.status_code == 200
+    assert [d["dataset_id"] for d in dashboard.json()["datasets"]] == ["wustl_ehms", "ecu_ioht", "ciciomt2024"]
+    assert requests.get(f"{base_url}/predict/samples", headers=viewer_hdrs, timeout=5.0).status_code == 403
 
 
 def test_predict_rbac_and_cross_dataset_validation(base_url: str):
     viewer_hdrs = _login_headers(base_url, "viewer@iomt-soc.local", VIEWER_PASSWORD)
     analyst_hdrs = _login_headers(base_url, "analyst@iomt-soc.local", ANALYST_PASSWORD)
 
-    ds = requests.get(f"{base_url}/metrics/datasets", headers=analyst_hdrs, timeout=5.0).json()["reports"]
-    ecu_sample = ds["ecu_ioht"]["sample_records"]["attack"]
-    wustl_sample = ds["wustl_ehms"]["sample_records"]["attack"]
+    ds = requests.get(f"{base_url}/predict/samples", headers=analyst_hdrs, timeout=5.0).json()["samples"]
+    ecu_sample = ds["ecu_ioht"]["attack"]
+    wustl_sample = ds["wustl_ehms"]["attack"]
 
     # Viewer receives 403 on /predict
     r_forbid = requests.post(

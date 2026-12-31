@@ -1,3 +1,6 @@
+/**
+ * PURPOSE: Settings of Vite (starts and builds the website) and Vitest (runs its tests).
+ */
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 

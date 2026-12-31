@@ -1,6 +1,8 @@
+/**
+ * PURPOSE: Shown while a page loads, or when loading failed.
+ */
 import { ErrorBanner } from "./ErrorBanner";
 
-/** Shown while a page loads, or when loading failed. */
 export function LoadState({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   if (!error) {
     return (

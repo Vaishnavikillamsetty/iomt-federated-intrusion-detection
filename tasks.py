@@ -10,13 +10,10 @@ Used most:
 Training and measuring (slow):
     python tasks.py prepare-data     # read and save the 3 datasets for federated training
     python tasks.py federated        # train and test all federated models
+    python tasks.py wustl-test       # the harder WUSTL test (whole attack bursts kept apart)
+    python tasks.py train-comparison # models to compare with: all data in one place, soft voting
     python tasks.py fed-benchmark    # speed and memory of our method and other tree models
-
-Older experiments:
-    python tasks.py train-all        # soft voting models
-    python tasks.py privacy-sweep    # first privacy trial
-    python tasks.py benchmark        # speed of normal tree models
-    python tasks.py edge-profile     # speed on 1 CPU core
+    python tasks.py report           # write results/FEDERATED_RESULTS.md from the saved results
 """
 
 from __future__ import annotations
@@ -63,20 +60,17 @@ def cmd_fed_benchmark() -> int:
     return _run([_python(), "-u", "benchmarks/federated_efficiency.py"])
 
 
-def cmd_benchmark() -> int:
-    return _run([_python(), "-u", "benchmarks/model_efficiency.py"])
+def cmd_wustl_test() -> int:
+    """PURPOSE: Trains only the runs that are not saved yet."""
+    return _run([_python(), "-u", "federated_learning/grouped_evaluation.py"])
 
 
-def cmd_train_all() -> int:
+def cmd_report() -> int:
+    return _run([_python(), "-u", "federated_learning/report.py"])
+
+
+def cmd_train_comparison() -> int:
     return _run([_python(), "-u", "federated_learning/multi_dataset.py"])
-
-
-def cmd_privacy_sweep() -> int:
-    return _run([_python(), "-u", "federated_learning/privacy_sweep.py"])
-
-
-def cmd_edge_profile() -> int:
-    return _run([_python(), "-u", "benchmarks/edge_profile.py"])
 
 
 def cmd_test() -> int:
@@ -104,10 +98,9 @@ COMMANDS = {
     "federated": cmd_federated,
     "federated-quick": cmd_federated_quick,
     "fed-benchmark": cmd_fed_benchmark,
-    "benchmark": cmd_benchmark,
-    "train-all": cmd_train_all,
-    "privacy-sweep": cmd_privacy_sweep,
-    "edge-profile": cmd_edge_profile,
+    "wustl-test": cmd_wustl_test,
+    "train-comparison": cmd_train_comparison,
+    "report": cmd_report,
     "test": cmd_test,
     "serve": cmd_serve,
 }

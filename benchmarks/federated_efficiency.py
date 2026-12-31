@@ -222,18 +222,45 @@ def worker_fedlgbm_client(cid: int, messages_path: Path) -> Dict[str, Any]:
 
 
 def _fit_baseline(name: str, X: np.ndarray, y: np.ndarray):
+    """
+    PURPOSE: Trains one of the other tree models on the records of one gateway, with one CPU thread.
+    INPUT:   name - XGBoost, RandomForest, ExtraTrees or DecisionTree. X, y - the records
+    """
+    from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
     from sklearn.model_selection import train_test_split
-
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("model_efficiency", Path(__file__).with_name("model_efficiency.py"))
-    mod = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(mod)
-    _build_and_fit_model = mod._build_and_fit_model
+    from sklearn.tree import DecisionTreeClassifier
 
     X_tr, X_val, y_tr, y_val = train_test_split(X, y, test_size=0.15, stratify=y, random_state=SEED)
-    return _build_and_fit_model(name, SEED, X_tr, y_tr, X_val, y_val)
+    if name == "XGBoost":
+        import xgboost as xgb
+
+        attacks = int(np.sum(y_tr == 1))
+        model = xgb.XGBClassifier(
+            n_estimators=300,
+            learning_rate=0.05,
+            max_depth=6,
+            subsample=0.85,
+            colsample_bytree=0.85,
+            scale_pos_weight=(len(y_tr) - attacks) / attacks if attacks else 1.0,
+            eval_metric="logloss",
+            early_stopping_rounds=25,
+            tree_method="hist",
+            random_state=SEED,
+            n_jobs=1,
+            verbosity=0,
+        )
+        model.fit(X_tr, y_tr, eval_set=[(X_val, y_val)], verbose=False)
+        return model
+
+    if name == "RandomForest":
+        model = RandomForestClassifier(n_estimators=300, class_weight="balanced", random_state=SEED, n_jobs=1)
+    elif name == "ExtraTrees":
+        model = ExtraTreesClassifier(n_estimators=300, class_weight="balanced", random_state=SEED, n_jobs=1)
+    elif name == "DecisionTree":
+        model = DecisionTreeClassifier(class_weight="balanced", random_state=SEED)
+    else:
+        raise ValueError(f"Unknown model name: {name}")
+    return model.fit(X_tr, y_tr)
 
 
 def worker_baseline_client(cid: int, name: str, out_model: Path) -> Dict[str, Any]:

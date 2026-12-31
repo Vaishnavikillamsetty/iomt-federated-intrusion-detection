@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: Counts from 0 to the target once, for the score rings.
+ * WHY:     People who turned animations off in their system see the number at once.
+ */
 import { useEffect, useState } from "react";
 
 const DURATION_MS = 700;
@@ -9,7 +13,6 @@ function motionAllowed(): boolean {
   );
 }
 
-/** Counts from 0 to the target once. People who turned animations off see the number at once. */
 export function useCountUp(target: number): number {
   const [value, setValue] = useState(() => (motionAllowed() ? 0 : target));
 

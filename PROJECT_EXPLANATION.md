@@ -2,7 +2,7 @@
 
 **Project:** Federated Learning using LightGBM and Flower Framework for Real-Time Intrusion Detection in IoMT
 
-This file explains the whole project in simple English. It is based on the code in the `simple-code` branch on 28 December 2026. That branch is your `vaishnavi2` branch, plus the fixes from the review, plus the simplified code with comments.
+This file explains the whole project in simple English. It describes the code after the clean-up on 31 December 2026.
 
 **How to find an explanation in the code.** Press `Ctrl + Shift + F` in VS Code and search for one of these words:
 
@@ -13,7 +13,6 @@ This file explains the whole project in simple English. It is based on the code 
 | `HOW:` | The steps |
 | `INPUT:` and `OUTPUT:` | What goes in and what comes out |
 | `VIVA:` | A question your guide may ask, with a short answer |
-| `OLD EXPERIMENT` | Files that you do not need for the main method |
 
 **Best reading order:** `federated_learning/fedlgbm.py` (overview), `splits.py`, `bins.py`, `gateway_trainer.py`, `privacy_noise.py`, `server_trees.py`, `flower_app.py`, then `backend/main.py`, `model_service.py`, `replay_service.py`.
 
@@ -273,10 +272,10 @@ The other 14 are removed. 5 are addresses and a counter, because the model could
 |---|---|---|
 | Login | `/auth/login`, `/auth/me` | everyone |
 | Overview | `/metrics/dashboard` | admin, analyst, viewer |
-| Privacy | `/metrics/dashboard`, `/metrics/federated` | admin, analyst, viewer |
-| Replay | `/replay/status`, `/replay/events`, `/replay/alerts` | admin, analyst, viewer |
+| Privacy | `/metrics/dashboard` | admin, analyst, viewer |
+| Replay | `/replay/status`, `/replay/events` | admin, analyst, viewer |
 | Replay start and stop | `/replay/start`, `/replay/stop` | admin only |
-| Prediction Lab | `/predict`, `/predict/batch`, `/metrics/datasets` (sample records) | admin, analyst |
+| Prediction Lab | `/predict`, `/predict/batch`, `/predict/samples` (sample records) | admin, analyst |
 | System | `/monitoring/system` | admin only |
 
 ---
@@ -343,7 +342,7 @@ Files are listed in the order that data moves through them. Learn the ones marke
 - Does: removes columns that would mislead the model.
 - Important function: `DataCleaner.clean()` trims spaces, turns port names into numbers, then drops 5 address-type columns and 7 constant columns.
 - Input: raw WUSTL table. Output: clean table and a list of what was dropped.
-- Used by: `data/loaders/wustl_ehms.py`, `preprocess.py` and the backend.
+- Used by: `data/loaders/wustl_ehms.py` and the backend.
 
 **`data_processing/loader.py`**
 - Does: finds and reads the WUSTL CSV file.
@@ -353,32 +352,19 @@ Files are listed in the order that data moves through them. Learn the ones marke
 - Does: saves only test rows of each dataset in `dataset/processed/` (`wustl_raw_test.csv`, `ecu_ioht_raw_test.csv`, `ciciomt2024_raw_test.csv`), so the replay shows records the models have never seen.
 - The CICIoMT2024 file is a mix of 5,000 rows with every attack type, because the full test set has 1.6 million rows.
 
-**`data_processing/preprocess.py`**
-- Does: prepares WUSTL for the normal (centralized) model.
-- Important function: `Preprocessor.run_pipeline()` cleans, changes text to numbers, splits 80% train and 20% test, then scales.
-- Output: `dataset/processed/train.csv`, `test.csv` and `models/baseline/preprocessor.joblib`.
-- Good point for viva: the scaler learns only from the training part, so test data does not leak in.
-
 **`data/loaders/` (main)**
 - `wustl_ehms.py`, `ecu_ioht.py`, `ciciomt2024.py`: one reader for each dataset. Each has a `load()` function.
 - `base.py`: `DatasetBundle` is the common shape that all three return. `fit_transform_split()` changes text columns to numbers.
 - Input: raw dataset files. Output: a `DatasetBundle` with features, labels and class names.
 - Used by: `fl_data.py`.
 
-### 7.2 The normal model, used for comparison
+### 7.2 The models used for comparison
 
-**`local_model/trainer.py`**
-- Does: trains one LightGBM model on all training data together.
-- Important function: `train_baseline()`. Input: `train.csv`. Output: `models/baseline/lightgbm_baseline.joblib`.
-
-**`local_model/evaluator.py`**
-- Does: tests that model and draws charts. Output: `results/metrics/baseline_evaluation.json`.
-
-**`local_model/experiments.py`**
-- Does: compares different choices, for example network values only against network plus body values.
-
-**`local_model/predictor.py`**
-- An old prediction helper. Nothing uses it now. The backend uses `model_service.py`.
+**`federated_learning/multi_dataset.py`** trains two simpler kinds of model for each dataset, so we can compare:
+- **All data in one place:** one normal LightGBM model.
+- **Soft voting:** each gateway trains its own complete model. The final answer is the weighted average of the three answers. `strategy.py` collects the models and sets the weights by number of records.
+- Output: `models/multi/`.
+- Difference to remember: soft voting makes **three models that vote** and shares whole models. The main method makes **one shared model** and shares only protected totals.
 
 ### 7.3 The main federated learning
 
@@ -452,24 +438,12 @@ Files are listed in the order that data moves through them. Learn the ones marke
 **`federated_learning/report.py`**
 - Does: makes `results/FEDERATED_RESULTS.md` from the saved scores. It does not train.
 
-**`federated_learning/grouped_evaluation.py`**
-- Does: a harder and more honest WUSTL test. Rows from one attack burst are kept fully in training or fully in testing, never in both.
+**`federated_learning/grouped_evaluation.py` (main)**
+- Does: the main WUSTL test. All rows of one attack burst are in training or in testing, never in both.
+- The attack bursts are divided into 5 parts. Each part is the test once. With noise this is repeated 3 times, so one score is the average of 15 runs.
+- Output: `results/metrics/fedlgbm/grouped_split.json`.
 
-### 7.4 The older federated method (soft voting)
-
-In this method each gateway trains its own complete model. The final answer is the weighted average of the three answers.
-
-- `client.py` trains one gateway's model. `strategy.py` collects the models and sets the weights by number of records. `server.py` runs it. `ensemble.py` tests it. `partitioner.py` divides the data. `multi_dataset.py` does the same for all three datasets.
-- These made the first WUSTL models in `models/federated`. The website now uses the versions in `models/multi`, which exist for all three datasets.
-- Difference to remember: the older method makes **three models that vote** and shares whole models. The main method makes **one shared model** and shares only protected totals.
-- The main method does not need these files. They are kept to compare the two methods.
-
-### 7.5 The oldest privacy trials
-
-- `privacy/` (all files), `federated_learning/secagg.py`, `dp_histogram_gbdt.py`, `privacy_sweep.py`.
-- These were first attempts at privacy. The main method does not use them. They are kept to show how the project developed.
-
-### 7.6 The backend
+### 7.4 The backend
 
 **`backend/main.py` (main)**
 - Does: starts the API. `start_services()` loads users, models and saved scores once. `create_app()` adds the safety checks and connects all addresses.
@@ -494,7 +468,6 @@ In this method each gateway trains its own complete model. The final answer is t
 
 **`backend/services/model_loader.py`**
 - Does: loads the 30 saved models when the backend starts: 3 datasets x 5 kinds x 2 questions (is it an attack, and which type is it). 12 are our federated LightGBM models. The other 18 are for comparison.
-- Three more WUSTL models from the first weeks are still in `models/baseline` and `models/federated`, because the old experiments use them. The website does not load them, since each has a newer version for all three datasets.
 
 **`backend/services/record_preparation.py` (main)**
 - Does: checks and prepares the records for all models. It refuses missing, extra or invalid values.
@@ -513,7 +486,7 @@ In this method each gateway trains its own complete model. The final answer is t
 - Does: makes random passwords for the three demo accounts and saves them in `frontend/.env.development.local`. This file stays on your computer, so no password is on GitHub.
 
 **`backend/services/metrics_service.py`**
-- Does: reads saved scores from `results/`. It never trains. `get_dashboard()` collects the scores of all three datasets for the Overview page.
+- Does: reads saved scores from `results/`. It never trains. `get_dashboard()` collects the average scores of all three datasets for the Overview and Privacy pages. `get_samples()` gives the sample records for the Prediction Lab.
 
 **`backend/services/system_service.py`**
 - Does: reads CPU and memory of the laptop. This is not medical device data.
@@ -521,12 +494,23 @@ In this method each gateway trains its own complete model. The final answer is t
 **`backend/services/security_utils.py`**
 - Does: removes folder paths from error messages.
 
-### 7.7 Speed tests
+### 7.5 The website
+
+All files are in `frontend/src/`. Each one starts with a short comment that says what it does.
+
+- `main.tsx` starts the website. `App.tsx` decides which page is shown, by address and role.
+- `api/client.ts` **(main)** is the only file that talks to the backend. `api/types.ts` describes the data.
+- `context/AuthContext.tsx` remembers who is signed in. `context/RouterContext.tsx` remembers which page is open.
+- `pages/` has one file per page: `LoginPage`, `OverviewPage`, `ReplayPage`, `PredictPage`, `PrivacyPage`, `SystemPage`, `AccessDeniedPage`. The bigger parts of the Overview are in `pages/overview/`.
+- `components/` has small parts that many pages use, such as `Panel` and `Layout`. `components/charts/` has the charts, made with plain HTML and SVG.
+- `hooks/` loads data: `useDashboard.ts` for the scores, `useReplay.ts` for the replay.
+- `datasets.ts` has the name, colour and key features of each dataset. `models.ts` has the names of the five kinds of model. `format.ts` writes all numbers with one decimal place.
+
+### 7.6 Speed test
 
 - `benchmarks/federated_efficiency.py` compares our model with XGBoost, RandomForest, ExtraTrees and DecisionTree on one CPU core. `--dataset ecu_ioht` or `--dataset ciciomt2024` runs the same test on another dataset.
-- `benchmarks/model_efficiency.py` and `benchmarks/edge_profile.py` are earlier speed tests.
 
-### 7.8 How the files connect
+### 7.7 How the files connect
 
 ```
 data/loaders -> splits.py -> fl_data.py -> flower_app.py -> models/fedlgbm/*.txt
@@ -542,27 +526,33 @@ React page -> client.ts -> routes/predictions.py -> inference_coordinator.py -> 
 
 ## 8. Results you can safely say
 
-### Normal or Attack on WUSTL-EHMS-2020 (3,264 test records)
+### Normal or Attack, main model (SecAgg+ and ε = 10)
 
-| Model | Attack F1 |
-|---|---:|
-| Normal LightGBM, all data together | 88.2% |
-| Older soft voting, IID | 80.0% |
-| Older soft voting, Non-IID | 69.4% |
-| Main federated model, SecAgg+, no noise | 84.5% |
-| Main federated model, SecAgg+ and noise (ε = 10) | 59.9% |
+| Dataset | Attack F1 (average) | Lowest to highest run |
+|---|---:|---:|
+| WUSTL-EHMS-2020 | **62.1%** (15 runs) | 55.8% to 74.2% |
+| ECU-IoHT | **99.8%** (3 runs) | 99.7% to 99.9% |
+| CICIoMT2024 | **99.8%** (3 runs) | 99.8% to 99.8% |
 
-The noise is random in every training run, so the last score changes a little each time. Three runs gave 60.7% on average.
+The noise is random in every training run, so we show the average of several runs and not one lucky run.
 
-### How many attacks are found by the main model (SecAgg+ and ε = 10)
+### Three ways to train
+
+| Dataset | All data in one place | Federated, no noise | Federated with noise |
+|---|---:|---:|---:|
+| WUSTL-EHMS-2020 | 52.4% | 57.8% | 62.1% |
+| ECU-IoHT | 97.0% | 97.0% | 99.8% |
+| CICIoMT2024 | 99.9% | 99.9% | 99.8% |
+
+### How many attacks are found by the main model
 
 | Attack in the abstract | WUSTL-EHMS-2020 | ECU-IoHT | CICIoMT2024 |
 |---|---:|---:|---:|
-| DDoS (and DoS) | not in this dataset | 99.7% | 99.96% |
-| Data Injection | 97.8% | not in this dataset | 57.2% |
-| Man-in-the-Middle (Spoofing) | **0%** (0 of 225) | 100% | 75.1% |
+| DDoS (and DoS) | not in this dataset | 99.7% | 99.9% |
+| Data Injection | 97.1% | not in this dataset | 58.2% |
+| Man-in-the-Middle (Spoofing) | **5.2%** of 1,124 | 100% | 74.0% |
 
-**The 0% is the most important number to prepare for.** With privacy noise, the main model finds none of the WUSTL spoofing records. Without noise it finds 55.6%. See viva question 30.
+**The 5.2% is the most important number to prepare for.** Even without noise it is only 10.7%, and with all data in one place 12.7%. See viva question 30.
 
 ### Why F1 and not accuracy?
 
@@ -576,8 +566,8 @@ Say these before the guide finds them. It shows that you understand your work.
 
 1. All three gateways run on one computer. Every gateway program can read the same dataset file, and then keeps only its own part.
 2. The traffic is recorded, not live.
-3. Privacy noise lowers the score on WUSTL, because WUSTL is small. Spoofing on WUSTL is missed completely at ε = 10.
-4. WUSTL rows are divided randomly, so rows from the same attack burst can be in both training and testing. When whole bursts are kept apart, Attack F1 is about 58% without noise and 62% with ε = 10. Show both results.
+3. Spoofing on WUSTL is hardly found: 5.2% with noise, 10.7% without. We tried several fixes and they did not help.
+4. In WUSTL, rows of one attack burst are almost equal. That is why we keep whole bursts apart in the main test. With a simple random split, the score without noise would be 84.5%, but that is too good to be true. The saved models of the website were trained with the random split, so the replay page can show slightly different results.
 5. WUSTL has no DDoS records. DDoS results come from ECU-IoHT and CICIoMT2024.
 6. Our model predicts very fast, but the comparison with XGBoost in the results table is not fully equal, because XGBoost was timed in a slower way. Say "faster in our test", and do not say an exact number of times.
 7. The system is not tested on real patients or in a hospital.
@@ -635,9 +625,11 @@ Say these before the guide finds them. It shows that you understand your work.
 
 **Difficult questions**
 
-30. **Your main model misses spoofing on WUSTL. Why?** WUSTL is small, with about 900 spoofing records for training. The spoofing records look very close to normal ones, and privacy noise hides the small differences. On larger or clearer data the same method finds 100% (ECU-IoHT) and 75% (CICIoMT2024).
-31. **Then why use noise at all?** Because the goal is privacy. We measured the cost openly: on WUSTL the Attack F1 goes from 84.5% to 59.9%, while on the other two datasets it stays above 99%.
-32. **What would you improve?** Collect more spoofing records, test on physical gateways, and capture live traffic.
+30. **Your main model misses spoofing on WUSTL. Why?** The spoofing records look very close to normal ones, and each attack burst looks a little different. So what the model learns from one burst does not help with the next. Without noise it finds 10.7%, so the noise is not the main reason. On the other datasets the same method finds 100% (ECU-IoHT) and 74% (CICIoMT2024).
+31. **Then why use noise at all?** Because the goal is privacy. We measured the cost openly: naming the attack type on CICIoMT2024 goes from 85.8% to 78.5% (macro F1). Finding attacks stays above 99% on ECU-IoHT and CICIoMT2024.
+32. **Why is WUSTL better with noise than without?** The model with noise is simpler and raises fewer false alarms. The model without noise learns small details of the training bursts, and these do not repeat in new bursts. This is called overfitting. It is one small dataset, so we do not say that noise always helps.
+33. **Why is your WUSTL score lower than in other papers?** Many tests divide the rows randomly. Then almost equal rows of one attack burst are in training and in testing. Our test is harder and closer to real life.
+34. **What would you improve?** Collect more spoofing records, test on physical gateways, and capture live traffic.
 
 ---
 
@@ -670,7 +662,7 @@ Open `http://127.0.0.1:5173`. The API list is at `http://127.0.0.1:8000/docs`.
 python federated_learning/flower_app.py --dataset wustl_ehms --epsilon 10
 ```
 
-This took about one minute on my test computer. It prints the score and does not replace your saved models. It uses the same settings as the saved model. The score still changes a little each time, because the noise is new in every run. In my test run the Attack F1 was 62.2%, and the saved model has 59.9%.
+This took about one minute on my test computer. It prints the score and does not replace your saved models. It uses the same settings as the saved model. The score still changes a little each time, because the noise is new in every run. This command uses the simple random split, so its score is not the main result. The main WUSTL test is `python tasks.py wustl-test`.
 
 **Run all tests (takes a few minutes):**
 

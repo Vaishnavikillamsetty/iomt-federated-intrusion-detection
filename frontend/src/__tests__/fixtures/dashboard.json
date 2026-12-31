@@ -7,84 +7,85 @@
    "display_name": "WUSTL-EHMS-2020",
    "num_features": 31,
    "total_records": 16318,
-   "attack_records": 2046,
    "train_records": 13054,
-   "test_records": 3264,
+   "test_records": 16318,
    "detector": {
-    "accuracy": 0.9261642156862745,
-    "precision": 0.9375,
-    "recall": 0.4400977995110024,
-    "f1_score": 0.5990016638935108,
-    "roc_auc": 0.8593356998188739,
-    "fpr": 0.004203152364273205,
+    "accuracy": 0.9293612468313177,
+    "precision": 0.9490932276692016,
+    "recall": 0.4630355236886093,
+    "f1_score": 0.6207331721759781,
+    "roc_auc": 0.8408649078109469,
+    "fpr": 0.003383912526188254,
     "confusion_matrix": {
-     "true_negative": 2843,
-     "false_positive": 12,
-     "false_negative": 229,
-     "true_positive": 180
+     "true_negative": 14223,
+     "false_positive": 49,
+     "false_negative": 1092,
+     "true_positive": 954
     },
-    "model_file_kb": 44.2
+    "runs": 15,
+    "lowest": 0.5577689243027888,
+    "highest": 0.7423822714681441
    },
    "per_attack": [
     {
      "name": "Data Alteration",
-     "test_records": 184,
-     "detection_rate": 0.9782608695652174
+     "test_records": 922,
+     "detection_rate": 0.9710773680404917
     },
     {
      "name": "Spoofing",
-     "test_records": 225,
-     "detection_rate": 0.0
+     "test_records": 1124,
+     "detection_rate": 0.05219454329774614
     }
    ],
    "attack_f1_by_method": {
-    "centralized": 0.8817204301075269,
-    "federated": 0.8454172366621067,
-    "federated_private": 0.5990016638935108
+    "centralized": 0.5240267448883519,
+    "federated": 0.5781265206062035,
+    "federated_private": 0.6207331721759781
    },
    "privacy": {
     "iid": [
      {
       "epsilon": "1",
-      "attack_f1": 0.20915032679738563,
-      "macro_f1": 0.5699291837437648
+      "attack_f1": 0.39545363220191565,
+      "macro_f1": 0.522220515460569
      },
      {
       "epsilon": "5",
-      "attack_f1": 0.6057529610829103,
-      "macro_f1": 0.6491639433901882
+      "attack_f1": 0.6061030240376649,
+      "macro_f1": 0.627095038492865
      },
      {
       "epsilon": "10",
-      "attack_f1": 0.5990016638935108,
-      "macro_f1": 0.6633281204132383
+      "attack_f1": 0.6207331721759781,
+      "macro_f1": 0.6598503856410528
      },
      {
       "epsilon": "inf",
-      "attack_f1": 0.8454172366621067,
-      "macro_f1": 0.897094655631241
+      "attack_f1": 0.5781265206062035,
+      "macro_f1": 0.6782914821433307
      }
     ],
     "non_iid": [
      {
       "epsilon": "1",
-      "attack_f1": 0.6056572379367721,
-      "macro_f1": 0.5599002317055316
+      "attack_f1": 0.2534048738130747,
+      "macro_f1": 0.5372046196033338
      },
      {
       "epsilon": "5",
-      "attack_f1": 0.6042003231017771,
-      "macro_f1": 0.662171039534444
+      "attack_f1": 0.5929715264892187,
+      "macro_f1": 0.6094097069108424
      },
      {
       "epsilon": "10",
-      "attack_f1": 0.6016806722689075,
-      "macro_f1": 0.6635409478242958
+      "attack_f1": 0.61656145019742,
+      "macro_f1": 0.6603923472100299
      },
      {
       "epsilon": "inf",
-      "attack_f1": 0.8454172366621067,
-      "macro_f1": 0.9029577308367159
+      "attack_f1": 0.5800782711090257,
+      "macro_f1": 0.6782678955588153
      }
     ]
    },
@@ -92,38 +93,32 @@
     {
      "method": "FedLGBM (SecAgg+ + DP eps=10)",
      "model_size_kb": 44.359375,
-     "latency_ms": 0.01925050000295414,
-     "attack_f1": 0.672077922077922
+     "latency_ms": 0.01925050000295414
     },
     {
      "method": "FedLGBM (SecAgg+, no DP)",
      "model_size_kb": 128.478515625,
-     "latency_ms": 0.023826500001433715,
-     "attack_f1": 0.8524590163934426
+     "latency_ms": 0.023826500001433715
     },
     {
      "method": "Fed-XGBoost",
      "model_size_kb": 1882.9833984375,
-     "latency_ms": 1.0333035000016366,
-     "attack_f1": 0.8179487179487179
+     "latency_ms": 1.0333035000016366
     },
     {
      "method": "Fed-RandomForest",
      "model_size_kb": 40706.857421875,
-     "latency_ms": 20.152232500002754,
-     "attack_f1": 0.6666666666666666
+     "latency_ms": 20.152232500002754
     },
     {
      "method": "Fed-ExtraTrees",
      "model_size_kb": 119113.92578125,
-     "latency_ms": 21.653989999997236,
-     "attack_f1": 0.6858054226475279
+     "latency_ms": 21.653989999997236
     },
     {
      "method": "Fed-DecisionTree",
      "model_size_kb": 143.169921875,
-     "latency_ms": 0.22635250000035967,
-     "attack_f1": 0.75
+     "latency_ms": 0.22635250000035967
     }
    ]
   },
@@ -132,23 +127,24 @@
    "display_name": "ECU-IoHT",
    "num_features": 14,
    "total_records": 111207,
-   "attack_records": 87754,
    "train_records": 91749,
    "test_records": 19458,
    "detector": {
-    "accuracy": 0.9978415047795252,
-    "precision": 1.0,
+    "accuracy": 0.9970877445438038,
+    "precision": 0.9991279703509919,
     "recall": 0.9975025272046144,
-    "f1_score": 0.9987497023100739,
-    "roc_auc": 0.9989890956386721,
-    "fpr": 0.0,
+    "f1_score": 0.9983142067408262,
+    "roc_auc": 0.999325433322968,
+    "fpr": 0.005553451975261896,
     "confusion_matrix": {
-     "true_negative": 2641,
-     "false_positive": 0,
+     "true_negative": 2626,
+     "false_positive": 15,
      "false_negative": 42,
      "true_positive": 16775
     },
-    "model_file_kb": 41.5
+    "runs": 3,
+    "lowest": 0.9974432156023308,
+    "highest": 0.9987497023100739
    },
    "per_attack": [
     {
@@ -175,7 +171,7 @@
    "attack_f1_by_method": {
     "centralized": 0.9704821536774677,
     "federated": 0.9704821536774677,
-    "federated_private": 0.9987497023100739
+    "federated_private": 0.9983142067408262
    },
    "privacy": {
     "iid": [
@@ -191,8 +187,8 @@
      },
      {
       "epsilon": "10",
-      "attack_f1": 0.9987497023100739,
-      "macro_f1": 0.9924566236790658
+      "attack_f1": 0.9983142067408262,
+      "macro_f1": 0.9932946226634728
      },
      {
       "epsilon": "inf",
@@ -227,38 +223,32 @@
     {
      "method": "FedLGBM (SecAgg+ + DP eps=10)",
      "model_size_kb": 38.736328125,
-     "latency_ms": 0.01799949998826378,
-     "attack_f1": 0.9987497023100739
+     "latency_ms": 0.01799949998826378
     },
     {
      "method": "FedLGBM (SecAgg+, no DP)",
      "model_size_kb": 36.2822265625,
-     "latency_ms": 0.01825049997705719,
-     "attack_f1": 0.9704821536774677
+     "latency_ms": 0.01825049997705719
     },
     {
      "method": "Fed-XGBoost",
      "model_size_kb": 929.6103515625,
-     "latency_ms": 0.4687185000022964,
-     "attack_f1": 0.9704821536774677
+     "latency_ms": 0.4687185000022964
     },
     {
      "method": "Fed-RandomForest",
      "model_size_kb": 3348.9775390625,
-     "latency_ms": 16.91554499998915,
-     "attack_f1": 1.0
+     "latency_ms": 16.91554499998915
     },
     {
      "method": "Fed-ExtraTrees",
      "model_size_kb": 4858.5517578125,
-     "latency_ms": 17.679575499983002,
-     "attack_f1": 1.0
+     "latency_ms": 17.679575499983002
     },
     {
      "method": "Fed-DecisionTree",
      "model_size_kb": 9.5673828125,
-     "latency_ms": 0.10570750001193119,
-     "attack_f1": 0.9704821536774677
+     "latency_ms": 0.10570750001193119
     }
    ]
   },
@@ -267,29 +257,30 @@
    "display_name": "CICIoMT2024 (MQTT + WiFi)",
    "num_features": 45,
    "total_records": 8775013,
-   "attack_records": 8544674,
    "train_records": 975408,
    "test_records": 1614182,
    "detector": {
-    "accuracy": 0.9967934223030612,
-    "precision": 0.9987754379126708,
-    "recall": 0.9979404722261865,
-    "f1_score": 0.9983577804908383,
-    "roc_auc": 0.9996382725604871,
-    "fpr": 0.05129364214109076,
+    "accuracy": 0.9962777844547063,
+    "precision": 0.998143929101439,
+    "recall": 0.9980451294737009,
+    "f1_score": 0.9980944558784974,
+    "roc_auc": 0.999626249949784,
+    "fpr": 0.07781352762340345,
     "confusion_matrix": {
-     "true_negative": 35678,
-     "false_positive": 1929,
-     "false_negative": 3247,
-     "true_positive": 1573328
+     "true_negative": 34681,
+     "false_positive": 2926,
+     "false_negative": 3082,
+     "true_positive": 1573493
     },
-    "model_file_kb": 44.8
+    "runs": 3,
+    "lowest": 0.9978898411467342,
+    "highest": 0.9983577804908383
    },
    "per_attack": [
     {
      "name": "ARP_Spoofing",
      "test_records": 1744,
-     "detection_rate": 0.7505733944954128
+     "detection_rate": 0.7396788990825688
     },
     {
      "name": "MQTT-DDoS-Connect_Flood",
@@ -299,7 +290,7 @@
     {
      "name": "MQTT-DDoS-Publish_Flood",
      "test_records": 8416,
-     "detection_rate": 0.9994058935361216
+     "detection_rate": 0.999643536121673
     },
     {
      "name": "MQTT-DoS-Connect_Flood",
@@ -309,78 +300,78 @@
     {
      "name": "MQTT-DoS-Publish_Flood",
      "test_records": 8505,
-     "detection_rate": 0.9997648442092887
+     "detection_rate": 0.9999216147364296
     },
     {
      "name": "MQTT-Malformed_Data",
      "test_records": 1747,
-     "detection_rate": 0.5724098454493417
+     "detection_rate": 0.5821408128219806
     },
     {
      "name": "Recon-OS_Scan",
      "test_records": 3834,
-     "detection_rate": 0.872717788210746
+     "detection_rate": 0.8768909754825248
     },
     {
      "name": "Recon-Ping_Sweep",
      "test_records": 186,
-     "detection_rate": 0.5806451612903226
+     "detection_rate": 0.6308243727598566
     },
     {
      "name": "Recon-Port_Scan",
      "test_records": 22622,
-     "detection_rate": 0.9873132349040756
+     "detection_rate": 0.990083399640468
     },
     {
      "name": "Recon-VulScan",
      "test_records": 1034,
-     "detection_rate": 0.45938104448742745
+     "detection_rate": 0.49323017408123787
     },
     {
      "name": "TCP_IP-DDoS-ICMP",
      "test_records": 349699,
-     "detection_rate": 0.9997712318308031
+     "detection_rate": 0.9997845766406729
     },
     {
      "name": "TCP_IP-DDoS-SYN",
      "test_records": 172397,
-     "detection_rate": 0.9986484683608183
+     "detection_rate": 0.9987470779653939
     },
     {
      "name": "TCP_IP-DDoS-TCP",
      "test_records": 182598,
-     "detection_rate": 0.9993756777182664
+     "detection_rate": 0.9994176643044649
     },
     {
      "name": "TCP_IP-DDoS-UDP",
      "test_records": 362070,
-     "detection_rate": 0.9999530477531969
+     "detection_rate": 0.9999548890177774
     },
     {
      "name": "TCP_IP-DoS-ICMP",
      "test_records": 98432,
-     "detection_rate": 0.9979986183355006
+     "detection_rate": 0.9980832791504117
     },
     {
      "name": "TCP_IP-DoS-SYN",
      "test_records": 98595,
-     "detection_rate": 0.9999898574978447
+     "detection_rate": 0.9999966191659483
     },
     {
      "name": "TCP_IP-DoS-TCP",
      "test_records": 82096,
-     "detection_rate": 1.0
+     "detection_rate": 0.9999959397128565
     },
     {
      "name": "TCP_IP-DoS-UDP",
      "test_records": 137553,
-     "detection_rate": 0.9999709202998117
+     "detection_rate": 0.9999854601499059
     }
    ],
    "attack_f1_by_method": {
     "centralized": 0.9994331704107976,
     "federated": 0.9985419879878071,
-    "federated_private": 0.9983577804908383
+    "federated_private": 0.9980944558784974
    },
    "privacy": {
     "iid": [
@@ -396,8 +387,8 @@
      },
      {
       "epsilon": "10",
-      "attack_f1": 0.9983577804908383,
-      "macro_f1": 0.7922312389735064
+      "attack_f1": 0.9980944558784974,
+      "macro_f1": 0.7853679473357383
      },
      {
       "epsilon": "inf",
@@ -428,7 +419,38 @@
      }
     ]
    },
-   "edge": []
+   "edge": [
+    {
+     "method": "FedLGBM (SecAgg+ + DP eps=10)",
+     "model_size_kb": 44.685546875,
+     "latency_ms": 0.018068000002813278
+    },
+    {
+     "method": "FedLGBM (SecAgg+, no DP)",
+     "model_size_kb": 257.22265625,
+     "latency_ms": 0.015413999960856017
+    },
+    {
+     "method": "Fed-XGBoost",
+     "model_size_kb": 2216.7939453125,
+     "latency_ms": 0.5656999999814616
+    },
+    {
+     "method": "Fed-RandomForest",
+     "model_size_kb": 288072.61328125,
+     "latency_ms": 16.674825999871246
+    },
+    {
+     "method": "Fed-ExtraTrees",
+     "model_size_kb": 934871.060546875,
+     "latency_ms": 20.466354000063802
+    },
+    {
+     "method": "Fed-DecisionTree",
+     "model_size_kb": 788.9775390625,
+     "latency_ms": 0.20938300008310762
+    }
+   ]
   }
  ],
  "attack_vectors": [
@@ -442,7 +464,7 @@
     },
     "ciciomt2024": {
      "test_records": 1545408,
-     "detection_rate": 0.9995774578622604
+     "detection_rate": 0.9996059293079885
     }
    }
   },
@@ -450,13 +472,13 @@
    "attack": "Data Injection",
    "results": {
     "wustl_ehms": {
-     "test_records": 184,
-     "detection_rate": 0.9782608695652174
+     "test_records": 922,
+     "detection_rate": 0.9710773680404917
     },
     "ecu_ioht": null,
     "ciciomt2024": {
      "test_records": 1747,
-     "detection_rate": 0.5724098454493417
+     "detection_rate": 0.5821408128219806
     }
    }
   },
@@ -464,8 +486,8 @@
    "attack": "Man-in-the-Middle (MitM)",
    "results": {
     "wustl_ehms": {
-     "test_records": 225,
-     "detection_rate": 0.0
+     "test_records": 1124,
+     "detection_rate": 0.05219454329774614
     },
     "ecu_ioht": {
      "test_records": 572,
@@ -473,7 +495,7 @@
     },
     "ciciomt2024": {
      "test_records": 1744,
-     "detection_rate": 0.7505733944954128
+     "detection_rate": 0.7396788990825688
     }
    }
   }

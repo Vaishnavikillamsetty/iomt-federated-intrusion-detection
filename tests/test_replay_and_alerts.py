@@ -1,5 +1,5 @@
 """
-Isolated Fixture-Based Test Suite for Phase 6 Step 3 (R01-R16):
+Isolated Fixture-Based Test Suite (R01-R16):
 - Recorded WUSTL CSV incremental replay
 - Ground-truth-independent alert generation
 - Lifecycle states (stopped, running, stopping, completed, error) & stop-timeout
@@ -8,7 +8,6 @@ Isolated Fixture-Based Test Suite for Phase 6 Step 3 (R01-R16):
 """
 
 import concurrent.futures
-import hashlib
 import json
 import os
 import socket
@@ -27,7 +26,6 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from tests.demo_accounts import ADMIN_PASSWORD
-from backend.main import create_app
 from backend.services.inference_coordinator import InferenceCoordinator
 from backend.services.model_service import UnifiedModelService
 from backend.services.record_preparation import INPUT_MODE_RAW, INPUT_MODE_RAW_DATASET
@@ -602,7 +600,7 @@ def run_r01_to_r16():
     assert (PROJECT_ROOT / "dataset" / "processed" / "wustl_raw_test.csv").exists()
     assert (PROJECT_ROOT / "dataset" / "raw" / "WUSTL_EHMS_2020" / "wustl-ehms-2020_with_attacks_categories.csv").exists()
     print("[PASS] R10: Source WUSTL dataset files preserved")
-    print("\nALL R01-R16 Phase 6 Step 3 replay & alert tests passed!")
+    print("\nALL R01-R16 replay & alert tests passed!")
 
 
 def test_replay_and_alerts():

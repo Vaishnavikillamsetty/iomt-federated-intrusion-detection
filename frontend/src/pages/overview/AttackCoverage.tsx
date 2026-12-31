@@ -1,7 +1,13 @@
+/**
+ * PURPOSE: The three attacks named in the project abstract, compared on every dataset.
+ * HOW:     A result below 50% gets a warning colour and one sentence that explains it.
+ */
+import { TriangleAlert } from "lucide-react";
+
 import type { DashboardResponse } from "../../api/types";
 import { DatasetTag } from "../../components/DatasetTag";
 import { Panel } from "../../components/Panel";
-import { DATASETS } from "../../datasets";
+import { DATASETS, isWeak, SPOOFING_REASON } from "../../datasets";
 import { count, percent } from "../../format";
 
 const ATTACK_MEANING: Record<string, string> = {
@@ -10,7 +16,6 @@ const ATTACK_MEANING: Record<string, string> = {
   "Man-in-the-Middle (MitM)": "Sits between device and server to read or change the traffic.",
 };
 
-/** The three attacks named in the project abstract, compared on every dataset. */
 export function AttackCoverage({ attacks }: { attacks: DashboardResponse["attack_vectors"] }) {
   return (
     <Panel
@@ -46,16 +51,22 @@ export function AttackCoverage({ attacks }: { attacks: DashboardResponse["attack
                       </td>
                     );
                   }
+                  const weak = isWeak(result.detection_rate);
                   return (
-                    <td key={dataset.id}>
+                    <td key={dataset.id} className={weak ? "weak-cell" : undefined}>
+                      {weak && <TriangleAlert size={15} aria-label="Weak result" />}
                       <strong>{percent(result.detection_rate)}</strong>{" "}
                       <small>of {count(result.test_records)}</small>
                       <div className="bar-track" aria-hidden="true">
                         <span
                           className="bar-fill"
-                          style={{ width: `${result.detection_rate * 100}%`, background: dataset.color }}
+                          style={{
+                            width: `${result.detection_rate * 100}%`,
+                            background: weak ? "var(--color-warning)" : dataset.color,
+                          }}
                         />
                       </div>
+                      {weak && <p className="weak-reason">{SPOOFING_REASON}</p>}
                     </td>
                   );
                 })}

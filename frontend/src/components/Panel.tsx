@@ -1,3 +1,6 @@
+/**
+ * PURPOSE: One block of a page: a title, what it means, the content and an optional note below.
+ */
 interface PanelProps {
   title: string;
   description?: React.ReactNode;
@@ -6,7 +9,6 @@ interface PanelProps {
   children: React.ReactNode;
 }
 
-/** One block of a page: a title, what it means, the content and an optional note below. */
 export function Panel({ title, description, actions, note, children }: PanelProps) {
   return (
     <section className="panel" aria-label={title}>

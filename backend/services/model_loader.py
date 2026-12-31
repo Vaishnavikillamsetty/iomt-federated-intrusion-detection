@@ -105,7 +105,7 @@ def _load_gateway_boosters(folder: Path) -> Tuple[Dict[int, lgb.Booster], Dict[i
 
 def load_soft_voting_models(project_root: Path) -> Tuple[List[LoadedModel], Dict[str, Dict[str, Any]]]:
     """
-    PURPOSE: Loads the older models of all three datasets from models/multi.
+    PURPOSE: Loads the comparison models (soft voting, all data in one place) of all datasets from models/multi.
     OUTPUT:  the models, and the encoder of each dataset
     """
     models: List[LoadedModel] = []

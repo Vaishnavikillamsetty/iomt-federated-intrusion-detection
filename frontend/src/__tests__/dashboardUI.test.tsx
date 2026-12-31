@@ -12,9 +12,9 @@ import type {
   DashboardResponse,
   DatasetId,
   DatasetReplayCounts,
-  MultiDatasetMetricsResponse,
   PredictionEventItem,
   ReplayStatusResponse,
+  SamplesResponse,
   UserRole,
 } from "../api/types";
 import { App } from "../App";
@@ -25,6 +25,8 @@ import { ReplayPage } from "../pages/ReplayPage";
 import { SystemPage } from "../pages/SystemPage";
 // A saved answer of GET /metrics/dashboard.
 import dashboard from "./fixtures/dashboard.json";
+// The same file that the backend sends.
+import samples from "../../../dataset/processed/sample_records.json";
 
 const SESSION_TOKEN_KEY = "iomt_soc_access_token";
 
@@ -57,10 +59,7 @@ function mockOverviewApis() {
 }
 
 function mockSampleRecords() {
-  const sample_records = { normal: { Header_Length: 20 }, attack: { Header_Length: 60 } };
-  vi.spyOn(apiClient, "getMetricsDatasets").mockResolvedValue({
-    reports: { ecu_ioht: { sample_records }, ciciomt2024: { sample_records } },
-  } as unknown as MultiDatasetMetricsResponse);
+  vi.spyOn(apiClient, "getSamples").mockResolvedValue({ success: true, samples } as SamplesResponse);
 }
 
 const NO_COUNTS: DatasetReplayCounts = {
@@ -183,13 +182,13 @@ describe("API Client Validation", () => {
           success: true,
           total_buffered: 0,
           returned_count: 0,
-          max_buffer_size: 200,
-          alerts: [],
+          max_buffer_size: 500,
+          events: [],
         }),
     } as Response);
-    await apiClient.getReplayAlerts(9999);
+    await apiClient.getReplayEvents(9999);
     expect(fetchSpy).toHaveBeenCalledWith(
-      `${DEFAULT_API_BASE_URL}/replay/alerts?limit=200`,
+      `${DEFAULT_API_BASE_URL}/replay/events?limit=500`,
       expect.any(Object)
     );
   });
@@ -222,6 +221,22 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     }
     // ECU-IoHT has no injection attack. The page must say so and not show 0%.
     expect(screen.getAllByText("Not in this dataset").length).toBeGreaterThanOrEqual(1);
+    // The weak spoofing result has a warning and a reason.
+    expect(screen.getByLabelText("Weak result").closest("td")?.textContent).toMatch(/5\.2%.*known limit/);
+    expect(screen.queryByRole("region", { name: "What privacy costs" })).toBeNull();
+  });
+
+  it("shows every percentage on the Overview with one decimal place", async () => {
+    mockAuthenticatedSession("admin");
+    mockOverviewApis();
+
+    const { container } = render(<App initialPath="/overview" />);
+    await screen.findByRole("region", { name: "One dataset in detail" });
+    const texts = [...container.querySelectorAll("main text, main td, main .bar-value, main .weak-spot, main p")];
+    const numbers = texts.flatMap((node) => node.textContent?.match(/[\d.]+(?=%)/g) ?? []);
+    expect(numbers.length).toBeGreaterThan(20);
+    for (const number of numbers) expect(number).toMatch(/^\d+\.\d$/);
+    for (const node of container.querySelectorAll(".column-value")) expect(node.textContent).toMatch(/^\d+\.\d$/);
   });
 
   it("switches the detail view to another dataset", async () => {
@@ -368,7 +383,7 @@ describe("Dashboard UI & Replay Lifecycle", () => {
       inference_latency_ms: 2.5,
     }));
     render(<PredictPage />);
-    await waitFor(() => expect(apiClient.getMetricsDatasets).toHaveBeenCalled());
+    await waitFor(() => expect(apiClient.getSamples).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole("button", { name: "Check attack records" }));
     await waitFor(() => expect(screen.getAllByText("87.5%")).toHaveLength(3));
     expect(spy.mock.calls.map(([request]) => [request.model_id, request.input_mode])).toEqual([
@@ -382,6 +397,7 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     mockSampleRecords();
     render(<PredictPage />);
     const record = screen.getByLabelText(/Record with 31 features/i) as HTMLTextAreaElement;
+    await waitFor(() => expect(record.value).not.toBe("")); // starts with an attack sample
     fireEvent.change(record, { target: { value: "{bad json" } });
     fireEvent.click(screen.getByRole("button", { name: "Check record" }));
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
@@ -389,6 +405,8 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     fireEvent.click(screen.getByRole("button", { name: "Load attack sample" }));
     const attack = record.value;
     expect(Object.keys(JSON.parse(attack))).toHaveLength(31);
+    fireEvent.change(screen.getByLabelText("Total load (bits/s)"), { target: { value: "123.5" } });
+    expect(JSON.parse(record.value)).toEqual({ ...JSON.parse(attack), Load: 123.5 });
     fireEvent.click(screen.getByRole("button", { name: "Load hidden attack" }));
     expect(record.value).not.toEqual(attack);
 
@@ -649,7 +667,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
 
     const { unmount } = render(<App initialPath="/overview" />);
     await waitFor(() =>
-      expect(screen.getByText(/Session expired or invalid token\. Please sign in again\./i)).toBeTruthy()
+      expect(screen.getByText(/Your session has ended/)).toBeTruthy()
     );
     expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBeNull();
     unmount();
@@ -660,7 +678,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     mockHealthyStartup();
     const sysSpy = vi.spyOn(apiClient, "getSystemMonitoring");
     render(<App initialPath="/system" />);
-    await waitFor(() => expect(screen.getAllByText(/403 — Access Denied/i).length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(screen.getAllByText(/Access denied/i).length).toBeGreaterThanOrEqual(1));
     expect(sysSpy).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem(SESSION_TOKEN_KEY)).toBe("jwt-analyst-token");
   });
@@ -700,7 +718,7 @@ describe("Authentication, RBAC & Protected Routing", () => {
     mockAuthenticatedSession("viewer");
     mockHealthyStartup();
     render(<App initialPath="/predict" />);
-    await waitFor(() => expect(screen.getAllByText(/403 — Access Denied/i).length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(screen.getAllByText(/Access denied/i).length).toBeGreaterThanOrEqual(1));
   });
 
   it("opens and closes the navigation menu on small screens", async () => {
@@ -750,10 +768,9 @@ describe("Authentication, RBAC & Protected Routing", () => {
     );
   });
 
-  it("shows the privacy scores of all three datasets, also without the extra WUSTL test", async () => {
+  it("shows the privacy scores and the training methods of all three datasets", async () => {
     mockAuthenticatedSession("viewer");
     mockOverviewApis();
-    vi.spyOn(apiClient, "getMetricsFederated").mockRejectedValue(new Error("missing"));
 
     render(<App initialPath="/privacy" />);
     const table = await screen.findByRole("region", { name: "Scores at every privacy level" });
@@ -761,6 +778,8 @@ describe("Authentication, RBAC & Protected Routing", () => {
       expect(within(table).getAllByText(name)).toHaveLength(2);
     }
     expect(within(table).getByText("ε = 10 (main model)")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: /A harder test/ })).toBeNull();
+    // The main WUSTL score on this page is the same as on the Overview.
+    expect(within(table).getAllByText("62.1%")).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "All data in one place, WUSTL-EHMS-2020: 52.4%" })).toBeTruthy();
   });
 });

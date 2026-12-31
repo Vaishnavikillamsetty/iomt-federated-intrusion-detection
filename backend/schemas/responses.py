@@ -53,74 +53,6 @@ class ModelsListResponse(BaseModel):
     excluded_experimental_note: str
 
 
-class MetricsOverviewResponse(BaseModel):
-    """Read-only overview of archived Phase 3, 4, and 5 experimental JSON artifacts."""
-
-    success: bool = True
-    source_files: Dict[str, str]
-    baseline_evaluation: Dict[str, Any]
-    federated_evaluation: Dict[str, Any]
-    comparative_experiments: Dict[str, Any]
-    privacy_feasibility_stage1b: Dict[str, Any]
-    privacy_option_c_summary: Dict[str, Any]
-    scientific_disclaimers: List[str]
-
-
-class EfficiencyStatEntry(BaseModel):
-    """Mean, standard deviation, and per-seed measurements for a benchmark metric."""
-
-    mean: float
-    std: float
-    values: Optional[List[float]] = None
-
-
-class EfficiencyModelEntry(BaseModel):
-    """Aggregated 5-seed benchmark entry for one tree classifier."""
-
-    model: str
-    num_seeds: int
-    seeds: List[int]
-    native_model_size_kb: Optional[EfficiencyStatEntry] = None
-    metrics: Dict[str, EfficiencyStatEntry]
-
-
-class MetricsEfficiencyResponse(BaseModel):
-    """Read-only comparative tree-model efficiency and accuracy benchmark response."""
-
-    success: bool = True
-    source_file: str
-    benchmark_name: str
-    dataset: str
-    split_protocol: Dict[str, Any]
-    measurement_methodology: Dict[str, Any]
-    models: List[EfficiencyModelEntry]
-    honesty_observations: List[str]
-
-
-class MultiDatasetMetricsResponse(BaseModel):
-    """Read-only multi-dataset binary & multi-class Centralized vs Flower FL results."""
-
-    success: bool = True
-    source_file: str
-    datasets: List[Dict[str, Any]]
-    reports: Dict[str, Dict[str, Any]]
-    honesty_notes: List[str]
-
-
-class PrivacySweepResponse(BaseModel):
-    """Read-only SecAgg + DP Histogram GBDT privacy-utility sweep response."""
-
-    success: bool = True
-    source_file: str
-    benchmark_name: str
-    dataset: str
-    privacy_mechanism: Dict[str, Any]
-    partitions: Dict[str, Any]
-    deprecated_posthoc_comparison: Optional[Dict[str, Any]] = None
-    limitations_and_gaps_ref: str
-    honesty_notes: List[str]
-
-
 class DashboardResponse(BaseModel):
     """Facts and scores of all three datasets, with the same fields for each."""
 
@@ -132,31 +64,13 @@ class DashboardResponse(BaseModel):
     )
 
 
-class FederatedLightGBMMetricsResponse(BaseModel):
-    """Federated LightGBM results (Flower + SecAgg+ + Differential Privacy)."""
+class SamplesResponse(BaseModel):
+    """Test records of every dataset that the Prediction Lab can load."""
 
     success: bool = True
-    source_files: List[str]
-    experiments: Optional[Dict[str, Any]] = Field(
-        None, description="Every dataset / task / partition / epsilon run, plus detection per attack type."
+    samples: Dict[str, Dict[str, Dict[str, Any]]] = Field(
+        ..., description="samples[dataset][kind]; kind is normal, attack or (only WUSTL) missed."
     )
-    grouped_split: Optional[Dict[str, Any]] = Field(
-        None, description="WUSTL-EHMS-2020 scores when whole attack bursts are kept out of training."
-    )
-    edge_efficiency: Optional[Dict[str, Any]] = Field(
-        None, description="Memory, speed and size compared with other tree models on one CPU core."
-    )
-
-
-class EdgeProfileResponse(BaseModel):
-    """Read-only constrained edge device (1 CPU core / 512 MB budget) profile."""
-
-    success: bool = True
-    source_file: str
-    benchmark_name: str
-    dataset: str
-    execution_environment: Dict[str, Any]
-    models: List[Dict[str, Any]]
 
 
 class SystemMonitoringResponse(BaseModel):

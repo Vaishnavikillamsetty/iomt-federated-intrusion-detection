@@ -1,3 +1,6 @@
+/**
+ * PURPOSE: The red box for an error message.
+ */
 import { AlertCircle } from "lucide-react";
 
 interface ErrorBannerProps {

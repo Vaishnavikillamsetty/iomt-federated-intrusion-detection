@@ -1,3 +1,8 @@
+/**
+ * PURPOSE: Lines for values between 0% and 100%. Used for privacy levels and for processor and memory.
+ * HOW:     x() and y() turn a value into a pixel position. Invisible rectangles over the chart notice the
+ *          mouse and show all values at that point.
+ */
 import { useState } from "react";
 
 import { percent } from "../../format";
@@ -19,7 +24,6 @@ interface MultiLineChartProps {
 const HEIGHT = 260;
 const MARGIN = { top: 12, right: 20, bottom: 30, left: 44 };
 
-/** Lines for scores between 0% and 100%. Moving over the chart shows all values at that point. */
 export function MultiLineChart({ label, xLabels, series }: MultiLineChartProps) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);

@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
-
-import { apiClient } from "../api/client";
-import type { GroupedSplitSummary } from "../api/types";
+/**
+ * PURPOSE: Explains how patient data stays private, and what this costs in detection.
+ * HOW:     The scores come from the same request as the Overview, GET /metrics/dashboard.
+ */
+import type { DashboardDataset } from "../api/types";
+import { ColumnChart } from "../components/charts/ColumnChart";
 import { DatasetTag } from "../components/DatasetTag";
 import { LoadState } from "../components/LoadState";
 import { PageIntro } from "../components/PageIntro";
 import { Panel } from "../components/Panel";
 import { PrivacyCurve } from "../components/PrivacyCurve";
+import { datasetInfo } from "../datasets";
 import { epsilonLabel, percent } from "../format";
 import { useDashboard } from "../hooks/useDashboard";
 
@@ -18,18 +21,6 @@ const PROTECTIONS = [
 
 export function PrivacyPage() {
   const { data, error, reload } = useDashboard();
-  const [grouped, setGrouped] = useState<Record<string, GroupedSplitSummary> | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    apiClient
-      .getMetricsFederated(controller.signal)
-      .then((response) => setGrouped(response.grouped_split?.summary ?? null))
-      .catch(() => {
-        // The page is complete without this extra test.
-      });
-    return () => controller.abort();
-  }, []);
 
   if (!data) return <LoadState error={error} onRetry={reload} />;
 
@@ -51,11 +42,25 @@ export function PrivacyPage() {
         ))}
       </div>
 
-      <PrivacyCurve datasets={data.datasets} />
+      <div className="two-columns">
+        <PrivacyCurve datasets={data.datasets} />
+        <Panel
+          title="Does learning without sharing data cost accuracy?"
+          description="Attack F1 score of three ways to train, tested on the same records."
+          note="On WUSTL the simpler, noisier model does better on new attack bursts. The other two learn more details of the training bursts, and these do not repeat."
+        >
+          <ColumnChart
+            label="Attack F1 score by training method"
+            categories={data.datasets.map((dataset) => datasetInfo(dataset.dataset_id).name)}
+            series={methodSeries(data.datasets)}
+          />
+        </Panel>
+      </div>
 
       <Panel
         title="Scores at every privacy level"
         description="Attack F1: Normal or Attack. Macro F1: naming the attack type, where every type counts the same. All gateways have the same mix of records."
+        note="WUSTL-EHMS-2020: average of 15 runs with noise and 5 without. ECU-IoHT and CICIoMT2024: average of 3 runs at ε = 10, one run at the other levels."
       >
         <div className="table-wrap">
           <table>
@@ -91,40 +96,20 @@ export function PrivacyPage() {
           </table>
         </div>
       </Panel>
-
-      {grouped && (
-        <Panel
-          title="A harder test for WUSTL-EHMS-2020"
-          description="WUSTL is split record by record, so one attack burst can be in training and in testing. Here a whole burst is only in one of them. The other two datasets are already split by time window or by recording."
-        >
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Privacy</th>
-                  <th scope="col">Attack F1 (average of 5 tests)</th>
-                  <th scope="col">Lowest to highest</th>
-                  <th scope="col">Spoofing found</th>
-                  <th scope="col">Data alteration found</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(grouped).map(([epsilon, result]) => (
-                  <tr key={epsilon}>
-                    <td>{epsilonLabel(epsilon)}</td>
-                    <td className="mono">{percent(result.attack_f1_mean)}</td>
-                    <td className="mono">
-                      {percent(result.attack_f1_min_fold)} to {percent(result.attack_f1_max_fold)}
-                    </td>
-                    <td className="mono">{percent(result.spoofing_detection_mean)}</td>
-                    <td className="mono">{percent(result.data_alteration_detection_mean)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      )}
     </>
   );
+}
+
+/** The three columns of each dataset: everything in one place, federated, and federated with noise. */
+function methodSeries(datasets: DashboardDataset[]) {
+  const f1 = datasets.map((dataset) => dataset.attack_f1_by_method);
+  return [
+    { name: "All data in one place", color: "var(--data-neutral)", values: f1.map((row) => row.centralized) },
+    { name: "Federated", color: "var(--data-ours-dim)", values: f1.map((row) => row.federated) },
+    {
+      name: "With privacy noise (main model)",
+      color: "var(--data-ours)",
+      values: f1.map((row) => row.federated_private),
+    },
+  ];
 }

@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: Compares the size and speed of our model with other tree models.
+ * WHY:     A hospital gateway is a small computer, so a small and fast model matters.
+ */
 import { useState } from "react";
 
 import type { DashboardDataset, DatasetId, EdgeMeasurement } from "../../api/types";
@@ -6,7 +10,7 @@ import { DatasetTag } from "../../components/DatasetTag";
 import { Panel } from "../../components/Panel";
 import { Segmented } from "../../components/Segmented";
 import { DATASETS } from "../../datasets";
-import { fileSize, percent } from "../../format";
+import { fileSize } from "../../format";
 
 const METHOD_NAMES: Record<string, string> = {
   "FedLGBM (SecAgg+ + DP eps=10)": "Ours, with privacy noise",
@@ -17,7 +21,6 @@ const METHOD_NAMES: Record<string, string> = {
   "Fed-DecisionTree": "Decision tree",
 };
 
-/** Model size, speed and score of our method and of other tree models. */
 export function EdgeComparison({ datasets }: { datasets: DashboardDataset[] }) {
   const [selected, setSelected] = useState<DatasetId>(datasets[0].dataset_id);
   const measured = datasets.find((item) => item.dataset_id === selected)?.edge ?? [];
@@ -42,12 +45,8 @@ export function EdgeComparison({ datasets }: { datasets: DashboardDataset[] }) {
           options={DATASETS.map(({ id }) => ({ value: id, label: <DatasetTag id={id} /> }))}
         />
       }
-      note="This test trained the models again. Privacy noise is random, so the F1 score differs a little from the cards above."
     >
-      {measured.length === 0 ? (
-        <p className="muted-text">Not measured yet. Run: python benchmarks/federated_efficiency.py --dataset {selected}</p>
-      ) : (
-        <div className="three-columns" key={selected}>
+        <div className="two-columns" key={selected}>
           <div>
             <h4>Model size, smaller is better</h4>
             <BarList label="Model size" items={bars((row) => row.model_size_kb, fileSize)} />
@@ -56,12 +55,7 @@ export function EdgeComparison({ datasets }: { datasets: DashboardDataset[] }) {
             <h4>Time for one record, shorter is better</h4>
             <BarList label="Time for one record" items={bars((row) => row.latency_ms, (ms) => `${ms.toFixed(2)} ms`)} />
           </div>
-          <div>
-            <h4>Attack F1 score, higher is better</h4>
-            <BarList label="Attack F1 score" max={1} items={bars((row) => row.attack_f1, (f1) => percent(f1))} />
-          </div>
         </div>
-      )}
     </Panel>
   );
 }

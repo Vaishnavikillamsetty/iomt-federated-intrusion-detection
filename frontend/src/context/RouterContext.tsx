@@ -1,13 +1,8 @@
+/**
+ * PURPOSE: Remembers the address of the open page, such as /overview, and changes it.
+ * WHY:     The site has only a few pages, so these lines are enough and no router library is needed.
+ */
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-
-export type AppRoutePath =
-  | "/"
-  | "/login"
-  | "/overview"
-  | "/replay"
-  | "/predict"
-  | "/system"
-  | "/access-denied";
 
 interface RouterContextValue {
   pathname: string;
@@ -38,6 +33,7 @@ export function RouterProvider({
     return normalizePath(window.location.pathname);
   });
 
+  // The back and forward buttons of the browser.
   useEffect(() => {
     const onPopState = () => {
       setPathname(normalizePath(window.location.pathname));

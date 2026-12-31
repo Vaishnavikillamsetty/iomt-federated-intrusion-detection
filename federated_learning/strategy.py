@@ -1,20 +1,12 @@
 """
-OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
-PURPOSE: First federated method, soft voting. The server collects the gateway models and their weights.
-NOW:     In the main method, the server rules are in FedLGBMStrategy in flower_app.py.
-
-Original notes:
-IoMT Intrusion Detection System - Federated Soft-Voting Strategy
-Custom Flower strategy that collects local LightGBM model strings and sample counts,
-computes sample-based weights, and constructs a global soft-voting ensemble.
-Does NOT perform naive FedAvg or split-threshold averaging.
+PURPOSE: Soft voting, used only by the comparison models in multi_dataset.py. The server collects
+         one complete LightGBM model per gateway and gives it a weight: more records, more weight.
+NOW:     In the main method the server rules are in FedLGBMStrategy in flower_app.py.
 """
 
 import sys
-import json
 from pathlib import Path
 from typing import Dict, Any, Tuple, List, Optional, Union
-import numpy as np
 import lightgbm as lgb
 import flwr as fl
 from flwr.common import (
@@ -154,5 +146,5 @@ class FedSoftVotingStrategy(fl.server.strategy.Strategy):
         return None, {}
 
     def evaluate(self, server_round: int, parameters: Parameters) -> Optional[Tuple[float, Dict[str, Scalar]]]:
-        """Server-side evaluation callback (handled in ensemble.py)."""
+        """Server-side evaluation callback (handled in multi_dataset.py)."""
         return None

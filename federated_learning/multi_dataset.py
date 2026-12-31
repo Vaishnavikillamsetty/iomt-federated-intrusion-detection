@@ -1,18 +1,13 @@
 """
-OLD EXPERIMENT, kept for comparison. You do not need it to understand the main method.
-PURPOSE: Soft voting method for all three datasets. It trained the 18 models in models/multi.
-NOW:     In the main method, the main method starts in fedlgbm.py.
+PURPOSE: Trains the 18 comparison models in models/multi, for all three datasets:
+         1. centralized: a normal LightGBM on all records in one place
+         2. soft voting, IID and Non-IID: an earlier federated way. Every gateway trains its own
+            complete model, and the answers are averaged.
+WHY:     They show what our main method (fedlgbm.py) gains or loses. The website uses them only
+         for comparison.
+OUTPUT:  models/multi/<dataset>/ and results/metrics/datasets/<dataset>.json
 
-Original notes:
-Multi-Dataset Centralized & Flower Federated Evaluation Pipeline (Step 2).
-
-Runs reproducible Centralized Baseline, Federated IID, and Federated Non-IID
-(Dirichlet alpha=0.5 partition across 3 simulated Flower clients) across:
-- wustl_ehms  (WUSTL-EHMS-2020: 31 features, binary + 3-class, row-split + Block_ID session-group ablation)
-- ecu_ioht    (ECU-IoHT: 15 clean header/syntax features, binary + 5-class, 30s time-window GroupShuffleSplit)
-- ciciomt2024 (CICIoMT2024 WiFi+MQTT; Bluetooth auto-detected if added later: 45 features, binary + 5-class, official capture-disjoint train/test CSV split)
-
-Never touches Phase 3-5 artifacts in models/baseline, models/federated, or results/metrics/{baseline,federated}_evaluation.json.
+RUN:     python tasks.py train-comparison
 """
 
 import argparse
@@ -36,7 +31,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from data.loaders import DatasetBundle, fit_transform_split, load_dataset
 from federated_learning.scores import binary_scores, multiclass_scores
-from federated_learning.server import MockClientProxy
 from federated_learning.splits import (
     MAX_FLOOD_ROWS_PER_FILE,
     partition_dirichlet_non_iid,
@@ -45,6 +39,17 @@ from federated_learning.splits import (
     split_wustl,
 )
 from federated_learning.strategy import FedSoftVotingStrategy
+
+
+class _ClientProxy(fl.server.client_proxy.ClientProxy):
+    """PURPOSE: Flower wants a proxy object for each gateway. Here it only carries the gateway number."""
+
+    def get_properties(self, *args, **kwargs): ...
+    def get_parameters(self, *args, **kwargs): ...
+    def fit(self, *args, **kwargs): ...
+    def evaluate(self, *args, **kwargs): ...
+    def reconnect(self, *args, **kwargs): ...
+
 
 DEFAULT_DATASETS = ("wustl_ehms", "ecu_ioht", "ciciomt2024")
 DEFAULT_NUM_CLIENTS = 3
@@ -224,7 +229,7 @@ def _run_federated_soft_voting(
             num_examples=n_examples,
             metrics=metrics,
         )
-        client_results.append((MockClientProxy(cid=str(cid)), res))
+        client_results.append((_ClientProxy(cid=str(cid)), res))
 
         idxs = client_indices[cid]
         cats, cnts = np.unique(multiclass_orig[idxs], return_counts=True)
@@ -290,7 +295,7 @@ def _split_for_this_method(
     """
     PURPOSE: Row numbers for training, validation and test, plus a description for the report.
     WHY:     The split functions themselves are in splits.py. Only CICIoMT2024 is different
-             here: this older method keeps at most 15,000 rows of EVERY training file.
+             here: this method keeps at most 15,000 rows of EVERY training file.
     """
     if dataset_id == "wustl_ehms":
         train, val, test = split_wustl(bundle, random_state)
@@ -300,7 +305,7 @@ def _split_for_this_method(
             "val_samples": int(len(val)),
             "test_samples": int(len(test)),
             "note": (
-                "Matches Phase 2/3 WUSTL stratified split (10,443 train / 2,611 val / 3,264 test). "
+                "Row split of WUSTL (10,443 train / 2,611 val / 3,264 test). "
                 "Accompanied by an explicit Block_ID GroupShuffleSplit robustness check."
             ),
         }

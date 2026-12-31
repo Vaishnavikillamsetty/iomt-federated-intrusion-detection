@@ -1,185 +1,216 @@
 """
 PURPOSE: Writes the result tables (results/FEDERATED_RESULTS.md) from the saved result files.
 WHY:     No number is typed by hand, so the report always fits the real results.
-
-Builds `results/FEDERATED_RESULTS.md` from the saved run files, so every number in the
-report comes straight from `results/metrics/fedlgbm/` and `results/federated_efficiency.json`.
-
-Usage: python federated_learning/report.py
+HOW:     Part 1 uses the same averages as the website (backend/services/metrics_service.py).
+         Part 2 lists the single runs behind them, and the easier row split of WUSTL.
+RUN:     python federated_learning/report.py
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 from typing import Any, Dict, List
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SUMMARY = PROJECT_ROOT / "results" / "metrics" / "fedlgbm" / "summary.json"
-GROUPED = PROJECT_ROOT / "results" / "metrics" / "fedlgbm" / "grouped_split.json"
-EFFICIENCY = PROJECT_ROOT / "results" / "federated_efficiency.json"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.services.metrics_service import EFFICIENCY_FILES, SUMMARY_FILE, MetricsService  # noqa: E402
+
 OUT = PROJECT_ROOT / "results" / "FEDERATED_RESULTS.md"
-
-NAMES = {"wustl_ehms": "WUSTL-EHMS-2020", "ecu_ioht": "ECU-IoHT", "ciciomt2024": "CICIoMT2024 (WiFi+MQTT)"}
-ORDER = ["wustl_ehms", "ecu_ioht", "ciciomt2024"]
 EPS_ORDER = {"1": 0, "5": 1, "10": 2, "inf": 3}
+PARTITIONS = {"iid": "same mix (IID)", "non_iid": "different mix (non-IID)"}
 
 
-def pct(v: Any) -> str:
-    return f"{100 * v:.2f}%" if isinstance(v, (int, float)) else "n/a"
+def percent(value: float) -> str:
+    """One decimal place, as on the website. 99.96% must not become 100.0%."""
+    text = f"{100 * value:.1f}"
+    return "99.9%" if text == "100.0" and value < 1 else f"{text}%"
 
 
-def num(v: Any, d: int = 4) -> str:
-    return f"{v:.{d}f}" if isinstance(v, (int, float)) else "n/a"
+def eps_text(epsilon: str) -> str:
+    return "no noise" if epsilon == "inf" else f"ε = {epsilon}"
 
 
-def eps_txt(e: str) -> str:
-    return "no DP (SecAgg+ only)" if e == "inf" else f"ε = {e}"
+def table(header: List[str], rows: List[List[Any]]) -> List[str]:
+    """PURPOSE: Lines of one Markdown table, with an empty line at the end."""
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    return lines + ["| " + " | ".join(str(cell) for cell in row) + " |" for row in rows] + [""]
+
+
+# ----- Part 1: the main results (averages, the same numbers as on the website) -----
+
+
+def main_results(dashboard: Dict[str, Any]) -> List[str]:
+    datasets = dashboard["datasets"]
+    names = {d["dataset_id"]: d["display_name"] for d in datasets}
+    headline = eps_text(dashboard["headline_epsilon"])
+
+    lines = [f"## 1. Main results (Normal or Attack, {headline})", ""]
+    lines += table(
+        ["Dataset", "Attack F1 (average)", "Lowest to highest run", "Runs", "Accuracy", "Precision", "Recall", "ROC-AUC", "False alarms"],
+        [
+            [
+                d["display_name"],
+                f"**{percent(s['f1_score'])}**",
+                f"{percent(s['lowest'])} to {percent(s['highest'])}",
+                s["runs"],
+                percent(s["accuracy"]),
+                percent(s["precision"]),
+                percent(s["recall"]),
+                f"{s['roc_auc']:.3f}",
+                f"{100 * s['fpr']:.2f}%",
+            ]
+            for d in datasets
+            for s in [d["detector"]]
+        ],
+    )
+
+    lines += ["## 2. Attacks of the abstract", "", "Share of the test records of each attack that the main model finds.", ""]
+    lines += table(
+        ["Attack", *names.values()],
+        [
+            [row["attack"]]
+            + [
+                f"{percent(row['results'][d]['detection_rate'])} of {row['results'][d]['test_records']:,}"
+                if row["results"].get(d)
+                else "not in this dataset"
+                for d in names
+            ]
+            for row in dashboard["attack_vectors"]
+        ],
+    )
+
+    lines += ["Every attack type:", ""]
+    lines += table(
+        ["Dataset", "Attack type", "Test records", "Found"],
+        [
+            [d["display_name"], a["name"], f"{a['test_records']:,}", percent(a["detection_rate"])]
+            for d in datasets
+            for a in sorted(d["per_attack"], key=lambda a: a["detection_rate"])
+        ],
+    )
+
+    lines += [
+        "## 3. What privacy costs",
+        "",
+        "Attack F1: Normal or Attack. Macro F1: naming the attack type, where every type counts the same.",
+        "The mix says whether every gateway has the same share of each attack.",
+        "",
+    ]
+    lines += table(
+        ["Dataset", "Gateways", "Score", *(eps_text(e) for e in EPS_ORDER)],
+        [
+            [d["display_name"], PARTITIONS[partition], name, *(percent(point[score]) for point in points)]
+            for d in datasets
+            for partition, points in d["privacy"].items()
+            for score, name in (("attack_f1", "Attack F1"), ("macro_f1", "Macro F1"))
+        ],
+    )
+
+    lines += ["## 4. Three ways to train (Attack F1)", ""]
+    lines += table(
+        ["Dataset", "All data in one place", "Federated", f"Federated with noise ({headline})"],
+        [[d["display_name"], *(percent(v) for v in d["attack_f1_by_method"].values())] for d in datasets],
+    )
+    lines += [
+        "On WUSTL the noisy model is better than the other two. Without noise the trees learn more details",
+        "of the training bursts, and these details do not repeat in new bursts.",
+        "",
+    ]
+    return lines
+
+
+# ----- Part 2: size and speed, and the single runs -----
+
+
+def efficiency(names: Dict[str, str]) -> List[str]:
+    lines = [
+        "## 5. Size and speed",
+        "",
+        "One gateway, one processor core, memory limit 512 MB. All methods are trained by three gateways.",
+        "There is no score here, because this test trains its own models only to measure them.",
+        "",
+    ]
+    rows = []
+    for dataset, file_name in EFFICIENCY_FILES.items():
+        for method, r in json.loads((PROJECT_ROOT / file_name).read_text(encoding="utf-8"))["methods"].items():
+            rows.append(
+                [
+                    names[dataset],
+                    method,
+                    f"{r['global_model_size_kb']:.0f} KB",
+                    f"{r['latency_1_record_p50_ms']:.2f} ms",
+                    f"{r['client_train_memory_overhead_mb_mean']:.1f} MB",
+                    f"{r['client_compute_sec_mean']:.2f} s",
+                    f"{r['client_uploaded_kb_mean']:.0f} KB",
+                    "yes" if r["fits_512mb_edge_budget"] else "no",
+                ]
+            )
+    return lines + table(
+        ["Dataset", "Method", "Model size", "Time for one record", "Training memory", "Training time", "Upload", "Fits 512 MB"], rows
+    )
+
+
+def single_runs(runs: List[Dict[str, Any]], names: Dict[str, str]) -> List[str]:
+    lines = [
+        "## 6. Single runs with Flower and SecAgg+",
+        "",
+        "These are the runs that made the saved models of the website.",
+        "For WUSTL they use the **easier row split**: records of one attack burst can be in training and in the",
+        "test, so the score looks better than it is. Do not use these WUSTL rows as the result of the project.",
+        "",
+    ]
+    order = list(names)
+    runs = sorted(
+        runs,
+        key=lambda r: (order.index(r["dataset"]), r["task"], r["partition"], EPS_ORDER[r["epsilon"]], r["seed"], r["key"]),
+    )
+    return lines + table(
+        ["Dataset", "Question", "Gateways", "Privacy", "SecAgg+", "Seed", "Accuracy", "F1", "ROC-AUC", "Model size"],
+        [
+            [
+                names[r["dataset"]] + (" (row split)" if r["dataset"] == "wustl_ehms" else ""),
+                "Normal or Attack" if r["task"] == "binary" else "attack type",
+                PARTITIONS[r["partition"]],
+                eps_text(r["epsilon"]),
+                "off" if r["key"].endswith("nosecagg") else "on",
+                r["seed"],
+                percent(r["accuracy"]),
+                percent(r["f1"] if r["task"] == "binary" else r["macro_f1"]),
+                f"{r['roc_auc']:.3f}",
+                f"{r['model_file_kb']:.0f} KB",
+            ]
+            for r in runs
+        ],
+    )
 
 
 def main() -> None:
-    s = json.loads(SUMMARY.read_text())
-    all_runs: List[Dict[str, Any]] = s["runs"]
-    runs = [r for r in all_runs if r.get("seed", 42) == 42]
-    cent = s.get("centralized_reference_lightgbm", {})
-    lines: List[str] = [
-        "# Federated LightGBM + Flower results (generated)",
+    dashboard = MetricsService(PROJECT_ROOT).get_dashboard()
+    names = {d["dataset_id"]: d["display_name"] for d in dashboard["datasets"]}
+    runs = json.loads((PROJECT_ROOT / SUMMARY_FILE).read_text(encoding="utf-8"))["runs"]
+
+    lines = [
+        "# Results",
         "",
-        "Generated by `python federated_learning/report.py` from `results/metrics/fedlgbm/` and",
-        "`results/federated_efficiency.json`. Do not edit by hand.",
+        "Written by `python federated_learning/report.py` from the saved result files. Do not edit by hand.",
         "",
-        "Setup: 3 Flower clients (edge gateways), Flower SecAgg+ secure aggregation, record-level",
-        "(ε, δ = 1e-5) differential privacy accounted with Opacus' RDP accountant. Seed 42 fixes the",
-        "client partition and feature order. The DP noise is never seeded, so a new run gives slightly different",
-        "scores wherever ε is finite.",
-        f"Headline privacy level: ε = {s['headline_epsilon']}.",
+        "- Three gateways train one LightGBM model per dataset with Flower. SecAgg+ hides the sums of each gateway.",
+        "- ε (epsilon) is the privacy level: a smaller value means more noise. δ is 1e-5.",
+        "- The noise is random, so every main score is an average of several runs.",
+        "- WUSTL: a whole attack burst is only in training or only in the test. 5 test parts, each repeated 3 times",
+        "  with noise and once without. This test calls the gateways directly, without Flower and SecAgg+. SecAgg+",
+        "  only hides the sums, it does not change the total.",
+        "- ECU-IoHT and CICIoMT2024: 3 runs at ε = 10, one run at the other levels.",
         "",
+        *main_results(dashboard),
+        *efficiency(names),
+        *single_runs(runs, names),
     ]
-
-    for task in ("binary", "multiclass"):
-        metric = "Attack F1" if task == "binary" else "Macro F1"
-        lines += [f"## {task.capitalize()} detection", "", f"| Dataset | Partition | Privacy | Accuracy | {metric} | ROC-AUC | Model size |", "|---|---|---|---:|---:|---:|---:|"]
-        for ds in ORDER:
-            c = cent.get(f"{ds}__{task}")
-            if c:
-                f1 = c.get("f1_score") if task == "binary" else c.get("macro_f1")
-                auc = c.get("roc_auc", c.get("roc_auc_ovr_macro"))
-                lines.append(f"| {NAMES[ds]} | pooled data | centralized LightGBM (reference, no privacy) | {pct(c['accuracy'])} | {pct(f1)} | {num(auc)} | n/a |")
-            rs = [r for r in runs if r["dataset"] == ds and r["task"] == task and not r["key"].endswith("nosecagg")]
-            rs.sort(key=lambda r: (r["partition"], EPS_ORDER.get(r["epsilon"], 9)))
-            for r in rs:
-                f1 = r["f1"] if task == "binary" else r["macro_f1"]
-                lines.append(
-                    f"| {NAMES[ds]} | {r['partition'].replace('_', '-').upper()} | {eps_txt(r['epsilon'])} | {pct(r['accuracy'])} | {pct(f1)} | {num(r['roc_auc'])} | {r['model_file_kb']:.0f} KB |"
-                )
-        lines.append("")
-
-    lines += ["## Per-class F1 (multiclass, IID)", ""]
-    for ds in ORDER:
-        rs = [r for r in runs if r["dataset"] == ds and r["task"] == "multiclass" and r["partition"] == "iid" and not r["key"].endswith("nosecagg")]
-        if not rs:
-            continue
-        classes = list(rs[0]["per_class_f1"].keys())
-        lines += [f"**{NAMES[ds]}**", "", "| Privacy | " + " | ".join(classes) + " |", "|---|" + "---:|" * len(classes)]
-        for r in sorted(rs, key=lambda r: EPS_ORDER.get(r["epsilon"], 9)):
-            lines.append(f"| {eps_txt(r['epsilon'])} | " + " | ".join(pct(r["per_class_f1"][c]) for c in classes) + " |")
-        lines.append("")
-
-    for title, key in (
-        (f"Abstract attack vectors, binary detector, IID, ε = {s['headline_epsilon']}", "abstract_attack_vectors_at_headline_epsilon"),
-        ("Abstract attack vectors, binary detector, IID, no DP (SecAgg+ only)", "abstract_attack_vectors_without_dp"),
-    ):
-        lines += [f"## {title}", "", "Share of test records of each attack type that the detector flags as an attack.", "", "| Attack (abstract) | " + " | ".join(NAMES[d] for d in ORDER) + " |", "|---|" + "---|" * len(ORDER)]
-        for attack, by_ds in s[key].items():
-            cells = []
-            for ds in ORDER:
-                v = by_ds.get(ds)
-                if isinstance(v, dict):
-                    cells.append(f"{pct(v['detection_rate'])} of {v['test_records']:,}")
-                else:
-                    cells.append(str(v))
-            lines.append(f"| {attack} | " + " | ".join(cells) + " |")
-        lines.append("")
-
-    if GROUPED.exists():
-        g = json.loads(GROUPED.read_text())
-        lines += [
-            "## WUSTL-EHMS-2020: harder test with whole attack bursts kept apart",
-            "",
-            "The tables above split WUSTL row by row, so rows from one attack burst are in both training",
-            f"and testing. Here every burst is only in one of them: {g['split']}.",
-            f"Runner: {g['runner']}. Generated by `federated_learning/grouped_evaluation.py`.",
-            "",
-            "| Privacy | Attack F1, row split | Attack F1, bursts kept apart | Lowest to highest fold | ROC-AUC | False alarms | Spoofing found | Data Alteration found |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|",
-        ]
-        for eps, v in g["summary"].items():
-            row = next(r for r in runs if r["key"] == f"wustl_ehms__binary__iid__eps{eps}__seed42")
-            lines.append(
-                f"| {eps_txt(eps)} | {pct(row['f1'])} | {pct(v['attack_f1_mean'])} | {pct(v['attack_f1_min_fold'])} to {pct(v['attack_f1_max_fold'])} | "
-                f"{num(v['roc_auc_mean'])} | {pct(v['false_alarm_rate_mean'])} | {pct(v['spoofing_detection_mean'])} | {pct(v['data_alteration_detection_mean'])} |"
-            )
-        lines.append("")
-
-    import statistics
-
-    multi = {}
-    for r in all_runs:
-        if r["key"].endswith("nosecagg"):
-            continue
-        multi.setdefault((r["dataset"], r["task"], r["partition"], r["epsilon"]), []).append(r)
-    multi = {k: v for k, v in multi.items() if len(v) > 1}
-    if multi:
-        lines += [
-            "## Repeated runs (fresh DP noise, different partition seeds)",
-            "",
-            "| Dataset | Task | Partition | Privacy | Seeds | Accuracy | Attack F1 / Macro F1 | ROC-AUC |",
-            "|---|---|---|---|---|---:|---:|---:|",
-        ]
-
-        def ms(vals: List[float], as_pct: bool) -> str:
-            m = statistics.mean(vals)
-            sd = statistics.stdev(vals) if len(vals) > 1 else 0.0
-            return f"{100 * m:.2f}% ± {100 * sd:.2f}" if as_pct else f"{m:.4f} ± {sd:.4f}"
-
-        for (ds, task, part, eps), rs in sorted(multi.items(), key=lambda kv: (ORDER.index(kv[0][0]), kv[0][1], kv[0][2], EPS_ORDER.get(kv[0][3], 9))):
-            f1s = [r["f1"] if task == "binary" else r["macro_f1"] for r in rs]
-            lines.append(
-                f"| {NAMES[ds]} | {task} | {part.replace('_', '-').upper()} | {eps_txt(eps)} | {', '.join(str(r.get('seed')) for r in rs)} | "
-                f"{ms([r['accuracy'] for r in rs], True)} | {ms(f1s, True)} | {ms([r['roc_auc'] for r in rs], False)} |"
-            )
-        lines.append("")
-
-    abl = [r for r in runs if r["key"].endswith("nosecagg")]
-    if abl:
-        lines += ["## Cost of Secure Aggregation (same model, SecAgg+ on vs off)", "", "| Dataset | Task | SecAgg+ | F1 | Wall time |", "|---|---|---|---:|---:|"]
-        for r in sorted(abl, key=lambda r: (ORDER.index(r["dataset"]), r["task"])):
-            twin = next((x for x in runs if x["key"] == r["key"].replace("__nosecagg", "")), None)
-            for x, lab in ((twin, "on"), (r, "off")):
-                if x:
-                    f1 = x["f1"] if x["task"] == "binary" else x["macro_f1"]
-                    lines.append(f"| {NAMES[x['dataset']]} | {x['task']} | {lab} | {pct(f1)} | {x['wall_time_sec']:.0f} s |")
-        lines.append("")
-
-    if EFFICIENCY.exists():
-        e = json.loads(EFFICIENCY.read_text())
-        lines += [
-            "## Edge efficiency: federated LightGBM vs. standard tree-based models",
-            "",
-            f"{NAMES[e['dataset']]}, binary, {e['num_clients']} clients, each measurement pinned to {e['cpu_limit']}; edge memory budget {e['memory_budget_mb']:.0f} MB.",
-            "",
-            "| Method | Client training memory | Client compute | Client upload | Global model | RAM to load model | 1-record latency (p50) | 500-record latency (p50) | Attack F1 | Fits 512 MB |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
-        ]
-        for m, r in e["methods"].items():
-            lines.append(
-                f"| {m} | {r['client_train_memory_overhead_mb_mean']:.1f} MB | {r['client_compute_sec_mean']:.2f} s | {r['client_uploaded_kb_mean']:.0f} KB | "
-                f"{r['global_model_size_kb']:.0f} KB | {r['model_load_ram_mb']:.1f} MB | {r['latency_1_record_p50_ms']:.3f} ms | {r['latency_500_records_p50_ms']:.2f} ms | "
-                f"{pct(r['attack_f1'])} | {'yes' if r['fits_512mb_edge_budget'] else 'no'} |"
-            )
-        lines.append("")
-
-    OUT.write_text("\n".join(lines))
+    OUT.write_text("\n".join(lines), encoding="utf-8")
     print(f"wrote {OUT}")
 
 

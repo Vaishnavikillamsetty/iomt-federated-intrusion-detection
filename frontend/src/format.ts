@@ -1,3 +1,6 @@
+/**
+ * PURPOSE: Turns numbers into text, so every page writes them in the same way (one decimal place).
+ */
 export function percent(value: number | null | undefined, digits = 1): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "N/A";
   const text = (value * 100).toFixed(digits);
@@ -8,12 +11,6 @@ export function percent(value: number | null | undefined, digits = 1): string {
 
 export function count(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("en-US") : "N/A";
-}
-
-export function compact(value: number): string {
-  return value < 10_000
-    ? count(value)
-    : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 }
 
 export function fileSize(kilobytes: number): string {

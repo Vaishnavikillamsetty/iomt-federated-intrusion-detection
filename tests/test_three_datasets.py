@@ -77,9 +77,32 @@ def test_dashboard_has_the_same_fields_for_every_dataset():
     assert [d["dataset_id"] for d in datasets] == list(DATASETS)
     assert len({tuple(sorted(d)) for d in datasets}) == 1
 
-    # The numbers must be the ones that the training wrote.
-    wustl = datasets[0]["detector"]
-    matrix = wustl["confusion_matrix"]
-    recall = matrix["true_positive"] / (matrix["true_positive"] + matrix["false_negative"])
-    assert wustl["recall"] == pytest.approx(recall, abs=1e-4)
     json.dumps(dashboard, allow_nan=False)
+
+    for dataset in datasets:
+        detector = dataset["detector"]
+        # One score everywhere: the card, the privacy table and the comparison show the same number.
+        main_point = next(p for p in dataset["privacy"]["iid"] if p["epsilon"] == dashboard["headline_epsilon"])
+        assert detector["f1_score"] == pytest.approx(main_point["attack_f1"])
+        assert detector["f1_score"] == pytest.approx(dataset["attack_f1_by_method"]["federated_private"])
+        assert detector["lowest"] <= detector["f1_score"] <= detector["highest"]
+        # Every test record is counted once.
+        assert sum(detector["confusion_matrix"].values()) == pytest.approx(dataset["test_records"], abs=2)
+        assert detector["runs"] == (15 if dataset["dataset_id"] == "wustl_ehms" else 3)
+
+
+def test_wustl_scores_come_from_the_test_with_whole_bursts():
+    """The saved average must follow from the saved runs, and no burst may be in training and test."""
+    from federated_learning.grouped_evaluation import OUT, load_folds, summarize
+
+    saved = json.loads(OUT.read_text())
+    assert json.loads(json.dumps(summarize(saved["runs"]))) == saved["summary"]
+    wustl = MetricsService(PROJECT_ROOT).get_dashboard()["datasets"][0]
+    assert wustl["detector"]["f1_score"] == saved["summary"]["binary"]["iid"]["10"]["f1_score"]
+
+    bundle, _, folds = load_folds()
+    tested = []
+    for train, test in folds:
+        assert not set(bundle.groups[train]) & set(bundle.groups[test])
+        tested.extend(test.tolist())
+    assert sorted(tested) == list(range(bundle.num_samples))

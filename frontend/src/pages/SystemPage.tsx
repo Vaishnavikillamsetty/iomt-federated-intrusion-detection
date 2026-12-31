@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: Shows how busy the backend computer is, and whether all 30 models are loaded.
+ * HOW:     Asks GET /monitoring/system every 3 seconds. The backend reads the numbers with psutil.
+ */
 import { useEffect, useState } from "react";
 
 import { apiClient, ApiError } from "../api/client";

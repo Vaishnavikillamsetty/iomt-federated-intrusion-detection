@@ -1,6 +1,9 @@
+/**
+ * PURPOSE: The width of an element in pixels.
+ * WHY:     An SVG chart can then be drawn in the right size, without stretching its text.
+ */
 import { useEffect, useRef, useState } from "react";
 
-/** The width of an element in pixels, so an SVG chart can be drawn without stretching its text. */
 export function useWidth<T extends HTMLElement>(fallback = 640) {
   const ref = useRef<T | null>(null);
   const [width, setWidth] = useState(fallback);

@@ -1,3 +1,6 @@
+/**
+ * PURPOSE: Groups of columns for scores between 0% and 100%. Also the colour legend of all charts.
+ */
 import { useState } from "react";
 
 import { percent } from "../../format";
@@ -16,7 +19,6 @@ interface ColumnChartProps {
 
 const TICKS = [1, 0.75, 0.5, 0.25, 0];
 
-/** Groups of columns for scores between 0% and 100%. */
 export function ColumnChart({ label, categories, series }: ColumnChartProps) {
   const [active, setActive] = useState<string | null>(null);
 
@@ -37,7 +39,7 @@ export function ColumnChart({ label, categories, series }: ColumnChartProps) {
               {series.map((item, index) => {
                 const value = item.values[group];
                 const key = `${category}-${item.name}`;
-                const text = `${item.name}, ${category}: ${percent(value, 2)}`;
+                const text = `${item.name}, ${category}: ${percent(value)}`;
                 return (
                   <div
                     key={item.name}
@@ -58,10 +60,10 @@ export function ColumnChart({ label, categories, series }: ColumnChartProps) {
                         animationDelay: `${group * 60 + index * 40}ms`,
                       }}
                     >
-                      <span className="column-value">{percent(value, 0).replace("%", "")}</span>
+                      <span className="column-value">{percent(value).replace("%", "")}</span>
                       {active === key && (
                         <span className="tooltip" role="tooltip">
-                          <strong>{percent(value, 2)}</strong>
+                          <strong>{percent(value)}</strong>
                           {item.name}
                         </span>
                       )}

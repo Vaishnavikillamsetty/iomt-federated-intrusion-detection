@@ -1,9 +1,12 @@
+/**
+ * PURPOSE: Loads the scores of all three datasets, for Overview and Privacy.
+ * HOW:     If the page is closed before the answer is here, the request is stopped (AbortController).
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient, ApiError } from "../api/client";
 import type { DashboardResponse } from "../api/types";
 
-/** Loads the facts and scores of all three datasets. */
 export function useDashboard() {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: The frame around every page: menu on the left, title and logout at the top.
+ * HOW:     NAV_ITEMS lists the pages and the roles that may see them. On a phone the menu is a drawer.
+ */
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,

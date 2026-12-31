@@ -16,10 +16,6 @@ ray==2.51.1
 opacus==1.6.0
 torch==2.14.1
 
-# Visualization & Data Analysis
-matplotlib==3.10.9
-seaborn==0.13.2
-
 # Backend API
 fastapi==0.162.5
 uvicorn==0.54.0

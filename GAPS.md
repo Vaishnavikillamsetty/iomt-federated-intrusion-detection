@@ -45,12 +45,13 @@ come from `results/FEDERATED_RESULTS.md`.
 
 ## 3. Accuracy cost of differential privacy
 
-- WUSTL-EHMS-2020 is small (13,054 training records, about 1,640 attacks). Under
-  record-level DP the detector loses accuracy there: see the ε rows in
-  `results/FEDERATED_RESULTS.md`. In particular, WUSTL **Spoofing (MitM)** records are
-  not flagged by the binary model at ε = 10 (0 of 225), while Data Alteration is detected. Without DP noise
-  (SecAgg+ only) Spoofing is detected.
-- ε = 1 is too strict for WUSTL-EHMS-2020 (Attack F1 is unstable between runs). The larger datasets
+- **WUSTL-EHMS-2020:** on the main test the model with noise (62.1% Attack F1) is not worse than without
+  noise (57.8%) or with all data in one place (52.4%). The model without noise has more and deeper trees.
+  They learn details of the training bursts that do not repeat, and they raise more false alarms (3.3% of
+  normal records, against 0.3%). This is one small dataset, so do not claim that noise improves detection
+  in general.
+- **CICIoMT2024:** noise lowers the macro F1 for naming the attack type from 85.8% to 78.5%.
+- ε = 1 is too strict for WUSTL-EHMS-2020 (Attack F1 is 39.5% on average, single runs are between 0% and 72.1%). The larger datasets
   (ECU-IoHT, CICIoMT2024) keep high accuracy at ε = 10 and ε = 5.
 
 ## 4. Secure Aggregation threat model
@@ -86,21 +87,21 @@ come from `results/FEDERATED_RESULTS.md`.
   absent. To keep training fast, each of the ~45 DDoS / DoS flood captures is capped at
   15,000 training rows; every other capture (Benign, ARP spoofing, recon, MQTT malformed
   data) is used in full, and all 1,614,182 official test rows are evaluated.
-- **WUSTL row-level random splits are optimistic.** Rows from one attack burst land in both
-  training and testing. With whole bursts kept apart (5 folds,
-  `federated_learning/grouped_evaluation.py`), Attack F1 is 62% at ε = 10 and 58% without DP.
-  An older test with a single grouped split gave about 20% for the centralized model
-  (`RESULTS.md`).
-- **WUSTL Spoofing (MitM) is not detected reliably by either federated model on that harder test:** 5% at
-  ε = 10 and 11% without DP. The higher rate on the row split comes mostly from recognising
-  rows of a burst seen in training.
+- **WUSTL: the main test keeps whole attack bursts apart** (5 test parts,
+  `federated_learning/grouped_evaluation.py`). An easier random row split puts rows of one burst into
+  training and testing. It gives 59.9% at ε = 10 and 84.5% without DP, but these scores are too
+  optimistic, so they are only in section 6 of the results file. The saved models of the website were
+  trained with the row split, and the replay page plays its test rows.
+- **The main test does not use Flower and SecAgg+.** It calls the same gateway and server code directly,
+  because 205 trainings with SecAgg+ would take many hours. SecAgg+ hides the sums and does not change the total.
+- **WUSTL Spoofing (MitM) is not detected reliably:** 5.2% at ε = 10, 10.7% without DP and 12.7% with all
+  data in one place.
 - **Higher weights or a lower alert threshold do not fix WUSTL Spoofing at ε = 10.** On a
   validation part of the training data, a setting that found 46% of the spoofing records also
   raised a false alarm on 24% of normal records, so the settings were left as they were.
 
-## 8. Earlier experiments kept for reference
+## 8. Earlier experiments
 
-The earlier modules (`federated_learning/strategy.py` soft voting, `dp_histogram_gbdt.py`,
-`secagg.py`, `privacy_sweep.py`, `privacy/`) and their results are kept so the project
-history stays reproducible. They are not the system the abstract describes; the abstract
-is implemented by the files listed in `fedlgbm.py`, plus `flower_app.py`.
+The first experiments (the first soft-voting and privacy trials) are no longer part of the code. Their results are in
+`docs/archive/old_results/` and their code is in the Git history (commit `7f629d6`). Soft voting and
+training with all data in one place are still here for comparison (`federated_learning/multi_dataset.py`).

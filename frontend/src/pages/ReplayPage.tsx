@@ -1,3 +1,8 @@
+/**
+ * PURPOSE: Plays recorded test records like live traffic and shows every answer of the models.
+ * HOW:     The backend plays the records. hooks/useReplay.ts asks it for the newest answers.
+ * VIVA:    This is recorded data, not a live hospital network. Only an admin can start or stop it.
+ */
 import { useState } from "react";
 import { Play, Square } from "lucide-react";
 

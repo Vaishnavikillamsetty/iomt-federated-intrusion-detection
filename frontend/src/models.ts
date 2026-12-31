@@ -5,23 +5,23 @@
  */
 export const MODEL_KINDS = {
   fedlgbm_secagg_dp: {
-    name: "Our model, with privacy noise (main)",
-    purpose: "The model of this project. Overview and Replay use it.",
+    name: "Main model",
+    purpose: "Federated, with privacy noise. Overview and Replay use it.",
   },
   fedlgbm_secagg: {
-    name: "Our model, without privacy noise",
+    name: "Without privacy noise",
     purpose: "Shows what the privacy noise costs.",
   },
   centralized_baseline: {
-    name: "All data on one computer (comparison)",
+    name: "All data in one place",
     purpose: "Shows what is possible when data is shared.",
   },
   federated_iid: {
-    name: "Older federated version, equal gateways",
-    purpose: "Shows an earlier way to learn without sharing data.",
+    name: "Soft voting, same mix",
+    purpose: "Simpler federated way: each gateway trains its own model and they vote.",
   },
   federated_non_iid: {
-    name: "Older federated version, different gateways",
+    name: "Soft voting, different mix",
     purpose: "The same, when every gateway sees other attacks.",
   },
 } as const;

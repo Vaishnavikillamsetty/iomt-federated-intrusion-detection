@@ -7,7 +7,6 @@ equal to running the saved LightGBM files directly.
 """
 
 import json
-import math
 import sys
 from pathlib import Path
 import lightgbm as lgb
@@ -67,7 +66,7 @@ def test_01_model_loading_and_caching():
 
 
 def test_02_model_identifier_validation():
-    """2. Rejects unknown, empty, None, and unauthorized Phase 5 noisy model IDs."""
+    """2. Rejects unknown, empty, None, and unknown noisy model IDs."""
     service = UnifiedModelService()
     df_test = _load_test_df().iloc[:2]
     for bad_id in ("", None, "unknown_model", "privacy_eps50", "federated_iid_noisy", 123):
@@ -277,14 +276,14 @@ if __name__ == "__main__":
     for tid, fn in tests:
         fn()
         print(f"[PASS] {tid}: {fn.__name__}")
-    print(f"\nALL {len(tests)}/{len(tests)} Phase 6 Step 1 model-service tests passed!")
+    print(f"\nALL {len(tests)}/{len(tests)} model-service tests passed!")
 
 
 def test_load_booster_tolerates_windows_line_endings(tmp_path):
     """A model checked out with CRLF line endings on Windows must still load."""
     from backend.services.model_loader import load_booster
 
-    src = PROJECT_ROOT / "models" / "federated" / "iid" / "client_0_booster.txt"
+    src = PROJECT_ROOT / "models" / "fedlgbm" / "wustl_ehms" / "binary" / "iid" / "eps10_seed42.txt"
     crlf = tmp_path / "crlf_booster.txt"
     crlf.write_bytes(src.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     original = load_booster(src)

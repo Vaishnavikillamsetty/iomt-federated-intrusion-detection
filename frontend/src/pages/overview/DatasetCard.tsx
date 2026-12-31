@@ -1,11 +1,13 @@
+/**
+ * PURPOSE: The most important facts and scores of one dataset. All three cards have the same fields.
+ */
 import { ShieldAlert } from "lucide-react";
 
 import type { DashboardDataset } from "../../api/types";
 import { ScoreRing } from "../../components/charts/ScoreRing";
-import { attackName, datasetInfo } from "../../datasets";
+import { attackName, datasetInfo, isWeak } from "../../datasets";
 import { count, percent } from "../../format";
 
-/** The most important facts and scores of one dataset. All three cards have the same fields. */
 export function DatasetCard({ dataset }: { dataset: DashboardDataset }) {
   const info = datasetInfo(dataset.dataset_id);
   const { detector } = dataset;
@@ -23,7 +25,7 @@ export function DatasetCard({ dataset }: { dataset: DashboardDataset }) {
         <ScoreRing value={detector.f1_score} color={info.color} label={`${info.name} attack F1 score`} />
         <p>
           <strong>Attack F1 score</strong>
-          High only if most attacks are found and few alarms are false.
+          Average of {detector.runs} runs, from {percent(detector.lowest)} to {percent(detector.highest)}.
         </p>
       </div>
 
@@ -31,14 +33,14 @@ export function DatasetCard({ dataset }: { dataset: DashboardDataset }) {
         <Fact name="Attacks found" value={`${count(matrix.true_positive)} of ${count(attacks)}`} />
         <Fact name="False alarms" value={`${count(matrix.false_positive)} of ${count(normal)} normal`} />
         <Fact name="Training records" value={count(dataset.train_records)} />
-        <Fact name="Features per record" value={count(dataset.num_features)} />
+        <Fact name="Test records" value={count(dataset.test_records)} />
       </dl>
 
       {weakest && (
-        <p className="weak-spot">
+        <p className={isWeak(weakest.detection_rate) ? "weak-spot warning" : "weak-spot"}>
           <ShieldAlert size={16} aria-hidden="true" />
           <span>
-            Hardest attack: {attackName(weakest.name)}, {percent(weakest.detection_rate, 0)} of{" "}
+            Hardest attack: {attackName(weakest.name)}, {percent(weakest.detection_rate)} of{" "}
             {count(weakest.test_records)} found.
           </span>
         </p>

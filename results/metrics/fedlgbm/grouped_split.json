@@ -1,268 +1,4489 @@
 {
   "dataset": "wustl_ehms",
-  "task": "binary",
   "split": "5-fold StratifiedGroupKFold on Block_ID (whole bursts kept apart)",
   "runner": "same federated LightGBM code, clients called directly (no Flower, no SecAgg+)",
   "summary": {
-    "10": {
-      "attack_f1_mean": 0.6207331721759781,
-      "attack_f1_min_fold": 0.5661472823894776,
-      "attack_f1_max_fold": 0.7087581539462552,
-      "roc_auc_mean": 0.8408649078109469,
-      "false_alarm_rate_mean": 0.003383912526188254,
-      "spoofing_detection_mean": 0.05287846507216493,
-      "data_alteration_detection_mean": 0.9752177509947888
+    "binary": {
+      "all_records": {
+        "centralized": {
+          "runs": 5,
+          "lowest": 0.4849445324881141,
+          "highest": 0.5808444902162719,
+          "std": 0.03549623289895098,
+          "accuracy": 0.8829128112766209,
+          "precision": 0.5359567388030922,
+          "recall": 0.5168797684626364,
+          "f1_score": 0.5240267448883519,
+          "roc_auc": 0.7622390582565776,
+          "fpr": 0.06471518869178779,
+          "confusion_matrix": {
+            "true_negative": 13357,
+            "false_positive": 915,
+            "false_negative": 982,
+            "true_positive": 1064
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.9989154013015185
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.12722419928825623
+            }
+          }
+        }
+      },
+      "iid": {
+        "1": {
+          "runs": 15,
+          "lowest": 0.0,
+          "highest": 0.7211267605633803,
+          "std": 0.26306999189191577,
+          "accuracy": 0.9077870155481175,
+          "precision": 0.8136667036963178,
+          "recall": 0.27989804129623613,
+          "f1_score": 0.39545363220191565,
+          "roc_auc": 0.7264740390915109,
+          "fpr": 0.0018849562245404552,
+          "confusion_matrix": {
+            "true_negative": 14245,
+            "false_positive": 27,
+            "false_negative": 1465,
+            "true_positive": 581
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.6077368040491685
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.018090154211150653
+            }
+          }
+        },
+        "5": {
+          "runs": 15,
+          "lowest": 0.5443037974683544,
+          "highest": 0.7136812411847673,
+          "std": 0.06004876920253258,
+          "accuracy": 0.9265733617352713,
+          "precision": 0.9192030412633648,
+          "recall": 0.4548335104501768,
+          "f1_score": 0.6061030240376649,
+          "roc_auc": 0.8239063505166401,
+          "fpr": 0.005526538692818871,
+          "confusion_matrix": {
+            "true_negative": 14190,
+            "false_positive": 82,
+            "false_negative": 1109,
+            "true_positive": 937
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.970354302241504
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.03795966785290629
+            }
+          }
+        },
+        "10": {
+          "runs": 15,
+          "lowest": 0.5577689243027888,
+          "highest": 0.7423822714681441,
+          "std": 0.05369345071048144,
+          "accuracy": 0.9293612468313177,
+          "precision": 0.9490932276692016,
+          "recall": 0.4630355236886093,
+          "f1_score": 0.6207331721759781,
+          "roc_auc": 0.8408649078109469,
+          "fpr": 0.003383912526188254,
+          "confusion_matrix": {
+            "true_negative": 14223,
+            "false_positive": 49,
+            "false_negative": 1092,
+            "true_positive": 954
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.9710773680404917
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.05219454329774614
+            }
+          }
+        },
+        "inf": {
+          "runs": 5,
+          "lowest": 0.5215889464594128,
+          "highest": 0.6804374240583232,
+          "std": 0.0634404007870579,
+          "accuracy": 0.9087368907177711,
+          "precision": 0.6810774299136554,
+          "recall": 0.5052484783627033,
+          "f1_score": 0.5781265206062035,
+          "roc_auc": 0.7586198456520749,
+          "fpr": 0.03311195564167577,
+          "confusion_matrix": {
+            "true_negative": 13802,
+            "false_positive": 470,
+            "false_negative": 1007,
+            "true_positive": 1039
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.9967462039045553
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.10676156583629894
+            }
+          }
+        }
+      },
+      "non_iid": {
+        "1": {
+          "runs": 15,
+          "lowest": 0.0,
+          "highest": 0.6935251798561151,
+          "std": 0.24365249115216636,
+          "accuracy": 0.8930758310737694,
+          "precision": 0.6603885259279244,
+          "recall": 0.17134631358578964,
+          "f1_score": 0.2534048738130747,
+          "roc_auc": 0.7194807756485647,
+          "fpr": 0.004251243103164674,
+          "confusion_matrix": {
+            "true_negative": 14215,
+            "false_positive": 57,
+            "false_negative": 1673,
+            "true_positive": 373
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.39045553145336226
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.011269276393831554
+            }
+          }
+        },
+        "5": {
+          "runs": 15,
+          "lowest": 0.4226579520697168,
+          "highest": 0.7493188010899182,
+          "std": 0.07774447329879024,
+          "accuracy": 0.9253862040714124,
+          "precision": 0.9263946187861902,
+          "recall": 0.44053656397564134,
+          "f1_score": 0.5929715264892187,
+          "roc_auc": 0.8275669783471943,
+          "fpr": 0.004858985905166145,
+          "confusion_matrix": {
+            "true_negative": 14201,
+            "false_positive": 71,
+            "false_negative": 1136,
+            "true_positive": 910
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.9501084598698482
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.030545670225385527
+            }
+          }
+        },
+        "10": {
+          "runs": 15,
+          "lowest": 0.549889135254989,
+          "highest": 0.7530364372469636,
+          "std": 0.06752637244254954,
+          "accuracy": 0.9288409265069214,
+          "precision": 0.9409472218734615,
+          "recall": 0.4614926759779812,
+          "f1_score": 0.61656145019742,
+          "roc_auc": 0.8377266157377874,
+          "fpr": 0.003878826196542398,
+          "confusion_matrix": {
+            "true_negative": 14215,
+            "false_positive": 57,
+            "false_negative": 1095,
+            "true_positive": 951
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.9779464931308749
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.04418742586002373
+            }
+          }
+        },
+        "inf": {
+          "runs": 5,
+          "lowest": 0.529886914378029,
+          "highest": 0.6796116504854369,
+          "std": 0.060660894161713434,
+          "accuracy": 0.9092685549100974,
+          "precision": 0.685497342860186,
+          "recall": 0.5052484783627033,
+          "f1_score": 0.5800782711090257,
+          "roc_auc": 0.7610399828849902,
+          "fpr": 0.032547408477829866,
+          "confusion_matrix": {
+            "true_negative": 13812,
+            "false_positive": 460,
+            "false_negative": 1007,
+            "true_positive": 1039
+          },
+          "per_attack": {
+            "Data Alteration": {
+              "support": 922,
+              "detection_rate": 0.9967462039045553
+            },
+            "Spoofing": {
+              "support": 1124,
+              "detection_rate": 0.10676156583629894
+            }
+          }
+        }
+      }
     },
-    "inf": {
-      "attack_f1_mean": 0.5781265206062035,
-      "attack_f1_min_fold": 0.5215889464594128,
-      "attack_f1_max_fold": 0.6804374240583232,
-      "roc_auc_mean": 0.7586198456520749,
-      "false_alarm_rate_mean": 0.03311195564167577,
-      "spoofing_detection_mean": 0.10925933537268806,
-      "data_alteration_detection_mean": 0.9974972314507198
+    "multiclass": {
+      "iid": {
+        "1": {
+          "runs": 15,
+          "lowest": 0.3375026122345626,
+          "highest": 0.6368851592414355,
+          "std": 0.08918374961890871,
+          "accuracy": 0.8374941264339637,
+          "macro_f1": 0.522220515460569
+        },
+        "5": {
+          "runs": 15,
+          "lowest": 0.5486652393909536,
+          "highest": 0.6708271160736697,
+          "std": 0.03439932157989458,
+          "accuracy": 0.8684456721967889,
+          "macro_f1": 0.627095038492865
+        },
+        "10": {
+          "runs": 15,
+          "lowest": 0.6125389196911262,
+          "highest": 0.699427446289712,
+          "std": 0.025707728131250267,
+          "accuracy": 0.8975230027419003,
+          "macro_f1": 0.6598503856410528
+        },
+        "inf": {
+          "runs": 5,
+          "lowest": 0.6662997942885031,
+          "highest": 0.689087127531204,
+          "std": 0.009774635490151593,
+          "accuracy": 0.878373575510539,
+          "macro_f1": 0.6782914821433307
+        }
+      },
+      "non_iid": {
+        "1": {
+          "runs": 15,
+          "lowest": 0.3773387019372177,
+          "highest": 0.6372764965016844,
+          "std": 0.07782629241967834,
+          "accuracy": 0.8521168301058407,
+          "macro_f1": 0.5372046196033338
+        },
+        "5": {
+          "runs": 15,
+          "lowest": 0.5583149098972385,
+          "highest": 0.6720046114013872,
+          "std": 0.03455248623228619,
+          "accuracy": 0.8481198319087554,
+          "macro_f1": 0.6094097069108424
+        },
+        "10": {
+          "runs": 15,
+          "lowest": 0.6072891250557989,
+          "highest": 0.7102737450482715,
+          "std": 0.03129476168829827,
+          "accuracy": 0.895492063548766,
+          "macro_f1": 0.6603923472100299
+        },
+        "inf": {
+          "runs": 5,
+          "lowest": 0.6662997942885031,
+          "highest": 0.689087127531204,
+          "std": 0.009793297136175418,
+          "accuracy": 0.8783176783612936,
+          "macro_f1": 0.6782678955588153
+        }
+      }
     }
   },
   "runs": [
     {
+      "task": "binary",
+      "partition": "all_records",
+      "epsilon": "centralized",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9092432281485618,
+      "precision": 0.478125,
+      "recall": 0.4919614147909968,
+      "f1_score": 0.4849445324881141,
+      "roc_auc": 0.7642978652270962,
+      "fpr": 0.05107033639143731,
+      "confusion_matrix": {
+        "true_negative": 3103,
+        "false_positive": 167,
+        "false_negative": 158,
+        "true_positive": 153
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.13186813186813187
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.914269757051103,
+      "precision": 0.5909090909090909,
+      "recall": 0.04180064308681672,
+      "f1_score": 0.07807807807807808,
+      "roc_auc": 0.705468204568473,
+      "fpr": 0.0027522935779816515,
+      "confusion_matrix": {
+        "true_negative": 3261,
+        "false_positive": 9,
+        "false_negative": 298,
+        "true_positive": 13
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.09302325581395349
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.005494505494505495
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.9522479754258587,
+      "precision": 0.9666666666666667,
+      "recall": 0.4662379421221865,
+      "f1_score": 0.6290672451193059,
+      "roc_auc": 0.7363216220734141,
+      "fpr": 0.0015290519877675841,
+      "confusion_matrix": {
+        "true_negative": 3265,
+        "false_positive": 5,
+        "false_negative": 166,
+        "true_positive": 145
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.937984496124031
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.13186813186813187
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.9472214465233175,
+      "precision": 0.9621212121212122,
+      "recall": 0.40836012861736337,
+      "f1_score": 0.5733634311512416,
+      "roc_auc": 0.7096030364710857,
+      "fpr": 0.0015290519877675841,
+      "confusion_matrix": {
+        "true_negative": 3265,
+        "false_positive": 5,
+        "false_negative": 184,
+        "true_positive": 127
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9844961240310077
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9402401563808992,
+      "precision": 0.7869822485207101,
+      "recall": 0.42765273311897106,
+      "f1_score": 0.5541666666666667,
+      "roc_auc": 0.7805417072283352,
+      "fpr": 0.011009174311926606,
+      "confusion_matrix": {
+        "true_negative": 3234,
+        "false_positive": 36,
+        "false_negative": 178,
+        "true_positive": 133
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.02197802197802198
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.9505724657916783,
+      "precision": 0.8988095238095238,
+      "recall": 0.4855305466237942,
+      "f1_score": 0.6304801670146137,
+      "roc_auc": 0.8367444467388419,
+      "fpr": 0.005198776758409786,
+      "confusion_matrix": {
+        "true_negative": 3253,
+        "false_positive": 17,
+        "false_negative": 160,
+        "true_positive": 151
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.12087912087912088
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.9447081820720469,
+      "precision": 0.9312977099236641,
+      "recall": 0.39228295819935693,
+      "f1_score": 0.5520361990950227,
+      "roc_auc": 0.82463445332704,
+      "fpr": 0.0027522935779816515,
+      "confusion_matrix": {
+        "true_negative": 3261,
+        "false_positive": 9,
+        "false_negative": 189,
+        "true_positive": 122
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9147286821705426
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.02197802197802198
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "10",
       "fold": 0,
       "repeat": 0,
       "test_rows": 3581,
-      "test_attacks": 311,
-      "attack_f1": 0.6090712742980562,
+      "accuracy": 0.9494554593688914,
+      "precision": 0.9276315789473685,
+      "recall": 0.4533762057877814,
+      "f1_score": 0.6090712742980562,
       "roc_auc": 0.825745597215257,
-      "false_alarm_rate": 0.003363914373088685,
-      "spoofing_detection": 0.08791208791208792,
-      "data_alteration_detection": 0.9689922480620154
+      "fpr": 0.003363914373088685,
+      "confusion_matrix": {
+        "true_negative": 3259,
+        "false_positive": 11,
+        "false_negative": 170,
+        "true_positive": 141
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9689922480620154
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.08791208791208792
+        }
+      }
     },
     {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "10",
       "fold": 0,
       "repeat": 1,
       "test_rows": 3581,
-      "test_attacks": 311,
-      "attack_f1": 0.6266094420600858,
+      "accuracy": 0.9514102206087685,
+      "precision": 0.9419354838709677,
+      "recall": 0.4694533762057878,
+      "f1_score": 0.6266094420600858,
       "roc_auc": 0.8242622692901462,
-      "false_alarm_rate": 0.0027522935779816515,
-      "spoofing_detection": 0.1043956043956044,
-      "data_alteration_detection": 0.9844961240310077
+      "fpr": 0.0027522935779816515,
+      "confusion_matrix": {
+        "true_negative": 3261,
+        "false_positive": 9,
+        "false_negative": 165,
+        "true_positive": 146
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9844961240310077
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.1043956043956044
+        }
+      }
     },
     {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "10",
       "fold": 0,
       "repeat": 2,
       "test_rows": 3581,
-      "test_attacks": 311,
-      "attack_f1": 0.5746102449888641,
+      "accuracy": 0.946662943311924,
+      "precision": 0.9347826086956522,
+      "recall": 0.41479099678456594,
+      "f1_score": 0.5746102449888641,
       "roc_auc": 0.830391260312497,
-      "false_alarm_rate": 0.0027522935779816515,
-      "spoofing_detection": 0.005494505494505495,
-      "data_alteration_detection": 0.9922480620155039
+      "fpr": 0.0027522935779816515,
+      "confusion_matrix": {
+        "true_negative": 3261,
+        "false_positive": 9,
+        "false_negative": 182,
+        "true_positive": 129
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9922480620155039
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.005494505494505495
+        }
+      }
     },
     {
-      "epsilon": "10",
-      "fold": 1,
-      "repeat": 0,
-      "test_rows": 2974,
-      "test_attacks": 357,
-      "attack_f1": 0.5577689243027888,
-      "roc_auc": 0.8440754215327705,
-      "false_alarm_rate": 0.0019105846388995033,
-      "spoofing_detection": 0.009174311926605505,
-      "data_alteration_detection": 0.9928057553956835
-    },
-    {
-      "epsilon": "10",
-      "fold": 1,
-      "repeat": 1,
-      "test_rows": 2974,
-      "test_attacks": 357,
-      "attack_f1": 0.5764705882352941,
-      "roc_auc": 0.8241700195553957,
-      "false_alarm_rate": 0.0022927015666794038,
-      "spoofing_detection": 0.05504587155963303,
-      "data_alteration_detection": 0.9712230215827338
-    },
-    {
-      "epsilon": "10",
-      "fold": 1,
-      "repeat": 2,
-      "test_rows": 2974,
-      "test_attacks": 357,
-      "attack_f1": 0.5642023346303502,
-      "roc_auc": 0.8289491570414945,
-      "false_alarm_rate": 0.0045854031333588076,
-      "spoofing_detection": 0.027522935779816515,
-      "data_alteration_detection": 1.0
-    },
-    {
-      "epsilon": "10",
-      "fold": 2,
-      "repeat": 0,
-      "test_rows": 3075,
-      "test_attacks": 501,
-      "attack_f1": 0.6032608695652174,
-      "roc_auc": 0.835770960022457,
-      "false_alarm_rate": 0.005050505050505051,
-      "spoofing_detection": 0.041237113402061855,
-      "data_alteration_detection": 1.0
-    },
-    {
-      "epsilon": "10",
-      "fold": 2,
-      "repeat": 1,
-      "test_rows": 3075,
-      "test_attacks": 501,
-      "attack_f1": 0.6268656716417911,
-      "roc_auc": 0.8169639741496029,
-      "false_alarm_rate": 0.0019425019425019425,
-      "spoofing_detection": 0.0859106529209622,
-      "data_alteration_detection": 0.9809523809523809
-    },
-    {
-      "epsilon": "10",
-      "fold": 2,
-      "repeat": 2,
-      "test_rows": 3075,
-      "test_attacks": 501,
-      "attack_f1": 0.584958217270195,
-      "roc_auc": 0.8209939871616518,
-      "false_alarm_rate": 0.0027195027195027195,
-      "spoofing_detection": 0.003436426116838488,
-      "data_alteration_detection": 0.9952380952380953
-    },
-    {
-      "epsilon": "10",
-      "fold": 3,
-      "repeat": 0,
-      "test_rows": 3578,
-      "test_attacks": 428,
-      "attack_f1": 0.6061538461538462,
-      "roc_auc": 0.8264812342382436,
-      "false_alarm_rate": 0.007936507936507936,
-      "spoofing_detection": 0.06198347107438017,
-      "data_alteration_detection": 0.978494623655914
-    },
-    {
-      "epsilon": "10",
-      "fold": 3,
-      "repeat": 1,
-      "test_rows": 3578,
-      "test_attacks": 428,
-      "attack_f1": 0.5952755905511811,
-      "roc_auc": 0.8394147752558967,
-      "false_alarm_rate": 0.005714285714285714,
-      "spoofing_detection": 0.024793388429752067,
-      "data_alteration_detection": 0.9838709677419355
-    },
-    {
-      "epsilon": "10",
-      "fold": 3,
-      "repeat": 2,
-      "test_rows": 3578,
-      "test_attacks": 428,
-      "attack_f1": 0.6594761171032357,
-      "roc_auc": 0.8405129060970182,
-      "false_alarm_rate": 0.0022222222222222222,
-      "spoofing_detection": 0.12396694214876033,
-      "data_alteration_detection": 0.989247311827957
-    },
-    {
-      "epsilon": "10",
-      "fold": 4,
-      "repeat": 0,
-      "test_rows": 3110,
-      "test_attacks": 449,
-      "attack_f1": 0.6888567293777135,
-      "roc_auc": 0.8807098994048321,
-      "false_alarm_rate": 0.001503194287861706,
-      "spoofing_detection": 0.0,
-      "data_alteration_detection": 0.9224806201550387
-    },
-    {
-      "epsilon": "10",
-      "fold": 4,
-      "repeat": 1,
-      "test_rows": 3110,
-      "test_attacks": 449,
-      "attack_f1": 0.7423822714681441,
-      "roc_auc": 0.902103216551207,
-      "false_alarm_rate": 0.0018789928598271326,
-      "spoofing_detection": 0.06806282722513089,
-      "data_alteration_detection": 0.9883720930232558
-    },
-    {
-      "epsilon": "10",
-      "fold": 4,
-      "repeat": 2,
-      "test_rows": 3110,
-      "test_attacks": 449,
-      "attack_f1": 0.6950354609929078,
-      "roc_auc": 0.8724289393357321,
-      "false_alarm_rate": 0.004133784291619692,
-      "spoofing_detection": 0.09424083769633508,
-      "data_alteration_detection": 0.8798449612403101
-    },
-    {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "inf",
       "fold": 0,
       "repeat": 0,
       "test_rows": 3581,
-      "test_attacks": 311,
-      "attack_f1": 0.5215889464594128,
+      "accuracy": 0.922647305222005,
+      "precision": 0.5634328358208955,
+      "recall": 0.4855305466237942,
+      "f1_score": 0.5215889464594128,
       "roc_auc": 0.7436010895109983,
-      "false_alarm_rate": 0.03577981651376147,
-      "spoofing_detection": 0.12087912087912088,
-      "data_alteration_detection": 1.0
+      "fpr": 0.03577981651376147,
+      "confusion_matrix": {
+        "true_negative": 3153,
+        "false_positive": 117,
+        "false_negative": 160,
+        "true_positive": 151
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.12087912087912088
+        }
+      }
     },
     {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9128734990226194,
+      "precision": 0.4,
+      "recall": 0.006430868167202572,
+      "f1_score": 0.012658227848101266,
+      "roc_auc": 0.671889534597874,
+      "fpr": 0.0009174311926605505,
+      "confusion_matrix": {
+        "true_negative": 3267,
+        "false_positive": 3,
+        "false_negative": 309,
+        "true_positive": 2
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.015503875968992248
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.919575537559341,
+      "precision": 0.7169811320754716,
+      "recall": 0.12218649517684887,
+      "f1_score": 0.2087912087912088,
+      "roc_auc": 0.7301424820791175,
+      "fpr": 0.0045871559633027525,
+      "confusion_matrix": {
+        "true_negative": 3255,
+        "false_positive": 15,
+        "false_negative": 273,
+        "true_positive": 38
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.2868217054263566
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.005494505494505495
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.9131527506283161,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "roc_auc": 0.7086477477211718,
+      "fpr": 0.0,
+      "confusion_matrix": {
+        "true_negative": 3270,
+        "false_positive": 0,
+        "false_negative": 311,
+        "true_positive": 0
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9483384529461044,
+      "precision": 0.9315068493150684,
+      "recall": 0.43729903536977494,
+      "f1_score": 0.5951859956236324,
+      "roc_auc": 0.8193919191323245,
+      "fpr": 0.0030581039755351682,
+      "confusion_matrix": {
+        "true_negative": 3260,
+        "false_positive": 10,
+        "false_negative": 175,
+        "true_positive": 136
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9844961240310077
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.04945054945054945
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.946662943311924,
+      "precision": 0.9545454545454546,
+      "recall": 0.40514469453376206,
+      "f1_score": 0.5688487584650113,
+      "roc_auc": 0.8180487133347099,
+      "fpr": 0.001834862385321101,
+      "confusion_matrix": {
+        "true_negative": 3264,
+        "false_positive": 6,
+        "false_negative": 185,
+        "true_positive": 126
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9224806201550387
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.038461538461538464
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.9413571628036861,
+      "precision": 0.8136645962732919,
+      "recall": 0.4212218649517685,
+      "f1_score": 0.5550847457627118,
+      "roc_auc": 0.7984291572022774,
+      "fpr": 0.009174311926605505,
+      "confusion_matrix": {
+        "true_negative": 3240,
+        "false_positive": 30,
+        "false_negative": 180,
+        "true_positive": 131
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.01098901098901099
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9455459368891371,
+      "precision": 0.9027777777777778,
+      "recall": 0.4180064308681672,
+      "f1_score": 0.5714285714285714,
+      "roc_auc": 0.8304242013038733,
+      "fpr": 0.004281345565749235,
+      "confusion_matrix": {
+        "true_negative": 3256,
+        "false_positive": 14,
+        "false_negative": 181,
+        "true_positive": 130
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.005494505494505495
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.9469421949176208,
+      "precision": 0.9115646258503401,
+      "recall": 0.43086816720257237,
+      "f1_score": 0.5851528384279476,
+      "roc_auc": 0.8554096974345359,
+      "fpr": 0.003975535168195718,
+      "confusion_matrix": {
+        "true_negative": 3257,
+        "false_positive": 13,
+        "false_negative": 177,
+        "true_positive": 134
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.9457364341085271
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.06593406593406594
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.9433119240435632,
+      "precision": 0.8857142857142857,
+      "recall": 0.3987138263665595,
+      "f1_score": 0.549889135254989,
+      "roc_auc": 0.8165275278523458,
+      "fpr": 0.004892966360856269,
+      "confusion_matrix": {
+        "true_negative": 3254,
+        "false_positive": 16,
+        "false_negative": 187,
+        "true_positive": 124
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 0.8837209302325582
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.054945054945054944
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9262775760960625,
+      "precision": 0.592156862745098,
+      "recall": 0.4855305466237942,
+      "f1_score": 0.5335689045936396,
+      "roc_auc": 0.7572062106060159,
+      "fpr": 0.031804281345565746,
+      "confusion_matrix": {
+        "true_negative": 3166,
+        "false_positive": 104,
+        "false_negative": 160,
+        "true_positive": 151
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 129,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 182,
+          "detection_rate": 0.12087912087912088
+        }
+      }
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.8796425579447081,
+      "macro_f1": 0.5004266471732345
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.7905612957274505,
+      "macro_f1": 0.3375026122345626
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.8425020943870427,
+      "macro_f1": 0.5661482029705353
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.8623289583915108,
+      "macro_f1": 0.6259527782904991
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.8536721586149121,
+      "macro_f1": 0.5486652393909536
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.8748952806478637,
+      "macro_f1": 0.6014660493559533
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9114772409941357,
+      "macro_f1": 0.6125389196911262
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.8952806478637252,
+      "macro_f1": 0.635474342225065
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.8835520804244624,
+      "macro_f1": 0.6284136494877645
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "inf",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.898631667132086,
+      "macro_f1": 0.6766187469491293
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.8877408545099135,
+      "macro_f1": 0.6184878595971509
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.8156939402401564,
+      "macro_f1": 0.4706661067406408
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.836917062273108,
+      "macro_f1": 0.5217079197335942
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.8506003909522479,
+      "macro_f1": 0.5583149098972385
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.8246299916224519,
+      "macro_f1": 0.562785260843476
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.8751745322535605,
+      "macro_f1": 0.5677757009947914
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.9039374476403239,
+      "macro_f1": 0.6618094391888361
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 1,
+      "test_rows": 3581,
+      "accuracy": 0.9008656799776599,
+      "macro_f1": 0.632888205410335
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 0,
+      "repeat": 2,
+      "test_rows": 3581,
+      "accuracy": 0.8963976542865122,
+      "macro_f1": 0.6072891250557989
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 0,
+      "repeat": 0,
+      "test_rows": 3581,
+      "accuracy": 0.898631667132086,
+      "macro_f1": 0.6766187469491293
+    },
+    {
+      "task": "binary",
+      "partition": "all_records",
+      "epsilon": "centralized",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8917283120376597,
+      "precision": 0.5589225589225589,
+      "recall": 0.4649859943977591,
+      "f1_score": 0.5076452599388379,
+      "roc_auc": 0.7529822781233242,
+      "fpr": 0.050057317539166986,
+      "confusion_matrix": {
+        "true_negative": 2486,
+        "false_positive": 131,
+        "false_negative": 191,
+        "true_positive": 166
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.12385321100917432
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9243443174176194,
+      "precision": 0.952054794520548,
+      "recall": 0.38935574229691877,
+      "f1_score": 0.5526838966202783,
+      "roc_auc": 0.723228534822412,
+      "fpr": 0.0026748184944593045,
+      "confusion_matrix": {
+        "true_negative": 2610,
+        "false_positive": 7,
+        "false_negative": 218,
+        "true_positive": 139
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9236718224613315,
+      "precision": 1.0,
+      "recall": 0.3641456582633053,
+      "f1_score": 0.5338809034907598,
+      "roc_auc": 0.7051748479292366,
+      "fpr": 0.0,
+      "confusion_matrix": {
+        "true_negative": 2617,
+        "false_positive": 0,
+        "false_negative": 227,
+        "true_positive": 130
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.935251798561151
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.8799596503026227,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "roc_auc": 0.7329655591697894,
+      "fpr": 0.0,
+      "confusion_matrix": {
+        "true_negative": 2617,
+        "false_positive": 0,
+        "false_negative": 357,
+        "true_positive": 0
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9320780094149294,
+      "precision": 0.9696969696969697,
+      "recall": 0.4481792717086835,
+      "f1_score": 0.6130268199233716,
+      "roc_auc": 0.8384651529698619,
+      "fpr": 0.0019105846388995033,
+      "confusion_matrix": {
+        "true_negative": 2612,
+        "false_positive": 5,
+        "false_negative": 197,
+        "true_positive": 160
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9784172661870504
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.11009174311926606
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9250168123739072,
+      "precision": 0.9855072463768116,
+      "recall": 0.38095238095238093,
+      "f1_score": 0.5494949494949495,
+      "roc_auc": 0.7760420178770782,
+      "fpr": 0.0007642338555598013,
+      "confusion_matrix": {
+        "true_negative": 2615,
+        "false_positive": 2,
+        "false_negative": 221,
+        "true_positive": 136
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9784172661870504
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9260255548083389,
+      "precision": 0.9659863945578231,
+      "recall": 0.39775910364145656,
+      "f1_score": 0.5634920634920635,
+      "roc_auc": 0.819079943784927,
+      "fpr": 0.0019105846388995033,
+      "confusion_matrix": {
+        "true_negative": 2612,
+        "false_positive": 5,
+        "false_negative": 215,
+        "true_positive": 142
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.013761467889908258
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9253530598520511,
+      "precision": 0.9655172413793104,
+      "recall": 0.39215686274509803,
+      "f1_score": 0.5577689243027888,
+      "roc_auc": 0.8440754215327705,
+      "fpr": 0.0019105846388995033,
+      "confusion_matrix": {
+        "true_negative": 2612,
+        "false_positive": 5,
+        "false_negative": 217,
+        "true_positive": 140
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9928057553956835
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.009174311926605505
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9273705447209146,
+      "precision": 0.9607843137254902,
+      "recall": 0.4117647058823529,
+      "f1_score": 0.5764705882352941,
+      "roc_auc": 0.8241700195553957,
+      "fpr": 0.0022927015666794038,
+      "confusion_matrix": {
+        "true_negative": 2611,
+        "false_positive": 6,
+        "false_negative": 210,
+        "true_positive": 147
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9712230215827338
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.05504587155963303
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9246805648957633,
+      "precision": 0.9235668789808917,
+      "recall": 0.4061624649859944,
+      "f1_score": 0.5642023346303502,
+      "roc_auc": 0.8289491570414945,
+      "fpr": 0.0045854031333588076,
+      "confusion_matrix": {
+        "true_negative": 2605,
+        "false_positive": 12,
+        "false_negative": 212,
+        "true_positive": 145
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.027522935779816515
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "inf",
       "fold": 1,
       "repeat": 0,
       "test_rows": 2974,
-      "test_attacks": 357,
-      "attack_f1": 0.529886914378029,
+      "accuracy": 0.9021519838601211,
+      "precision": 0.6259541984732825,
+      "recall": 0.45938375350140054,
+      "f1_score": 0.529886914378029,
       "roc_auc": 0.7433672743075067,
-      "false_alarm_rate": 0.03744745892243027,
-      "spoofing_detection": 0.11467889908256881,
-      "data_alteration_detection": 1.0
+      "fpr": 0.03744745892243027,
+      "confusion_matrix": {
+        "true_negative": 2519,
+        "false_positive": 98,
+        "false_negative": 193,
+        "true_positive": 164
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.11467889908256881
+        }
+      }
     },
     {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8897108271687962,
+      "precision": 0.8717948717948718,
+      "recall": 0.09523809523809523,
+      "f1_score": 0.1717171717171717,
+      "roc_auc": 0.6903782529442803,
+      "fpr": 0.0019105846388995033,
+      "confusion_matrix": {
+        "true_negative": 2612,
+        "false_positive": 5,
+        "false_negative": 323,
+        "true_positive": 34
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.050359712230215826
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.12385321100917432
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.8856758574310692,
+      "precision": 0.8695652173913043,
+      "recall": 0.056022408963585436,
+      "f1_score": 0.10526315789473684,
+      "roc_auc": 0.7025658563004875,
+      "fpr": 0.0011463507833397019,
+      "confusion_matrix": {
+        "true_negative": 2614,
+        "false_positive": 3,
+        "false_negative": 337,
+        "true_positive": 20
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.1366906474820144
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.0045871559633027525
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9199731002017485,
+      "precision": 0.9473684210526315,
+      "recall": 0.35294117647058826,
+      "f1_score": 0.5142857142857142,
+      "roc_auc": 0.6797935070092233,
+      "fpr": 0.0026748184944593045,
+      "confusion_matrix": {
+        "true_negative": 2610,
+        "false_positive": 7,
+        "false_negative": 231,
+        "true_positive": 126
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9064748201438849
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9169468728984532,
+      "precision": 0.8055555555555556,
+      "recall": 0.4061624649859944,
+      "f1_score": 0.5400372439478585,
+      "roc_auc": 0.8295967221431944,
+      "fpr": 0.013374092472296522,
+      "confusion_matrix": {
+        "true_negative": 2582,
+        "false_positive": 35,
+        "false_negative": 212,
+        "true_positive": 145
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.027522935779816515
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9108944182918628,
+      "precision": 0.9509803921568627,
+      "recall": 0.27170868347338933,
+      "f1_score": 0.4226579520697168,
+      "roc_auc": 0.8413845477052113,
+      "fpr": 0.0019105846388995033,
+      "confusion_matrix": {
+        "true_negative": 2612,
+        "false_positive": 5,
+        "false_negative": 260,
+        "true_positive": 97
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.6115107913669064
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.05504587155963303
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9283792871553463,
+      "precision": 0.9931506849315068,
+      "recall": 0.4061624649859944,
+      "f1_score": 0.5765407554671969,
+      "roc_auc": 0.822536657001356,
+      "fpr": 0.00038211692777990065,
+      "confusion_matrix": {
+        "true_negative": 2616,
+        "false_positive": 1,
+        "false_negative": 212,
+        "true_positive": 145
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9640287769784173
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.05045871559633028
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9270342972427706,
+      "precision": 0.9794520547945206,
+      "recall": 0.4005602240896359,
+      "f1_score": 0.5685884691848907,
+      "roc_auc": 0.8118678881564089,
+      "fpr": 0.0011463507833397019,
+      "confusion_matrix": {
+        "true_negative": 2614,
+        "false_positive": 3,
+        "false_negative": 214,
+        "true_positive": 143
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9856115107913669
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.027522935779816515
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9330867518493612,
+      "precision": 0.9817073170731707,
+      "recall": 0.45098039215686275,
+      "f1_score": 0.6180422264875239,
+      "roc_auc": 0.8364057889109024,
+      "fpr": 0.0011463507833397019,
+      "confusion_matrix": {
+        "true_negative": 2614,
+        "false_positive": 3,
+        "false_negative": 196,
+        "true_positive": 161
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9784172661870504
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.11467889908256881
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9277067921990585,
+      "precision": 0.9551282051282052,
+      "recall": 0.4173669467787115,
+      "f1_score": 0.580896686159844,
+      "roc_auc": 0.8272831486434848,
+      "fpr": 0.0026748184944593045,
+      "confusion_matrix": {
+        "true_negative": 2610,
+        "false_positive": 7,
+        "false_negative": 208,
+        "true_positive": 149
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 0.9928057553956835
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.05045871559633028
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9021519838601211,
+      "precision": 0.6259541984732825,
+      "recall": 0.45938375350140054,
+      "f1_score": 0.529886914378029,
+      "roc_auc": 0.7433801185739868,
+      "fpr": 0.03744745892243027,
+      "confusion_matrix": {
+        "true_negative": 2519,
+        "false_positive": 98,
+        "false_negative": 193,
+        "true_positive": 164
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 139,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 218,
+          "detection_rate": 0.11467889908256881
+        }
+      }
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8809683927370545,
+      "macro_f1": 0.5452018381318283
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.851714862138534,
+      "macro_f1": 0.4612259610521689
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.8258238063214526,
+      "macro_f1": 0.5804658652926725
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.839946200403497,
+      "macro_f1": 0.6073305350107142
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.8523873570948218,
+      "macro_f1": 0.6365872172873587
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.8691997310020175,
+      "macro_f1": 0.6708271160736697
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8924008069939475,
+      "macro_f1": 0.6761505345316637
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9071956960322798,
+      "macro_f1": 0.6599961063048311
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9008069939475454,
+      "macro_f1": 0.699427446289712
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "inf",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8893745796906524,
+      "macro_f1": 0.6873059261600037
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.9193006052454606,
+      "macro_f1": 0.6372764965016844
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.8486886348352387,
+      "macro_f1": 0.5885036742935325
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.9129119031607263,
+      "macro_f1": 0.6028109597296657
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.839946200403497,
+      "macro_f1": 0.5956936031897878
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.8611297915265635,
+      "macro_f1": 0.6168249535995046
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.855413584398117,
+      "macro_f1": 0.6043584676135301
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8813046402151984,
+      "macro_f1": 0.6956703103634126
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 1,
+      "test_rows": 2974,
+      "accuracy": 0.9105581708137189,
+      "macro_f1": 0.6754504238704983
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 1,
+      "repeat": 2,
+      "test_rows": 2974,
+      "accuracy": 0.8813046402151984,
+      "macro_f1": 0.660155476054575
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 1,
+      "repeat": 0,
+      "test_rows": 2974,
+      "accuracy": 0.8893745796906524,
+      "macro_f1": 0.6873059261600037
+    },
+    {
+      "task": "binary",
+      "partition": "all_records",
+      "epsilon": "centralized",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8582113821138211,
+      "precision": 0.5775656324582339,
+      "recall": 0.48303393213572854,
+      "f1_score": 0.5260869565217391,
+      "roc_auc": 0.7349969834999774,
+      "fpr": 0.06876456876456877,
+      "confusion_matrix": {
+        "true_negative": 2397,
+        "false_positive": 177,
+        "false_negative": 259,
+        "true_positive": 242
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.1134020618556701
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8982113821138211,
+      "precision": 0.97,
+      "recall": 0.3872255489021956,
+      "f1_score": 0.5534950071326676,
+      "roc_auc": 0.6691802874437605,
+      "fpr": 0.002331002331002331,
+      "confusion_matrix": {
+        "true_negative": 2568,
+        "false_positive": 6,
+        "false_negative": 307,
+        "true_positive": 194
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9238095238095239
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.9121951219512195,
+      "precision": 0.9676113360323887,
+      "recall": 0.47704590818363274,
+      "f1_score": 0.6390374331550802,
+      "roc_auc": 0.7163206609314393,
+      "fpr": 0.003108003108003108,
+      "confusion_matrix": {
+        "true_negative": 2566,
+        "false_positive": 8,
+        "false_negative": 262,
+        "true_positive": 239
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9809523809523809
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.1134020618556701
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.9021138211382114,
+      "precision": 0.9807692307692307,
+      "recall": 0.40718562874251496,
+      "f1_score": 0.5754583921015515,
+      "roc_auc": 0.7045974096872302,
+      "fpr": 0.001554001554001554,
+      "confusion_matrix": {
+        "true_negative": 2570,
+        "false_positive": 4,
+        "false_negative": 297,
+        "true_positive": 204
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9619047619047619
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.006872852233676976
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.9108943089430894,
+      "precision": 0.963265306122449,
+      "recall": 0.47105788423153694,
+      "f1_score": 0.6327077747989276,
+      "roc_auc": 0.8066245132113397,
+      "fpr": 0.0034965034965034965,
+      "confusion_matrix": {
+        "true_negative": 2565,
+        "false_positive": 9,
+        "false_negative": 265,
+        "true_positive": 236
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.09278350515463918
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.9014634146341464,
+      "precision": 0.9267241379310345,
+      "recall": 0.4291417165668663,
+      "f1_score": 0.5866302864938608,
+      "roc_auc": 0.8372373357403297,
+      "fpr": 0.006604506604506605,
+      "confusion_matrix": {
+        "true_negative": 2557,
+        "false_positive": 17,
+        "false_negative": 286,
+        "true_positive": 215
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.020618556701030927
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.9037398373983739,
+      "precision": 0.9723502304147466,
+      "recall": 0.42115768463073855,
+      "f1_score": 0.5877437325905293,
+      "roc_auc": 0.8005298649011223,
+      "fpr": 0.002331002331002331,
+      "confusion_matrix": {
+        "true_negative": 2568,
+        "false_positive": 6,
+        "false_negative": 290,
+        "true_positive": 211
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.003436426116838488
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.905040650406504,
+      "precision": 0.9446808510638298,
+      "recall": 0.4431137724550898,
+      "f1_score": 0.6032608695652174,
+      "roc_auc": 0.835770960022457,
+      "fpr": 0.005050505050505051,
+      "confusion_matrix": {
+        "true_negative": 2561,
+        "false_positive": 13,
+        "false_negative": 279,
+        "true_positive": 222
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.041237113402061855
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.9105691056910569,
+      "precision": 0.9788135593220338,
+      "recall": 0.46107784431137727,
+      "f1_score": 0.6268656716417911,
+      "roc_auc": 0.8169639741496029,
+      "fpr": 0.0019425019425019425,
+      "confusion_matrix": {
+        "true_negative": 2569,
+        "false_positive": 5,
+        "false_negative": 270,
+        "true_positive": 231
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9809523809523809
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0859106529209622
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.9030894308943089,
+      "precision": 0.967741935483871,
+      "recall": 0.41916167664670656,
+      "f1_score": 0.584958217270195,
+      "roc_auc": 0.8209939871616518,
+      "fpr": 0.0027195027195027195,
+      "confusion_matrix": {
+        "true_negative": 2567,
+        "false_positive": 7,
+        "false_negative": 291,
+        "true_positive": 210
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.003436426116838488
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "inf",
       "fold": 2,
       "repeat": 0,
       "test_rows": 3075,
-      "test_attacks": 501,
-      "attack_f1": 0.5721271393643031,
+      "accuracy": 0.8861788617886179,
+      "precision": 0.7381703470031545,
+      "recall": 0.46706586826347307,
+      "f1_score": 0.5721271393643031,
       "roc_auc": 0.7347744293852079,
-      "false_alarm_rate": 0.03224553224553225,
-      "spoofing_detection": 0.0859106529209622,
-      "data_alteration_detection": 0.9952380952380953
+      "fpr": 0.03224553224553225,
+      "confusion_matrix": {
+        "true_negative": 2491,
+        "false_positive": 83,
+        "false_negative": 267,
+        "true_positive": 234
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0859106529209622
+        }
+      }
     },
     {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8939837398373984,
+      "precision": 0.9629629629629629,
+      "recall": 0.36327345309381237,
+      "f1_score": 0.527536231884058,
+      "roc_auc": 0.7052972532014449,
+      "fpr": 0.0027195027195027195,
+      "confusion_matrix": {
+        "true_negative": 2567,
+        "false_positive": 7,
+        "false_negative": 319,
+        "true_positive": 182
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.8666666666666667
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.8159349593495935,
+      "precision": 0.25190839694656486,
+      "recall": 0.0658682634730539,
+      "f1_score": 0.10443037974683544,
+      "roc_auc": 0.6189039946524977,
+      "fpr": 0.03807303807303807,
+      "confusion_matrix": {
+        "true_negative": 2476,
+        "false_positive": 98,
+        "false_negative": 468,
+        "true_positive": 33
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.12857142857142856
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.020618556701030927
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.8910569105691057,
+      "precision": 0.9940476190476191,
+      "recall": 0.3333333333333333,
+      "f1_score": 0.4992526158445441,
+      "roc_auc": 0.7974610220119204,
+      "fpr": 0.0003885003885003885,
+      "confusion_matrix": {
+        "true_negative": 2573,
+        "false_positive": 1,
+        "false_negative": 334,
+        "true_positive": 167
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.7952380952380952
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8988617886178861,
+      "precision": 0.9947916666666666,
+      "recall": 0.3812375249500998,
+      "f1_score": 0.5512265512265512,
+      "roc_auc": 0.7872103500846015,
+      "fpr": 0.0003885003885003885,
+      "confusion_matrix": {
+        "true_negative": 2573,
+        "false_positive": 1,
+        "false_negative": 310,
+        "true_positive": 191
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.861904761904762
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.03436426116838488
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.905040650406504,
+      "precision": 0.986046511627907,
+      "recall": 0.4231536926147705,
+      "f1_score": 0.5921787709497207,
+      "roc_auc": 0.8326528760660498,
+      "fpr": 0.0011655011655011655,
+      "confusion_matrix": {
+        "true_negative": 2571,
+        "false_positive": 3,
+        "false_negative": 289,
+        "true_positive": 212
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9904761904761905
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.013745704467353952
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.904390243902439,
+      "precision": 0.9224489795918367,
+      "recall": 0.45109780439121755,
+      "f1_score": 0.6058981233243967,
+      "roc_auc": 0.7928595024403408,
+      "fpr": 0.007381507381507382,
+      "confusion_matrix": {
+        "true_negative": 2555,
+        "false_positive": 19,
+        "false_negative": 275,
+        "true_positive": 226
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.054982817869415807
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.904390243902439,
+      "precision": 0.990521327014218,
+      "recall": 0.4171656686626746,
+      "f1_score": 0.5870786516853933,
+      "roc_auc": 0.7803305587736724,
+      "fpr": 0.000777000777000777,
+      "confusion_matrix": {
+        "true_negative": 2572,
+        "false_positive": 2,
+        "false_negative": 292,
+        "true_positive": 209
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.896910569105691,
+      "precision": 0.9181818181818182,
+      "recall": 0.4031936127744511,
+      "f1_score": 0.5603328710124826,
+      "roc_auc": 0.8656052308746919,
+      "fpr": 0.006993006993006993,
+      "confusion_matrix": {
+        "true_negative": 2556,
+        "false_positive": 18,
+        "false_negative": 299,
+        "true_positive": 202
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9571428571428572
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.003436426116838488
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.9011382113821138,
+      "precision": 0.9539170506912442,
+      "recall": 0.41317365269461076,
+      "f1_score": 0.5766016713091922,
+      "roc_auc": 0.8191615991017189,
+      "fpr": 0.003885003885003885,
+      "confusion_matrix": {
+        "true_negative": 2564,
+        "false_positive": 10,
+        "false_negative": 294,
+        "true_positive": 207
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9857142857142858
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8855284552845528,
+      "precision": 0.7335423197492164,
+      "recall": 0.46706586826347307,
+      "f1_score": 0.5707317073170731,
+      "roc_auc": 0.7346883544488335,
+      "fpr": 0.033022533022533024,
+      "confusion_matrix": {
+        "true_negative": 2489,
+        "false_positive": 85,
+        "false_negative": 267,
+        "true_positive": 234
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 210,
+          "detection_rate": 0.9952380952380953
+        },
+        "Spoofing": {
+          "support": 291,
+          "detection_rate": 0.0859106529209622
+        }
+      }
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.847479674796748,
+      "macro_f1": 0.5954736551311626
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.8370731707317073,
+      "macro_f1": 0.51209527189288
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.8575609756097561,
+      "macro_f1": 0.5398049537315024
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8364227642276423,
+      "macro_f1": 0.6252174134541861
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.8211382113821138,
+      "macro_f1": 0.6518008710386206
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.8917073170731707,
+      "macro_f1": 0.6486675972618491
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8572357723577235,
+      "macro_f1": 0.6576405975435629
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.8533333333333334,
+      "macro_f1": 0.652872083274297
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.8813008130081301,
+      "macro_f1": 0.6936129489366806
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "inf",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8478048780487805,
+      "macro_f1": 0.6662997942885031
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8234146341463414,
+      "macro_f1": 0.5463737450789105
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.8630894308943089,
+      "macro_f1": 0.6170585801187037
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.8087804878048781,
+      "macro_f1": 0.4561790034106001
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8048780487804879,
+      "macro_f1": 0.5952546964856187
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.7967479674796748,
+      "macro_f1": 0.6081994727388201
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.854959349593496,
+      "macro_f1": 0.6327346662200698
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.856260162601626,
+      "macro_f1": 0.6291276452689716
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 1,
+      "test_rows": 3075,
+      "accuracy": 0.8891056910569106,
+      "macro_f1": 0.6602054847166801
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 2,
+      "repeat": 2,
+      "test_rows": 3075,
+      "accuracy": 0.8686178861788618,
+      "macro_f1": 0.6398284713840864
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 2,
+      "repeat": 0,
+      "test_rows": 3075,
+      "accuracy": 0.8478048780487805,
+      "macro_f1": 0.6662997942885031
+    },
+    {
+      "task": "binary",
+      "partition": "all_records",
+      "epsilon": "centralized",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8862493012856344,
+      "precision": 0.5249406175771971,
+      "recall": 0.5163551401869159,
+      "f1_score": 0.5206124852767963,
+      "roc_auc": 0.7224692182168818,
+      "fpr": 0.06349206349206349,
+      "confusion_matrix": {
+        "true_negative": 2950,
+        "false_positive": 200,
+        "false_negative": 207,
+        "true_positive": 221
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.1446280991735537
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.883733929569592,
+      "precision": 0.75,
+      "recall": 0.04205607476635514,
+      "f1_score": 0.07964601769911504,
+      "roc_auc": 0.6893647085002225,
+      "fpr": 0.0019047619047619048,
+      "confusion_matrix": {
+        "true_negative": 3144,
+        "false_positive": 6,
+        "false_negative": 410,
+        "true_positive": 18
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.0967741935483871
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9197875908328675,
+      "precision": 0.9548387096774194,
+      "recall": 0.34579439252336447,
+      "f1_score": 0.5077186963979416,
+      "roc_auc": 0.7753934876131138,
+      "fpr": 0.0022222222222222222,
+      "confusion_matrix": {
+        "true_negative": 3143,
+        "false_positive": 7,
+        "false_negative": 280,
+        "true_positive": 148
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.7903225806451613
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.004132231404958678
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9088876467300168,
+      "precision": 0.9473684210526315,
+      "recall": 0.2523364485981308,
+      "f1_score": 0.3985239852398524,
+      "roc_auc": 0.6760239578697523,
+      "fpr": 0.0019047619047619048,
+      "confusion_matrix": {
+        "true_negative": 3144,
+        "false_positive": 6,
+        "false_negative": 320,
+        "true_positive": 108
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.5806451612903226
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.9195081050866406,
+      "precision": 0.8431372549019608,
+      "recall": 0.40186915887850466,
+      "f1_score": 0.5443037974683544,
+      "roc_auc": 0.8099707016763091,
+      "fpr": 0.010158730158730159,
+      "confusion_matrix": {
+        "true_negative": 3118,
+        "false_positive": 32,
+        "false_negative": 256,
+        "true_positive": 172
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9193548387096774
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.004132231404958678
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9181106763555059,
+      "precision": 0.8054298642533937,
+      "recall": 0.4158878504672897,
+      "f1_score": 0.5485362095531587,
+      "roc_auc": 0.8214044652128765,
+      "fpr": 0.013650793650793651,
+      "confusion_matrix": {
+        "true_negative": 3107,
+        "false_positive": 43,
+        "false_negative": 250,
+        "true_positive": 178
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9516129032258065
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.004132231404958678
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9281721632196758,
+      "precision": 0.8733624454148472,
+      "recall": 0.4672897196261682,
+      "f1_score": 0.60882800608828,
+      "roc_auc": 0.8014663996439697,
+      "fpr": 0.009206349206349206,
+      "confusion_matrix": {
+        "true_negative": 3121,
+        "false_positive": 29,
+        "false_negative": 228,
+        "true_positive": 200
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.967741935483871
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.08264462809917356
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.9284516489659027,
+      "precision": 0.8873873873873874,
+      "recall": 0.4602803738317757,
+      "f1_score": 0.6061538461538462,
+      "roc_auc": 0.8264812342382436,
+      "fpr": 0.007936507936507936,
+      "confusion_matrix": {
+        "true_negative": 3125,
+        "false_positive": 25,
+        "false_negative": 231,
+        "true_positive": 197
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.978494623655914
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.06198347107438017
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9281721632196758,
+      "precision": 0.9130434782608695,
+      "recall": 0.441588785046729,
+      "f1_score": 0.5952755905511811,
+      "roc_auc": 0.8394147752558967,
+      "fpr": 0.005714285714285714,
+      "confusion_matrix": {
+        "true_negative": 3132,
+        "false_positive": 18,
+        "false_negative": 239,
+        "true_positive": 189
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9838709677419355
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.024793388429752067
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9382336500838457,
+      "precision": 0.9683257918552036,
+      "recall": 0.5,
+      "f1_score": 0.6594761171032357,
+      "roc_auc": 0.8405129060970182,
+      "fpr": 0.0022222222222222222,
+      "confusion_matrix": {
+        "true_negative": 3143,
+        "false_positive": 7,
+        "false_negative": 214,
+        "true_positive": 214
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.989247311827957
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.12396694214876033
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "inf",
       "fold": 3,
       "repeat": 0,
       "test_rows": 3578,
-      "test_attacks": 428,
-      "attack_f1": 0.5865921787709497,
+      "accuracy": 0.917272219116825,
+      "precision": 0.7291666666666666,
+      "recall": 0.49065420560747663,
+      "f1_score": 0.5865921787709497,
       "roc_auc": 0.7299777481085892,
-      "false_alarm_rate": 0.024761904761904763,
-      "spoofing_detection": 0.09917355371900827,
-      "data_alteration_detection": 1.0
+      "fpr": 0.024761904761904763,
+      "confusion_matrix": {
+        "true_negative": 3072,
+        "false_positive": 78,
+        "false_negative": 218,
+        "true_positive": 210
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.09917355371900827
+        }
+      }
     },
     {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8795416433761878,
+      "precision": 0.2857142857142857,
+      "recall": 0.004672897196261682,
+      "f1_score": 0.009195402298850575,
+      "roc_auc": 0.6847281560599318,
+      "fpr": 0.0015873015873015873,
+      "confusion_matrix": {
+        "true_negative": 3145,
+        "false_positive": 5,
+        "false_negative": 426,
+        "true_positive": 2
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.010752688172043012
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.8910005589714924,
+      "precision": 0.8518518518518519,
+      "recall": 0.10747663551401869,
+      "f1_score": 0.1908713692946058,
+      "roc_auc": 0.7884827918706424,
+      "fpr": 0.0025396825396825397,
+      "confusion_matrix": {
+        "true_negative": 3142,
+        "false_positive": 8,
+        "false_negative": 382,
+        "true_positive": 46
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.24193548387096775
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.004132231404958678
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9312465064281722,
+      "precision": 0.9739583333333334,
+      "recall": 0.4369158878504673,
+      "f1_score": 0.603225806451613,
+      "roc_auc": 0.7161663699747812,
+      "fpr": 0.0015873015873015873,
+      "confusion_matrix": {
+        "true_negative": 3145,
+        "false_positive": 5,
+        "false_negative": 241,
+        "true_positive": 187
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9946236559139785
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.008264462809917356
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.9284516489659027,
+      "precision": 0.9432989690721649,
+      "recall": 0.42757009345794394,
+      "f1_score": 0.5884244372990354,
+      "roc_auc": 0.7933574395490282,
+      "fpr": 0.003492063492063492,
+      "confusion_matrix": {
+        "true_negative": 3139,
+        "false_positive": 11,
+        "false_negative": 245,
+        "true_positive": 183
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9838709677419355
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9228619340413639,
+      "precision": 0.8518518518518519,
+      "recall": 0.42990654205607476,
+      "f1_score": 0.5714285714285714,
+      "roc_auc": 0.8305358997181427,
+      "fpr": 0.010158730158730159,
+      "confusion_matrix": {
+        "true_negative": 3118,
+        "false_positive": 32,
+        "false_negative": 244,
+        "true_positive": 184
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9838709677419355
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.004132231404958678
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9231414197875908,
+      "precision": 0.8461538461538461,
+      "recall": 0.4369158878504673,
+      "f1_score": 0.576271186440678,
+      "roc_auc": 0.8196013202788903,
+      "fpr": 0.010793650793650795,
+      "confusion_matrix": {
+        "true_negative": 3116,
+        "false_positive": 34,
+        "false_negative": 241,
+        "true_positive": 187
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.967741935483871
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.028925619834710745
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.922023476802683,
+      "precision": 0.8340807174887892,
+      "recall": 0.43457943925233644,
+      "f1_score": 0.5714285714285714,
+      "roc_auc": 0.8202443999406617,
+      "fpr": 0.011746031746031746,
+      "confusion_matrix": {
+        "true_negative": 3113,
+        "false_positive": 37,
+        "false_negative": 242,
+        "true_positive": 186
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9946236559139785
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.004132231404958678
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9337618781442146,
+      "precision": 0.9658536585365853,
+      "recall": 0.46261682242990654,
+      "f1_score": 0.6255924170616114,
+      "roc_auc": 0.8326068090787717,
+      "fpr": 0.0022222222222222222,
+      "confusion_matrix": {
+        "true_negative": 3143,
+        "false_positive": 7,
+        "false_negative": 230,
+        "true_positive": 198
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9731182795698925
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.07024793388429752
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9340413638904416,
+      "precision": 0.9033613445378151,
+      "recall": 0.5023364485981309,
+      "f1_score": 0.6456456456456456,
+      "roc_auc": 0.8380036344755971,
+      "fpr": 0.007301587301587302,
+      "confusion_matrix": {
+        "true_negative": 3127,
+        "false_positive": 23,
+        "false_negative": 213,
+        "true_positive": 215
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 0.9946236559139785
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.12396694214876033
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.917272219116825,
+      "precision": 0.7291666666666666,
+      "recall": 0.49065420560747663,
+      "f1_score": 0.5865921787709497,
+      "roc_auc": 0.7283741284675864,
+      "fpr": 0.024761904761904763,
+      "confusion_matrix": {
+        "true_negative": 3072,
+        "false_positive": 78,
+        "false_negative": 218,
+        "true_positive": 210
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 186,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 242,
+          "detection_rate": 0.09917355371900827
+        }
+      }
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8753493571827837,
+      "macro_f1": 0.5524746558375133
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.8870877585243152,
+      "macro_f1": 0.6012759160042628
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.8024035774175517,
+      "macro_f1": 0.3600204276195764
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8678032420346562,
+      "macro_f1": 0.6208245996945075
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.8518725544997205,
+      "macro_f1": 0.5770519070224659
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.902738960313024,
+      "macro_f1": 0.6679607235573585
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.9169927333705981,
+      "macro_f1": 0.6952960452111556
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9097261039686976,
+      "macro_f1": 0.6388490545356357
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.902738960313024,
+      "macro_f1": 0.6525347502669615
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "inf",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8753493571827837,
+      "macro_f1": 0.6721458157878132
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8711570709893796,
+      "macro_f1": 0.48903380417251957
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.80072666294019,
+      "macro_f1": 0.43910512997515166
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.80072666294019,
+      "macro_f1": 0.527109685789584
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.9094466182224706,
+      "macro_f1": 0.646936007654826
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.8851313583007266,
+      "macro_f1": 0.6150739713767394
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.7901062045835663,
+      "macro_f1": 0.5751358084311486
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.9032979318054779,
+      "macro_f1": 0.6606398990419388
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 1,
+      "test_rows": 3578,
+      "accuracy": 0.9136389044158748,
+      "macro_f1": 0.6908363858363858
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 3,
+      "repeat": 2,
+      "test_rows": 3578,
+      "accuracy": 0.9032979318054779,
+      "macro_f1": 0.6178165857405229
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 3,
+      "repeat": 0,
+      "test_rows": 3578,
+      "accuracy": 0.8750698714365568,
+      "macro_f1": 0.6720278828652361
+    },
+    {
+      "task": "binary",
+      "partition": "all_records",
+      "epsilon": "centralized",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.8691318327974277,
+      "precision": 0.5402298850574713,
+      "recall": 0.6280623608017817,
+      "f1_score": 0.5808444902162719,
+      "roc_auc": 0.836448946215608,
+      "fpr": 0.09019165727170236,
+      "confusion_matrix": {
+        "true_negative": 2421,
+        "false_positive": 240,
+        "false_negative": 167,
+        "true_positive": 282
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.1256544502617801
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9363344051446946,
+      "precision": 0.9808429118773946,
+      "recall": 0.5701559020044543,
+      "f1_score": 0.7211267605633803,
+      "roc_auc": 0.7831261419380326,
+      "fpr": 0.0018789928598271326,
+      "confusion_matrix": {
+        "true_negative": 2656,
+        "false_positive": 5,
+        "false_negative": 193,
+        "true_positive": 256
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9922480620155039
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.8581993569131833,
+      "precision": 0.6818181818181818,
+      "recall": 0.0334075723830735,
+      "f1_score": 0.06369426751592357,
+      "roc_auc": 0.7992729260145515,
+      "fpr": 0.0026305900037579856,
+      "confusion_matrix": {
+        "true_negative": 2654,
+        "false_positive": 7,
+        "false_negative": 434,
+        "true_positive": 15
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.05813953488372093
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.8556270096463022,
+      "precision": 0.5,
+      "recall": 0.013363028953229399,
+      "f1_score": 0.026030368763557483,
+      "roc_auc": 0.7710692013401528,
+      "fpr": 0.002254791431792559,
+      "confusion_matrix": {
+        "true_negative": 2655,
+        "false_positive": 6,
+        "false_negative": 443,
+        "true_positive": 6
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.023255813953488372
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9353697749196141,
+      "precision": 0.9920634920634921,
+      "recall": 0.5567928730512249,
+      "f1_score": 0.7132667617689016,
+      "roc_auc": 0.8582649321344605,
+      "fpr": 0.000751597143930853,
+      "confusion_matrix": {
+        "true_negative": 2659,
+        "false_positive": 2,
+        "false_negative": 199,
+        "true_positive": 250
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9689922480620154
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.9347266881028939,
+      "precision": 0.9730769230769231,
+      "recall": 0.5634743875278396,
+      "f1_score": 0.7136812411847673,
+      "roc_auc": 0.8874345177265609,
+      "fpr": 0.0026305900037579856,
+      "confusion_matrix": {
+        "true_negative": 2654,
+        "false_positive": 7,
+        "false_negative": 196,
+        "true_positive": 253
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9302325581395349
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.06806282722513089
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9279742765273312,
+      "precision": 0.900355871886121,
+      "recall": 0.5634743875278396,
+      "f1_score": 0.6931506849315069,
+      "roc_auc": 0.8601548055765496,
+      "fpr": 0.010522360015031942,
+      "confusion_matrix": {
+        "true_negative": 2633,
+        "false_positive": 28,
+        "false_negative": 196,
+        "true_positive": 253
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9728682170542635
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.010471204188481676
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9308681672025724,
+      "precision": 0.9834710743801653,
+      "recall": 0.5300668151447662,
+      "f1_score": 0.6888567293777135,
+      "roc_auc": 0.8807098994048321,
+      "fpr": 0.001503194287861706,
+      "confusion_matrix": {
+        "true_negative": 2657,
+        "false_positive": 4,
+        "false_negative": 211,
+        "true_positive": 238
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9224806201550387
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.940192926045016,
+      "precision": 0.9816849816849816,
+      "recall": 0.5968819599109132,
+      "f1_score": 0.7423822714681441,
+      "roc_auc": 0.902103216551207,
+      "fpr": 0.0018789928598271326,
+      "confusion_matrix": {
+        "true_negative": 2656,
+        "false_positive": 5,
+        "false_negative": 181,
+        "true_positive": 268
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9883720930232558
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.06806282722513089
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9308681672025724,
+      "precision": 0.95703125,
+      "recall": 0.5456570155902004,
+      "f1_score": 0.6950354609929078,
+      "roc_auc": 0.8724289393357321,
+      "fpr": 0.004133784291619692,
+      "confusion_matrix": {
+        "true_negative": 2650,
+        "false_positive": 11,
+        "false_negative": 204,
+        "true_positive": 245
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.8798449612403101
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.09424083769633508
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "iid",
       "epsilon": "inf",
       "fold": 4,
       "repeat": 0,
       "test_rows": 3110,
-      "test_attacks": 449,
-      "attack_f1": 0.6804374240583232,
+      "accuracy": 0.9154340836012862,
+      "precision": 0.7486631016042781,
+      "recall": 0.623608017817372,
+      "f1_score": 0.6804374240583232,
       "roc_auc": 0.841378686948072,
-      "false_alarm_rate": 0.03532506576475009,
-      "spoofing_detection": 0.1256544502617801,
-      "data_alteration_detection": 0.9922480620155039
+      "fpr": 0.03532506576475009,
+      "confusion_matrix": {
+        "true_negative": 2567,
+        "false_positive": 94,
+        "false_negative": 169,
+        "true_positive": 280
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9922480620155039
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.1256544502617801
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9315112540192926,
+      "precision": 0.9796747967479674,
+      "recall": 0.5367483296213809,
+      "f1_score": 0.6935251798561151,
+      "roc_auc": 0.774237124714071,
+      "fpr": 0.0018789928598271326,
+      "confusion_matrix": {
+        "true_negative": 2656,
+        "false_positive": 5,
+        "false_negative": 208,
+        "true_positive": 241
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9341085271317829
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.8556270096463022,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "roc_auc": 0.7440384871303636,
+      "fpr": 0.0,
+      "confusion_matrix": {
+        "true_negative": 2661,
+        "false_positive": 0,
+        "false_negative": 449,
+        "true_positive": 0
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.0
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.8652733118971061,
+      "precision": 0.8,
+      "recall": 0.08908685968819599,
+      "f1_score": 0.16032064128256512,
+      "roc_auc": 0.7794790544606621,
+      "fpr": 0.003757985719654265,
+      "confusion_matrix": {
+        "true_negative": 2651,
+        "false_positive": 10,
+        "false_negative": 409,
+        "true_positive": 40
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.15503875968992248
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9305466237942123,
+      "precision": 0.9641434262948207,
+      "recall": 0.5389755011135857,
+      "f1_score": 0.6914285714285714,
+      "roc_auc": 0.8844959235480071,
+      "fpr": 0.0033821871476888386,
+      "confusion_matrix": {
+        "true_negative": 2652,
+        "false_positive": 9,
+        "false_negative": 207,
+        "true_positive": 242
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.937984496124031
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.9408360128617363,
+      "precision": 0.9649122807017544,
+      "recall": 0.6124721603563474,
+      "f1_score": 0.7493188010899182,
+      "roc_auc": 0.8832417272003676,
+      "fpr": 0.003757985719654265,
+      "confusion_matrix": {
+        "true_negative": 2651,
+        "false_positive": 10,
+        "false_negative": 174,
+        "true_positive": 275
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9961240310077519
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.09424083769633508
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9340836012861736,
+      "precision": 0.9728682170542635,
+      "recall": 0.5590200445434298,
+      "f1_score": 0.71004243281471,
+      "roc_auc": 0.8601619198034129,
+      "fpr": 0.0026305900037579856,
+      "confusion_matrix": {
+        "true_negative": 2654,
+        "false_positive": 7,
+        "false_negative": 198,
+        "true_positive": 251
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9728682170542635
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9421221864951769,
+      "precision": 0.996309963099631,
+      "recall": 0.6013363028953229,
+      "f1_score": 0.75,
+      "roc_auc": 0.8779537642211304,
+      "fpr": 0.0003757985719654265,
+      "confusion_matrix": {
+        "true_negative": 2660,
+        "false_positive": 1,
+        "false_negative": 179,
+        "true_positive": 270
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 1.0
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.06282722513089005
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.9334405144694534,
+      "precision": 0.9801587301587301,
+      "recall": 0.5501113585746102,
+      "f1_score": 0.7047075606276747,
+      "roc_auc": 0.8624401463354617,
+      "fpr": 0.0018789928598271326,
+      "confusion_matrix": {
+        "true_negative": 2656,
+        "false_positive": 5,
+        "false_negative": 202,
+        "true_positive": 247
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9573643410852714
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.0
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9411575562700965,
+      "precision": 0.9554794520547946,
+      "recall": 0.621380846325167,
+      "f1_score": 0.7530364372469636,
+      "roc_auc": 0.891634840963551,
+      "fpr": 0.004885381435550545,
+      "confusion_matrix": {
+        "true_negative": 2648,
+        "false_positive": 13,
+        "false_negative": 170,
+        "true_positive": 279
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9922480620155039
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.12041884816753927
+        }
+      }
+    },
+    {
+      "task": "binary",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9151125401929261,
+      "precision": 0.7466666666666667,
+      "recall": 0.623608017817372,
+      "f1_score": 0.6796116504854369,
+      "roc_auc": 0.8415511023285283,
+      "fpr": 0.03570086433671552,
+      "confusion_matrix": {
+        "true_negative": 2566,
+        "false_positive": 95,
+        "false_negative": 169,
+        "true_positive": 280
+      },
+      "per_attack": {
+        "Data Alteration": {
+          "support": 258,
+          "detection_rate": 0.9922480620155039
+        },
+        "Spoofing": {
+          "support": 191,
+          "detection_rate": 0.1256544502617801
+        }
+      }
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.8028938906752412,
+      "macro_f1": 0.6368851592414355
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.7414790996784566,
+      "macro_f1": 0.4361696274347977
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.839871382636656,
+      "macro_f1": 0.6081369381604035
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.897427652733119,
+      "macro_f1": 0.6600447313207523
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.8919614147909968,
+      "macro_f1": 0.6103721648874286
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9131832797427653,
+      "macro_f1": 0.653656633746658
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9144694533762058,
+      "macro_f1": 0.6669641853756726
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.927652733118971,
+      "macro_f1": 0.6808766708718549
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9086816720257235,
+      "macro_f1": 0.6471084500698092
+    },
+    {
+      "task": "multiclass",
+      "partition": "iid",
+      "epsilon": "inf",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.8807073954983923,
+      "macro_f1": 0.689087127531204
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.85016077170418,
+      "macro_f1": 0.553961707200111
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.8598070739549839,
+      "macro_f1": 0.3773387019372177
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "1",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.882636655948553,
+      "macro_f1": 0.6124559197709402
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.8697749196141479,
+      "macro_f1": 0.6524947522652988
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.840192926045016,
+      "macro_f1": 0.6720046114013872
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "5",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.8636655948553055,
+      "macro_f1": 0.6375587209503996
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.9041800643086817,
+      "macro_f1": 0.7102737450482715
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 1,
+      "test_rows": 3110,
+      "accuracy": 0.907717041800643,
+      "macro_f1": 0.7054411401693942
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "10",
+      "fold": 4,
+      "repeat": 2,
+      "test_rows": 3110,
+      "accuracy": 0.9118971061093247,
+      "macro_f1": 0.6584528710007421
+    },
+    {
+      "task": "multiclass",
+      "partition": "non_iid",
+      "epsilon": "inf",
+      "fold": 4,
+      "repeat": 0,
+      "test_rows": 3110,
+      "accuracy": 0.8807073954983923,
+      "macro_f1": 0.689087127531204
     }
   ]
 }

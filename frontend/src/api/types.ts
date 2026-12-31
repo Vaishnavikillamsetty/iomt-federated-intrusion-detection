@@ -1,3 +1,8 @@
+/**
+ * PURPOSE: Describes the data that the website sends to the backend and gets back.
+ * WHY:     TypeScript then finds a wrong field name before the website runs.
+ * HOW:     The Python side of the same data is in backend/schemas/. Change both together.
+ */
 export type DatasetId = "wustl_ehms" | "ecu_ioht" | "ciciomt2024";
 export type TaskType = "binary" | "multiclass";
 export type ModelId = string;
@@ -56,91 +61,13 @@ export interface HealthResponse {
   uptime_seconds: number;
 }
 
-export interface ComparisonEntry {
-  accuracy: number;
-  precision: number;
-  recall: number;
-  f1_score: number;
-  macro_f1: number;
-  roc_auc: number;
-  pr_auc?: number;
-  fpr: number;
-  fnr: number;
-  training_time_sec: number;
-  communication_kb: number;
-}
+/** One record: the name of every feature with its value. */
+export type FeatureObject = Record<string, string | number>;
 
-export interface MultiClassMethodMetrics {
-  accuracy: number;
-  macro_precision: number;
-  macro_recall: number;
-  macro_f1: number;
-  weighted_f1: number;
-  roc_auc_ovr_macro: number | null;
-  latency_ms_per_sample: number;
-  training_time_sec?: number;
-  communication_kb?: number;
-  class_names: string[];
-  per_class_metrics: Record<
-    string,
-    {
-      precision: number;
-      recall: number;
-      f1_score: number;
-      support: number;
-    }
-  >;
-  confusion_matrix: {
-    labels: string[];
-    matrix: number[][];
-  };
-}
-
-export interface DatasetEvaluationReport {
-  dataset_id: string;
-  display_name: string;
-  num_total_samples: number;
-  num_features: number;
-  features: string[];
-  categorical_features: string[];
-  group_column: string | null;
-  split_protocol: Record<string, unknown>;
-  class_mapping: {
-    binary: Record<string, string>;
-    multiclass: Record<string, string>;
-    original_label_counts: Record<string, number>;
-    unified_family_counts: Record<string, number>;
-  };
-  metadata: Record<string, unknown>;
-  binary: {
-    comparison: Record<string, ComparisonEntry>;
-    partition_strategy: Record<string, unknown>;
-    session_group_ablation?: Record<string, unknown>;
-  };
-  multiclass: {
-    comparison: Record<string, MultiClassMethodMetrics>;
-    partition_strategy: Record<string, unknown>;
-  };
-  sample_records?: {
-    normal?: Record<string, string | number>;
-    attack?: Record<string, string | number>;
-  };
-}
-
-export interface MultiDatasetMetricsResponse {
+/** Real test records of each dataset. Only WUSTL has "missed": an attack that the main model does not find. */
+export interface SamplesResponse {
   success: boolean;
-  source_file: string;
-  datasets: Array<{
-    dataset_id: string;
-    display_name: string;
-    num_total_samples: number;
-    num_features: number;
-    group_column: string | null;
-    split_protocol: Record<string, unknown>;
-    source_file: string;
-  }>;
-  reports: Record<string, DatasetEvaluationReport>;
-  honesty_notes: string[];
+  samples: Record<DatasetId, { normal: FeatureObject; attack: FeatureObject; missed?: FeatureObject }>;
 }
 
 export interface SinglePredictionRequest {
@@ -268,34 +195,6 @@ export interface ReplayEventsResponse {
   events: PredictionEventItem[];
 }
 
-export interface AlertItem {
-  alert_id: string;
-  event_id: string;
-  batch_id: string;
-  record_index: number;
-  timestamp: string;
-  timestamp_source: string;
-  timestamp_scope: string;
-  model_id: string;
-  dataset_id: DatasetId;
-  prediction: "Attack";
-  attack_probability: number;
-  severity: "high" | "medium";
-  inference_latency_ms: number;
-  inference_latency_scope: string;
-}
-
-export interface ReplayAlertsResponse {
-  success: boolean;
-  total_buffered: number;
-  returned_count: number;
-  max_buffer_size: number;
-  timestamp_source: string;
-  timestamp_scope: string;
-  inference_latency_scope: string;
-  alerts: AlertItem[];
-}
-
 export interface SystemMonitoringResponse {
   success: boolean;
   measurement_scope: string;
@@ -310,45 +209,6 @@ export interface SystemMonitoringResponse {
   backend_uptime_seconds: number;
 }
 
-
-export interface FederatedRunSummary {
-  key: string;
-  dataset: string;
-  task: "binary" | "multiclass";
-  partition: "iid" | "non_iid";
-  epsilon: string;
-  achieved_epsilon: number | string;
-  secure_aggregation: string;
-  accuracy: number;
-  f1: number | null;
-  macro_f1: number | null;
-  roc_auc: number | null;
-  per_class_f1: Record<string, number>;
-  model_file_kb: number;
-  wall_time_sec: number;
-}
-
-export interface FederatedLightGBMResponse {
-  success: boolean;
-  source_files: string[];
-  experiments: {
-    headline_epsilon: string;
-    runs: FederatedRunSummary[];
-    [key: string]: unknown;
-  } | null;
-  grouped_split?: { summary: Record<string, GroupedSplitSummary> } | null;
-  edge_efficiency: Record<string, unknown> | null;
-}
-
-/** WUSTL-EHMS-2020 scores when a whole attack burst is only in training or only in testing. */
-export interface GroupedSplitSummary {
-  attack_f1_mean: number;
-  attack_f1_min_fold: number;
-  attack_f1_max_fold: number;
-  spoofing_detection_mean: number;
-  data_alteration_detection_mean: number;
-}
-
 export type Partition = "iid" | "non_iid";
 
 export interface PrivacyPoint {
@@ -361,7 +221,6 @@ export interface EdgeMeasurement {
   method: string;
   model_size_kb: number;
   latency_ms: number;
-  attack_f1: number;
 }
 
 export interface DashboardDataset {
@@ -369,7 +228,6 @@ export interface DashboardDataset {
   display_name: string;
   num_features: number;
   total_records: number;
-  attack_records: number;
   train_records: number;
   test_records: number;
   detector: {
@@ -385,7 +243,11 @@ export interface DashboardDataset {
       false_negative: number;
       true_positive: number;
     };
-    model_file_kb: number;
+    /** The scores above are the average of this many training runs. */
+    runs: number;
+    /** F1 score of the worst and the best run. */
+    lowest: number;
+    highest: number;
   };
   per_attack: Array<{ name: string; test_records: number; detection_rate: number }>;
   attack_f1_by_method: { centralized: number; federated: number; federated_private: number };

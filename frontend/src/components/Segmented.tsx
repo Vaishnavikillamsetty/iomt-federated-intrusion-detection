@@ -1,3 +1,6 @@
+/**
+ * PURPOSE: A row of buttons where exactly one is chosen, for example the dataset.
+ */
 interface SegmentedProps<T extends string> {
   label: string;
   options: ReadonlyArray<{ value: T; label: React.ReactNode }>;
@@ -6,7 +9,6 @@ interface SegmentedProps<T extends string> {
   disabled?: boolean;
 }
 
-/** A row of buttons where exactly one is chosen. */
 export function Segmented<T extends string>({ label, options, value, onChange, disabled }: SegmentedProps<T>) {
   return (
     <div className="segmented" role="group" aria-label={label}>

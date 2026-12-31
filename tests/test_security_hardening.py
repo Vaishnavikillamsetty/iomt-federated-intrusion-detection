@@ -5,7 +5,6 @@ HTTP body size limit (413), security response headers, CORS header narrowing,
 error code normalization, and IOMT_DISABLE_DOCS toggle.
 """
 
-import json
 import os
 from pathlib import Path
 import socket
@@ -103,10 +102,10 @@ def test_path_redaction_and_relative_artifacts():
     assert sanitized.count("<redacted_path>") >= 3
 
     rel = to_relative_artifact_path(
-        str(PROJECT_ROOT / "models" / "baseline" / "lightgbm_baseline.joblib"),
+        str(PROJECT_ROOT / "models" / "fedlgbm" / "wustl_ehms" / "preprocessor.joblib"),
         PROJECT_ROOT,
     )
-    assert rel == "models/baseline/lightgbm_baseline.joblib"
+    assert rel == "models/fedlgbm/wustl_ehms/preprocessor.joblib"
     ext = to_relative_artifact_path(r"D:\somewhere\secret\model.bin", PROJECT_ROOT)
     assert ext == "<external>/model.bin"
     print("[PASS] S01: Shared path redaction and relative artifact paths verified")

@@ -93,7 +93,7 @@ Code: [`federated_learning/fedlgbm.py`](federated_learning/fedlgbm.py) (start he
 
 | Dataset | Role | Records used | Attack classes | Split |
 |---|---|---|---|---|
-| WUSTL-EHMS-2020 | primary | 13,054 train / 3,264 test, 31 features (network + vitals) | Spoofing (MitM), Data Alteration (data injection) | stratified 80/20 |
+| WUSTL-EHMS-2020 | primary | 16,318 records in 5 test parts (about 13,054 train / 3,264 test each time), 31 features (network + vitals) | Spoofing (MitM), Data Alteration (data injection) | whole attack bursts kept apart |
 | ECU-IoHT | cross-domain | 91,749 train / 19,458 test, 14 features | Smurf, DoS (DDoS), ARP Spoofing (MitM), Nmap scan | 30-second time windows held out |
 | CICIoMT2024 (WiFi + MQTT) | cross-domain | 975,408 train / 1,614,182 test, 45 features | DDoS / DoS floods, ARP Spoofing (MitM), MQTT malformed data (injection), recon | official capture-disjoint train / test files |
 
@@ -104,22 +104,22 @@ data injection; the CICIoMT2024 Bluetooth subset is not in the repository (see `
 
 ## 4. Results at a glance
 
-Headline setting: 3 gateways, SecAgg+, ε = 10, IID. Full tables (ε = 1, 5, 10, no DP; IID and
-non-IID; per class; repeated seeds) are in [`results/FEDERATED_RESULTS.md`](results/FEDERATED_RESULTS.md).
+Main setting: 3 gateways, SecAgg+, ε = 10, IID. Every score is an average of several runs, because the
+privacy noise is random. All tables are in [`results/FEDERATED_RESULTS.md`](results/FEDERATED_RESULTS.md).
 
-| Dataset | Binary Attack F1 (ε = 10) | Binary Attack F1 (no DP) | Multiclass macro F1 (ε = 10) | Multiclass macro F1 (no DP) |
-|---|---:|---:|---:|---:|
-| WUSTL-EHMS-2020 | 59.9% | 84.5% | 66.3% | 89.7% |
-| ECU-IoHT | 99.9% | 97.1% | 99.3% | 100.0% |
-| CICIoMT2024 | 99.8% | 99.9% | 79.2% | 85.8% |
+| Dataset | Attack F1 (ε = 10) | Lowest to highest run | Attack F1 (no noise) | Macro F1 (ε = 10) | Macro F1 (no noise) |
+|---|---:|---:|---:|---:|---:|
+| WUSTL-EHMS-2020 | **62.1%** (15 runs) | 55.8% to 74.2% | 57.8% | 66.0% | 67.8% |
+| ECU-IoHT | **99.8%** (3 runs) | 99.7% to 99.9% | 97.0% | 99.3% | 100.0% |
+| CICIoMT2024 | **99.8%** (3 runs) | 99.8% to 99.8% | 99.9% | 78.5% | 85.8% |
 
-Edge benchmark (WUSTL, 1 CPU core): the federated LightGBM detector runs in **0.019 ms per
-record** with **1.5 MB** of RAM, against 1.03 ms / 9.4 MB for federated XGBoost and
-20–22 ms / 69–162 MB for RandomForest and ExtraTrees. Exceptions are listed in
-`ABSTRACT_ALIGNMENT.md`.
+The WUSTL test is the harder one: a whole attack burst is only in training or only in the test. With all
+data in one place, normal LightGBM gets 52.4% on the same test. Spoofing on WUSTL is a known limit: the
+main model finds 5.2% of it (see [`GAPS.md`](GAPS.md)).
 
-These WUSTL scores use a row-by-row split. With whole attack bursts kept apart, WUSTL Attack F1
-is 62.1% at ε = 10 and 57.8% without DP. Report both.
+Size and speed (WUSTL, 1 CPU core): our model needs **0.02 ms per record** and **1.5 MB** of RAM, against
+1.03 ms and 9.4 MB for federated XGBoost, and 20 to 22 ms and 69 to 162 MB for RandomForest and
+ExtraTrees. Exceptions are listed in `ABSTRACT_ALIGNMENT.md`.
 
 ---
 
@@ -132,10 +132,11 @@ pip install -r requirements.txt
 python tasks.py prepare-data      # cache the 3 datasets (CICIoMT2024 takes a few minutes)
 python tasks.py federated-quick   # one Flower + SecAgg+ + DP run (WUSTL, binary, eps=10)
 python tasks.py federated         # full grid, about 3 hours on 4 cores
-python federated_learning/grouped_evaluation.py   # WUSTL test with whole attack bursts kept apart
+python tasks.py wustl-test        # main WUSTL test: whole attack bursts kept apart
 python data_processing/make_raw_test_split.py     # rebuild the test-only replay files of all three datasets
 python tasks.py fed-benchmark     # edge efficiency benchmark (1 core)
-python federated_learning/report.py   # rebuild results/FEDERATED_RESULTS.md
+python tasks.py train-comparison  # comparison models: all data in one place, soft voting
+python tasks.py report            # rebuild results/FEDERATED_RESULTS.md
 ```
 
 Single run with options:
@@ -150,15 +151,15 @@ Hard edge limits (needs Docker): `docker build -t iomt-edge . && docker run --rm
 
 ## 6. Repository layout
 
-* `federated_learning/` — **current pipeline:** `fedlgbm.py` (overview), `bins.py`, `gateway_trainer.py`, `privacy_noise.py`, `server_trees.py`, `tree_model.py`, `settings.py`, `flower_app.py`, `fl_data.py`, `splits.py`, `scores.py`, `run_experiments.py`, `report.py`. Earlier experiments kept for reference: `strategy.py` (soft voting), `dp_histogram_gbdt.py`, `secagg.py`, `privacy_sweep.py`, `multi_dataset.py`, `server.py`, `client.py`.
-* `benchmarks/` — `federated_efficiency.py` (abstract's efficiency claim), plus the earlier `model_efficiency.py` and `edge_profile.py`.
+* `federated_learning/` — the method: `fedlgbm.py` (overview), `bins.py`, `gateway_trainer.py`, `privacy_noise.py`, `server_trees.py`, `tree_model.py`, `settings.py`, `flower_app.py`, `fl_data.py`, `splits.py`, `scores.py`. Experiments: `run_experiments.py`, `grouped_evaluation.py` (main WUSTL test), `report.py`. Comparison models: `multi_dataset.py`, `strategy.py`.
+* `benchmarks/federated_efficiency.py` — size and speed of our model and of other tree models.
+* `data_processing/` — cleans WUSTL and makes the test files for the replay page.
 * `data/loaders/` — loaders for WUSTL-EHMS-2020, ECU-IoHT and CICIoMT2024.
 * `models/fedlgbm/` — trained federated LightGBM models (`<dataset>/<task>/<partition>/eps<ε>_seed<seed>.txt`) and API preprocessors.
 * `results/metrics/fedlgbm/` — one JSON per run plus `summary.json`; `results/federated_efficiency.json`.
 * `backend/`, `frontend/` — FastAPI service and React SOC dashboard (sections below).
 * `docker/`, `compose.yaml`, `render.yaml` — run the website and backend together, on a computer or online. (The `Dockerfile` in the main folder is only for the edge speed test.)
-* `privacy/`, `local_model/`, `data_processing/` — earlier phases.
-* `docs/archive/` — earlier plans, reviews, audits and the previous README sections.
+* `docs/archive/` — earlier plans and reviews, and the results of earlier experiments (`old_results/`). The code of those experiments is in the Git history.
 
 ---
 
@@ -173,9 +174,9 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 | `POST` | `/auth/token` | Public | OAuth2 Password token endpoint (`application/x-www-form-urlencoded`, treating `username` as the user's email address) used by Swagger UI Authorize to auto-issue and attach `HS256` Bearer JWTs. |
 | `POST` | `/auth/login` | Public | Verifies JSON email and password against salted bcrypt digests (`AuthService`) and returns a signed `HS256` Bearer JWT (`expires_in` seconds) plus user profile. Returns `429` after 5 failed tries for one account from one address, for one minute. |
 | `GET` | `/auth/me` | `admin`, `analyst`, `viewer` | Validates the OAuth2 Bearer JWT and returns the authenticated user's `email`, `name`, and `role`. |
-| `GET` | `/models` | `admin`, `analyst`, `viewer` | Lists available authoritative Phase 3/4 models, normalized weights, `decision_threshold`, `max_batch_size` (`500`), 31 feature names, and relative `artifact_paths`. |
+| `GET` | `/models` | `admin`, `analyst`, `viewer` | Lists the loaded models, gateway weights, `decision_threshold`, `max_batch_size` (`500`), 31 feature names, and relative `artifact_paths`. |
 | `GET` | `/metrics/dashboard` | `admin`, `analyst`, `viewer` | The scores of all three datasets in one answer. The Overview and Privacy pages use it. |
-| `GET` | `/metrics/overview` | `admin`, `analyst`, `viewer` | Read-only consolidated metrics across `baseline_evaluation.json`, `federated_evaluation.json`, `comparative_experiments.json`, Stage 1b, and Option C summaries. |
+| `GET` | `/predict/samples` | `admin`, `analyst` | Real test records of each dataset, for the sample buttons of the Prediction Lab. |
 | `POST` | `/predict` | `admin`, `analyst` | Single-record binary prediction (`raw_wustl` or `raw_dataset`), returning label, `attack_probability`, latency, and per-client probabilities (for federated models). |
 | `POST` | `/predict/batch` | `admin`, `analyst` | Bounded batch prediction (`1–500` records per request). |
 | `GET` | `/replay/status` | `admin`, `analyst`, `viewer` | Returns replay lifecycle state (`stopped`, `running`, `stopping`, `completed`, `error`), operational counters, and post-hoc evaluation summary. |
@@ -200,11 +201,11 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 
 Built with React 18, TypeScript (`strict: true`) and Vite. Charts are small SVG/CSS components in `frontend/src/components/charts/`, so there is no chart library to install. Every page shows all three datasets, each with one fixed colour (`frontend/src/datasets.ts`).
 
-1. **Sign in (`LoginPage.tsx`, `AuthContext.tsx`, `RouterContext.tsx`, `AccessDeniedPage.tsx`):** Keeps the JWT token in `sessionStorage`, signs out when it expires (`401`), and shows `403 — Access Denied` for pages the role may not open. The demo buttons appear only in development.
-2. **Overview (`OverviewPage.tsx`, parts in `pages/overview/`):** One card per dataset, scores side by side, cost of privacy, attacks found by type, one dataset in detail, comparison with training in one place, and model size and speed. All numbers come from one call, `GET /metrics/dashboard`.
+1. **Sign in (`LoginPage.tsx`, `AuthContext.tsx`, `RouterContext.tsx`, `AccessDeniedPage.tsx`):** Keeps the JWT token in `sessionStorage`, signs out when it expires (`401`), and shows "Access denied" for pages the role may not open. The demo buttons appear only in development.
+2. **Overview (`OverviewPage.tsx`, parts in `pages/overview/`):** One card per dataset, how the system works, scores side by side, the attacks of the abstract, one dataset in detail, and model size and speed. All numbers come from one call, `GET /metrics/dashboard`.
 3. **Recorded Traffic Replay (`ReplayPage.tsx`, `hooks/useReplay.ts`):** Plays the test records of all three datasets in turn, or of one dataset. Each record goes to the model of its own dataset. Only an admin can start and stop it.
-4. **Prediction Lab (`PredictPage.tsx`, `admin` and `analyst`):** Checks one sample from each dataset at once, or your own record or list of records (up to 500).
-5. **Privacy (`PrivacyPage.tsx`):** The three protections, the scores at every privacy level, and the harder WUSTL test that keeps attack bursts together.
+4. **Prediction Lab (`PredictPage.tsx`, `admin` and `analyst`):** Checks one sample from each dataset at once, or your own record. The six most important values have their own fields, and all values or a list of records (up to 500) can be given as JSON.
+5. **Privacy (`PrivacyPage.tsx`):** The three protections, the scores at every privacy level, and the comparison with training in one place.
 6. **System Monitoring (`SystemPage.tsx`, `admin` only):** Processor and memory of the computer that runs the backend, and the loaded models of each dataset.
 
 ---
@@ -219,10 +220,10 @@ Built with React 18, TypeScript (`strict: true`) and Vite. Charts are small SVG/
 ### Required Data & Artifact Files (Already Included in Repository)
 To run the backend and dashboard without retraining:
 * `dataset/raw/WUSTL_EHMS_2020/wustl-ehms-2020_with_attacks_categories.csv`
-* `dataset/processed/train.csv`, `dataset/processed/test.csv`, `dataset/processed/feature_names.json`
+* `dataset/processed/`: `sample_records.json` and the test files of the replay (`*_raw_test.csv`)
 * `models/multi/<dataset>/{binary,multiclass}/` and `models/multi/<dataset>/preprocessor.joblib` (comparison models)
 * `models/fedlgbm/<dataset>/{binary,multiclass}/iid/{eps10_seed42.txt, epsinf_seed42.txt}` and `models/fedlgbm/<dataset>/preprocessor.joblib` (federated LightGBM models served by the API)
-* `results/metrics/{baseline_evaluation.json, federated_evaluation.json, comparative_experiments.json, stage1b_feasibility_results.json, privacy_utility_tradeoff.json}`
+* `results/metrics/datasets_overview.json`, `results/metrics/datasets/`, `results/metrics/fedlgbm/` and `results/federated_efficiency*.json` (scores shown on the website)
 
 ### Step 1: Python Virtual Environment & Dependencies
 **Windows (PowerShell):**
@@ -309,14 +310,8 @@ npm --prefix frontend run build
 npm --prefix frontend run preview
 ```
 
-### Optional ML/FL Regeneration Commands *(Not Needed for Demo)*
-Only run these if you intentionally want to regenerate processed splits or retrain/overwrite saved artifacts:
-```powershell
-.venv\Scripts\python.exe data_processing/preprocess.py
-.venv\Scripts\python.exe local_model/trainer.py
-.venv\Scripts\python.exe federated_learning/server.py      # earlier soft-voting experiment
-.venv\Scripts\python.exe tasks.py federated               # current Flower + SecAgg+ + DP pipeline
-```
+### Training again *(not needed for the demo)*
+The commands are in section 5. They replace the saved models and scores.
 
 ---
 
@@ -328,37 +323,19 @@ Run every Python test with one command:
 .venv\Scripts\python.exe tasks.py test
 ```
 
-Each file can also be run alone, and the frontend uses Vitest + TypeScript:
+One file alone, for example: `.venv\Scripts\python.exe -m pytest tests/test_model_service.py`
 
-### Python Suites (Windows PowerShell; substitute `.venv/bin/python` on Linux/macOS)
-```powershell
-# Phase 6 Step 1: Model loading, feature ordering, no-double-scaling & Phase 3/4 parity (10/10)
-.venv\Scripts\python.exe tests/test_model_service.py
+| File in `tests/` | What it checks |
+|---|---|
+| `test_fedlgbm.py` | Bins, trees, LightGBM file, privacy noise. Set `RUN_FLOWER_TESTS=1` to also run a short Flower + SecAgg+ training |
+| `test_dataset_loaders.py`, `test_three_datasets.py` | Reading the datasets, models and scores of all three |
+| `test_model_service.py` | Loading the models and predicting |
+| `test_backend_api.py`, `test_api_contracts.py` | The running backend, all addresses |
+| `test_replay_and_alerts.py` | The replay |
+| `test_auth_rbac.py`, `test_security_hardening.py`, `test_public_website.py` | Sign-in, roles, safety checks, the public website |
+| `test_review_fixes.py` | Mistakes that were found in reviews stay fixed |
 
-# Phase 6 Step 2: Live Uvicorn HTTP endpoints, CORS, validation, batch boundaries & 503 check (17 checks)
-.venv\Scripts\python.exe tests/test_backend_api.py
-
-# Phase 6 Step 3: Replay lifecycle, ground-truth isolation, bounded buffers & concurrency (12 check groups)
-.venv\Scripts\python.exe tests/test_replay_and_alerts.py
-
-# Authentication & RBAC: PyJWT HS256 enforcement, role permission matrix & production fail-closed checks (3 suites)
-.venv\Scripts\python.exe tests/test_auth_rbac.py
-
-# Task 4 Security Hardening: Path redaction, relative /models, 413 body limit, headers, docs toggle (4 suites)
-.venv\Scripts\python.exe tests/test_security_hardening.py
-
-# Federated LightGBM core: binning, LightGBM export parity, DP calibration, per-record sensitivity
-# (set RUN_FLOWER_TESTS=1 to also run a short Flower + SecAgg+ simulation)
-.venv\Scripts\python.exe -m pytest tests/test_fedlgbm.py
-
-# Phase 4 Federated Unit Tests: Partition isolation, booster serialization fidelity & soft-voting math (7 tests)
-.venv\Scripts\python.exe tests/test_federated.py
-
-# Phase 5 DP Unit & Artifact Tests: Clipping, Analytical Gaussian solver, CRN, Option C schema/guards (15 tests)
-.venv\Scripts\python.exe tests/test_privacy.py
-```
-
-### Frontend Typecheck, Tests & Production Build (`17` Vitest tests)
+### Frontend Typecheck, Tests & Production Build (Vitest)
 ```powershell
 Set-Location frontend
 npx tsc --noEmit
@@ -370,10 +347,9 @@ npm run build
 
 ## 12. Limitations
 
-See [`GAPS.md`](GAPS.md). In short: single-machine Flower simulation; DP lowers accuracy on the
-small WUSTL-EHMS-2020 dataset (especially Spoofing / MitM); the hard 1-core / 512 MB Docker
-limit was not run on this host; WUSTL has no DDoS class and the CICIoMT2024 Bluetooth subset
-is absent.
+See [`GAPS.md`](GAPS.md). In short: Flower simulates the gateways on one computer; spoofing in
+WUSTL-EHMS-2020 is hardly found (5.2%); the hard 1-core / 512 MB Docker limit was not run on this
+host; WUSTL has no DDoS class and the CICIoMT2024 Bluetooth subset is absent.
 
 ---
 

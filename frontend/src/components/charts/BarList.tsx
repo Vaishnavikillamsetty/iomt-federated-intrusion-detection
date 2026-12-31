@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: Horizontal bars with the label on the left and the number on the right.
+ * WHY:     The charts are plain HTML and SVG, so the website needs no chart library.
+ */
 export interface BarItem {
   label: string;
   value: number;
@@ -12,13 +16,14 @@ interface BarListProps {
   items: BarItem[];
   /** The value of a full bar. The largest value is used if it is not given. */
   max?: number;
+  /** Two bars next to each other, for a list that fills the whole width. */
+  wide?: boolean;
 }
 
-/** Horizontal bars with the label on the left and the number on the right. */
-export function BarList({ label, items, max }: BarListProps) {
+export function BarList({ label, items, max, wide = false }: BarListProps) {
   const full = max ?? Math.max(...items.map((item) => item.value), Number.EPSILON);
   return (
-    <ul className="bar-list" aria-label={label}>
+    <ul className={wide ? "bar-list wide" : "bar-list"} aria-label={label}>
       {items.map((item, index) => (
         <li key={item.label} title={item.detail ? `${item.label}: ${item.text}, ${item.detail}` : undefined}>
           <span className="bar-label">

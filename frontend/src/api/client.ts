@@ -1,3 +1,8 @@
+/**
+ * PURPOSE: The only file that talks to the backend.
+ * HOW:     apiClient (at the end) has one function for each address, such as GET /metrics/dashboard.
+ *          All of them use requestJson, which adds the sign-in token and turns errors into ApiError.
+ */
 import type {
   AuthMeResponse,
   AuthModeResponse,
@@ -8,12 +13,10 @@ import type {
   InputMode,
   LoginRequest,
   LoginResponse,
-  MultiDatasetMetricsResponse,
-  FederatedLightGBMResponse,
-  ReplayAlertsResponse,
   ReplayEventsResponse,
   ReplayStartRequest,
   ReplayStatusResponse,
+  SamplesResponse,
   SinglePredictionRequest,
   SinglePredictionResponse,
   SourceDataset,
@@ -24,6 +27,7 @@ export const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
 export const MAX_PREDICT_BATCH_SIZE = 500;
 export const MAX_REPLAY_BATCH_SIZE = 100;
 
+/** How the backend must read the records of each replay source. */
 export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
   wustl_raw_test: "raw_wustl",
   wustl_raw: "raw_wustl",
@@ -32,6 +36,7 @@ export const SOURCE_INPUT_MODE_MAP: Record<SourceDataset, InputMode> = {
   all_datasets_test: "raw_dataset",
 };
 
+/** The address of the backend. A missing or broken setting gives the address on your own computer. */
 export function resolveSafeApiBaseUrl(configured?: string | null): string {
   // In Docker the website and the backend have the same address (docker/website_server.py).
   if (configured === "same-origin") {
@@ -60,6 +65,7 @@ function clampQueryLimit(limit: number, maxLimit: number): number {
   return Math.max(1, Math.min(maxLimit, Math.trunc(limit)));
 }
 
+/** An error answer of the backend, with its HTTP status (401 = not signed in, 403 = not allowed). */
 export class ApiError extends Error {
   readonly status: number;
   readonly errorCode: string;
@@ -74,6 +80,7 @@ export class ApiError extends Error {
   }
 }
 
+/** FastAPI sends an error as a text or as a list of wrong fields. Both become one readable text. */
 function formatErrorDetail(detail: unknown): string {
   if (typeof detail === "string") {
     return detail;
@@ -97,6 +104,7 @@ function formatErrorDetail(detail: unknown): string {
   return "Request failed.";
 }
 
+// AuthContext fills these two in. This file must not import AuthContext, because AuthContext imports this file.
 let authTokenAccessor: (() => string | null) | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
@@ -108,6 +116,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+/** PURPOSE: Sends one request. OUTPUT: the answer as an object. Every problem becomes an ApiError. */
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
@@ -174,8 +183,8 @@ async function requestJson<T>(
 }
 
 /**
- * Usability-only client validation before sending replay config.
- * Backend Pydantic validation remains authoritative.
+ * PURPOSE: Checks the replay settings before they are sent. OUTPUT: an error text, or null if all is fine.
+ * WHY:     The person sees a mistake at once. The backend checks everything again.
  */
 export function validateReplayStartInput(req: ReplayStartRequest): string | null {
   if (SOURCE_INPUT_MODE_MAP[req.source_dataset] !== req.input_mode) {
@@ -196,8 +205,8 @@ export function validateReplayStartInput(req: ReplayStartRequest): string | null
 }
 
 /**
- * Usability-only JSON feature parser rejecting non-finite numbers and oversized batches.
- * The check in the backend remains authoritative.
+ * PURPOSE: Reads the record that somebody typed. OUTPUT: the data, or an error text.
+ * WHY:     Finds broken JSON, empty records, NaN or Infinity, and lists that are too long.
  */
 export function parseFeaturePayload(
   rawJson: string,
@@ -274,11 +283,8 @@ export const apiClient = {
   getDashboard: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<DashboardResponse>("/metrics/dashboard", { method: "GET", signal }, baseUrl),
 
-  getMetricsDatasets: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<MultiDatasetMetricsResponse>("/metrics/datasets", { method: "GET", signal }, baseUrl),
-
-  getMetricsFederated: (signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<FederatedLightGBMResponse>("/metrics/federated", { method: "GET", signal }, baseUrl),
+  getSamples: (signal?: AbortSignal, baseUrl?: string) =>
+    requestJson<SamplesResponse>("/predict/samples", { method: "GET", signal }, baseUrl),
 
   getSystemMonitoring: (signal?: AbortSignal, baseUrl?: string) =>
     requestJson<SystemMonitoringResponse>("/monitoring/system", { method: "GET", signal }, baseUrl),
@@ -313,13 +319,6 @@ export const apiClient = {
   getReplayEvents: (limit = 50, signal?: AbortSignal, baseUrl?: string) =>
     requestJson<ReplayEventsResponse>(
       `/replay/events?limit=${clampQueryLimit(limit, 500)}`,
-      { method: "GET", signal },
-      baseUrl
-    ),
-
-  getReplayAlerts: (limit = 50, signal?: AbortSignal, baseUrl?: string) =>
-    requestJson<ReplayAlertsResponse>(
-      `/replay/alerts?limit=${clampQueryLimit(limit, 200)}`,
       { method: "GET", signal },
       baseUrl
     ),

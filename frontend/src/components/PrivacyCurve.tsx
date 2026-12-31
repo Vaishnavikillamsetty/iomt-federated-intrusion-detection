@@ -1,3 +1,7 @@
+/**
+ * PURPOSE: Shows how the score changes when the privacy noise gets weaker, for all three datasets.
+ * HOW:     The buttons choose the question (attack or not, or which type) and how records are divided.
+ */
 import { useState } from "react";
 
 import type { DashboardDataset, Partition } from "../api/types";
@@ -7,7 +11,6 @@ import { MultiLineChart } from "./charts/MultiLineChart";
 import { Panel } from "./Panel";
 import { Segmented } from "./Segmented";
 
-/** How the score changes when the privacy noise gets weaker, for all three datasets. */
 export function PrivacyCurve({ datasets }: { datasets: DashboardDataset[] }) {
   const [score, setScore] = useState<"attack_f1" | "macro_f1">("attack_f1");
   const [partition, setPartition] = useState<Partition>("iid");
@@ -15,7 +18,7 @@ export function PrivacyCurve({ datasets }: { datasets: DashboardDataset[] }) {
   return (
     <Panel
       title="What privacy costs"
-      description="A smaller ε (epsilon) means more noise and stronger privacy. The main models use ε = 10."
+      description="A smaller ε (epsilon) means more noise and stronger privacy. The main model uses ε = 10."
     >
       <div className="btn-row">
         <Segmented

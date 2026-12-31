@@ -3,7 +3,7 @@
 
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
-.PHONY: prepare-data federated federated-quick fed-benchmark benchmark train-all privacy-sweep edge-profile test serve
+.PHONY: prepare-data federated federated-quick fed-benchmark wustl-test train-comparison report test serve
 
 prepare-data:
 	$(PYTHON) -u federated_learning/fl_data.py
@@ -17,17 +17,14 @@ federated-quick:
 fed-benchmark:
 	$(PYTHON) -u benchmarks/federated_efficiency.py
 
-benchmark:
-	$(PYTHON) -u benchmarks/model_efficiency.py
+wustl-test:
+	$(PYTHON) -u federated_learning/grouped_evaluation.py
 
-train-all:
+train-comparison:
 	$(PYTHON) -u federated_learning/multi_dataset.py
 
-privacy-sweep:
-	$(PYTHON) -u federated_learning/privacy_sweep.py
-
-edge-profile:
-	$(PYTHON) -u benchmarks/edge_profile.py
+report:
+	$(PYTHON) -u federated_learning/report.py
 
 test:
 	$(PYTHON) -m pytest tests -v

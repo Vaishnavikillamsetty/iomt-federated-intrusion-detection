@@ -1,3 +1,9 @@
+/**
+ * PURPOSE: Remembers who is signed in, and gives every page login() and logout().
+ * HOW:     The backend answers a login with a token (JWT). It is kept in sessionStorage, so it is gone
+ *          when the browser tab is closed. After a page reload, GET /auth/me checks the token again.
+ * VIVA:    A context is a React way to share data with all pages without passing it through each one.
+ */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   apiClient,
@@ -32,7 +38,7 @@ function writeStoredToken(token: string | null): void {
       window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
     }
   } catch {
-    // Ignore storage quota or sandbox restrictions; in-memory state still works.
+    // Some browsers block the storage. The sign-in then lasts until the page is reloaded.
   }
 }
 
@@ -78,12 +84,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [navigate]
   );
 
-  // Register synchronous token accessor & global 401 handler once cleanly.
+  // Tells api/client.ts where the token is, and what to do when the backend answers 401 (not signed in).
   useEffect(() => {
     setAuthTokenAccessor(() => tokenRef.current);
     setUnauthorizedHandler(() => {
       if (tokenRef.current !== null) {
-        clearSession("Session expired or invalid token. Please sign in again.", true);
+        clearSession("Your session has ended. Please sign in again.", true);
       } else {
         navigate("/login", { replace: true });
       }
@@ -94,7 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [clearSession, navigate]);
 
-  // Restore session from sessionStorage once on mount using GET /auth/me.
+  // After a page reload: check the saved token with the backend before any page is shown.
   useEffect(() => {
     const stored = readStoredToken();
     if (!stored) {
@@ -111,7 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .then((res) => {
         if (controller.signal.aborted) return;
         if (!res?.user || !isValidUserRole(res.user.role)) {
-          clearSession("Invalid user role claim.", true);
+          clearSession("This account has no valid role.", true);
           return;
         }
         setToken(stored);
@@ -120,10 +126,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 401) {
-          clearSession("Your previous session expired. Please sign in again.", true);
+          clearSession("Your session has ended. Please sign in again.", true);
         } else {
-          // Backend unreachable on refresh; clear stale unverified state safely without looping.
-          clearSession("Unable to verify session with backend.", true);
+          // Without an answer the token cannot be trusted, so the person signs in again.
+          clearSession("The backend did not answer. Please sign in again.", true);
         }
       })
       .finally(() => {

@@ -1,3 +1,10 @@
+/**
+ * PURPOSE: Decides which page is shown.
+ * HOW:     1. Not signed in: the login page.  2. Signed in, but the role may not open the page:
+ *          "Access denied".  3. Otherwise the page of the address, inside the Layout.
+ * VIVA:    Hiding a page is only for comfort. The real protection is in the backend, which checks the
+ *          role again for every request (backend/security.py).
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient, ApiError } from "./api/client";
 import type { HealthResponse, UserRole } from "./api/types";
@@ -18,6 +25,7 @@ export interface AppProps {
 
 const HEALTH_CHECK_MS = 10_000;
 
+/** Which roles may open which page. */
 const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
   "/overview": ["admin", "analyst", "viewer"],
   "/replay": ["admin", "analyst", "viewer"],
@@ -25,6 +33,8 @@ const ROUTE_ALLOWED_ROLES: Record<string, readonly UserRole[]> = {
   "/privacy": ["admin", "analyst", "viewer"],
   "/system": ["admin"],
 };
+
+const KNOWN_PATHS = [...Object.keys(ROUTE_ALLOWED_ROLES), "/access-denied"];
 
 function AppContent() {
   const { pathname, navigate } = useRouter();
@@ -76,6 +86,7 @@ function AppContent() {
 
   const validRole = isValidUserRole(role) ? role : null;
 
+  // Sends people to the right address: to /login when signed out, to /overview after signing in.
   useEffect(() => {
     if (isInitializing) return;
 
@@ -99,8 +110,7 @@ function AppContent() {
       return;
     }
 
-    const knownRoutes = ["/overview", "/replay", "/predict", "/privacy", "/system", "/access-denied"];
-    if (!knownRoutes.includes(pathname)) {
+    if (!KNOWN_PATHS.includes(pathname)) {
       navigate("/overview", { replace: true });
     }
   }, [isInitializing, isAuthenticated, validRole, pathname, navigate, logout]);
@@ -115,7 +125,7 @@ function AppContent() {
       >
         <div className="card" style={{ maxWidth: 380, textAlign: "center" }}>
           <h1 className="page-title">IoMT Monitor</h1>
-          <p className="muted-text">Verifying authenticated session...</p>
+          <p className="muted-text">Checking your sign-in...</p>
         </div>
       </div>
     );
@@ -132,33 +142,16 @@ function AppContent() {
     );
   }
 
-  const effectivePath =
-    pathname === "/" || pathname === "/login"
-      ? "/overview"
-      : ["/overview", "/replay", "/predict", "/privacy", "/system", "/access-denied"].includes(pathname)
-      ? pathname
-      : "/overview";
+  const effectivePath = KNOWN_PATHS.includes(pathname) ? pathname : "/overview";
 
   const renderProtectedPage = () => {
     if (effectivePath === "/access-denied") {
-      return (
-        <AccessDeniedPage
-          attemptedPath="/access-denied"
-          requiredRolesLabel="Authorized Role"
-        />
-      );
+      return <AccessDeniedPage />;
     }
 
     const allowedRoles = ROUTE_ALLOWED_ROLES[effectivePath];
     if (allowedRoles && !allowedRoles.includes(validRole)) {
-      const requiredLabel =
-        effectivePath === "/system" ? "Administrator (admin)" : "Admin or SOC Analyst";
-      return (
-        <AccessDeniedPage
-          attemptedPath={effectivePath}
-          requiredRolesLabel={requiredLabel}
-        />
-      );
+      return <AccessDeniedPage allowedRoles={allowedRoles} />;
     }
 
     switch (effectivePath) {
@@ -180,7 +173,7 @@ function AppContent() {
     effectivePath === "/access-denied" ||
     (ROUTE_ALLOWED_ROLES[effectivePath] &&
       !ROUTE_ALLOWED_ROLES[effectivePath].includes(validRole))
-      ? "403 — Access Denied"
+      ? "Access denied"
       : undefined;
 
   return (

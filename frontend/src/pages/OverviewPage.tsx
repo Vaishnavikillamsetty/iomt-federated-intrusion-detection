@@ -1,11 +1,15 @@
+/**
+ * PURPOSE: The first page after signing in: how good is the system on all three datasets?
+ * HOW:     All numbers come from one request, GET /metrics/dashboard. The page has five parts:
+ *          1. a card per dataset  2. how the system works, next to the scores
+ *          3. the attacks of the abstract  4. one dataset in detail  5. size and speed
+ */
 import { FlaskConical, Radio } from "lucide-react";
 
-import type { DashboardDataset } from "../api/types";
 import { ColumnChart } from "../components/charts/ColumnChart";
 import { LoadState } from "../components/LoadState";
 import { PageIntro } from "../components/PageIntro";
 import { Panel } from "../components/Panel";
-import { PrivacyCurve } from "../components/PrivacyCurve";
 import { useAuth } from "../context/AuthContext";
 import { useRouter } from "../context/RouterContext";
 import { datasetInfo } from "../datasets";
@@ -30,7 +34,6 @@ export function OverviewPage() {
   if (!data) return <LoadState error={error} onRetry={reload} />;
 
   const { datasets } = data;
-  const names = datasets.map((dataset) => datasetInfo(dataset.dataset_id).name);
 
   return (
     <>
@@ -51,8 +54,8 @@ export function OverviewPage() {
           </>
         }
       >
-        The datasets have different features, so the same federated method trains one model for each. All scores
-        come from test records the models never saw, with privacy noise at ε = {data.headline_epsilon}.
+        The datasets have different features, so each one has its own model. Every score is an average of several
+        training runs, tested on records the model never saw, with privacy noise at ε = {data.headline_epsilon}.
       </PageIntro>
 
       <div className="three-columns">
@@ -61,23 +64,22 @@ export function OverviewPage() {
         ))}
       </div>
 
-      <Panel
-        title="How the system works"
-        note="For this project, Flower simulates the three gateways on one computer."
-      >
-        <ol className="pipeline">
-          {STEPS.map(([title, text]) => (
-            <li key={title}>
-              <strong>{title}</strong>
-              <span>{text}</span>
-            </li>
-          ))}
-        </ol>
-      </Panel>
-
       <div className="two-columns">
         <Panel
-          title="Scores side by side"
+          title="How the system works"
+          note="For this project, Flower simulates the three gateways on one computer."
+        >
+          <ol className="pipeline">
+            {STEPS.map(([title, text]) => (
+              <li key={title}>
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </li>
+            ))}
+          </ol>
+        </Panel>
+        <Panel
+          title="Scores side by side, in %"
           description="Precision: how many alarms are real. Recall: how many attacks are found. F1 combines both."
         >
           <ColumnChart
@@ -90,34 +92,13 @@ export function OverviewPage() {
             }))}
           />
         </Panel>
-        <PrivacyCurve datasets={datasets} />
       </div>
 
       <AttackCoverage attacks={data.attack_vectors} />
 
       <DatasetDetail datasets={datasets} />
 
-      <Panel
-        title="Does learning without sharing data cost accuracy?"
-        description="Attack F1 score when all records are in one place, when the gateways learn together, and when privacy noise is added."
-      >
-        <ColumnChart label="Attack F1 score by training method" categories={names} series={methodSeries(datasets)} />
-      </Panel>
-
       <EdgeComparison datasets={datasets} />
     </>
   );
-}
-
-function methodSeries(datasets: DashboardDataset[]) {
-  const f1 = datasets.map((dataset) => dataset.attack_f1_by_method);
-  return [
-    { name: "All data in one place", color: "var(--data-neutral)", values: f1.map((row) => row.centralized) },
-    { name: "Federated", color: "var(--data-ours-dim)", values: f1.map((row) => row.federated) },
-    {
-      name: "Federated with privacy noise (main model)",
-      color: "var(--data-ours)",
-      values: f1.map((row) => row.federated_private),
-    },
-  ];
 }

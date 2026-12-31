@@ -1,3 +1,8 @@
+/**
+ * PURPOSE: The sign-in page. On the left what the project does, on the right the form.
+ * HOW:     The demo buttons only appear when the backend allows demo accounts and the website runs on
+ *          your own computer. Their passwords come from .env.development.local, never from the code.
+ */
 import { useEffect, useState } from "react";
 import { Activity, Eye, EyeOff, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import { apiClient, ApiError } from "../api/client";
@@ -136,21 +141,17 @@ export function LoginPage({
 
   return (
     <div className="login-shell">
-      <section className="login-left" aria-label="Platform Overview">
-        <div>
+      <section className="login-left" aria-label="About the project">
+        <div className="login-about">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <ShieldCheck size={22} className="brand-accent" aria-hidden="true" />
-            <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>
-              IoMT Monitor
-            </span>
+            <strong style={{ fontSize: 16 }}>IoMT Monitor</strong>
           </div>
 
-          <h1 className="login-heading">
-            Finds attacks on medical devices without collecting patient data
-          </h1>
-          <p className="muted-text" style={{ fontSize: 13.5, maxWidth: 520, lineHeight: 1.6 }}>
-            Three simulated gateways learn together with the Flower framework, one LightGBM model for each dataset. Their records never
-            leave the gateway. Secure aggregation and random noise protect what is sent.
+          <h1 className="login-heading">Finds attacks on medical devices without collecting patient data</h1>
+          <p className="login-intro">
+            Three simulated gateways train together with Flower and LightGBM. Their records never leave the gateway.
+            Secure aggregation and random noise protect what is sent.
           </p>
 
           <ul className="login-datasets" aria-label="Datasets used">
@@ -162,48 +163,31 @@ export function LoginPage({
             ))}
           </ul>
 
-          <div
-            className="card"
-            style={{ marginTop: 24, background: "var(--color-surface)", maxWidth: 520 }}
-          >
-            <div className="card-header-row">
-              <span className="kpi-label">Backend</span>
-              {healthError ? (
-                <div className="btn-row">
-                  <span className="badge badge-attack" title={healthError}>
-                    Not connected
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ minHeight: 26, padding: "2px 8px", fontSize: 11 }}
-                    disabled={healthChecking}
-                    onClick={onRetryHealth}
-                  >
-                    <RefreshCw size={12} aria-hidden="true" />
-                    {healthChecking ? "Retrying..." : "Retry"}
-                  </button>
-                </div>
-              ) : health?.models_loaded ? (
-                <span className="badge badge-normal">
-                  <Activity size={12} aria-hidden="true" />
-                  Connected
-                </span>
-              ) : (
-                <span className="badge badge-warn">Checking...</span>
-              )}
-            </div>
-            {healthError && (
-              <p className="muted-text" style={{ color: "var(--color-attack-fg)" }}>
-                {healthError}
-              </p>
+          <div className="login-status">
+            <span className="muted-text">Backend</span>
+            {healthError ? (
+              <>
+                <span className="badge badge-attack">Not connected</span>
+                <button type="button" className="btn btn-secondary" disabled={healthChecking} onClick={onRetryHealth}>
+                  <RefreshCw size={12} aria-hidden="true" />
+                  {healthChecking ? "Retrying..." : "Retry"}
+                </button>
+                <span className="muted-text">{healthError}</span>
+              </>
+            ) : health?.models_loaded ? (
+              <span className="badge badge-normal">
+                <Activity size={12} aria-hidden="true" />
+                Connected
+              </span>
+            ) : (
+              <span className="badge badge-warn">Checking...</span>
             )}
           </div>
-        </div>
 
-        <p className="muted-text" style={{ maxWidth: 520 }}>
-          Student research project. The replay plays recorded test data, not live hospital traffic.
-        </p>
+          <p className="muted-text">
+            Student research project. The replay plays recorded test data, not live hospital traffic.
+          </p>
+        </div>
       </section>
 
       <main className="login-right">

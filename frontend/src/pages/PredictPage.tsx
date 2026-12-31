@@ -1,3 +1,9 @@
+/**
+ * PURPOSE: Sends records to the models and shows the answer.
+ * HOW:     1. CheckAllDatasets sends one real test record of each dataset to its main model.
+ *          2. CheckOwnRecord lets you change the six most important values, or all of them as JSON.
+ * VIVA:    The website does not calculate anything. The backend cleans the record and runs the model.
+ */
 import { useEffect, useState } from "react";
 import { CircleCheck, Send, ShieldAlert } from "lucide-react";
 
@@ -5,8 +11,9 @@ import { apiClient, ApiError, parseFeaturePayload } from "../api/client";
 import type {
   BatchPredictionResponse,
   DatasetId,
+  FeatureObject,
   InputMode,
-  MultiDatasetMetricsResponse,
+  SamplesResponse,
   SinglePredictionResponse,
   TaskType,
 } from "../api/types";
@@ -20,115 +27,7 @@ import { attackName, DATASETS, datasetInfo } from "../datasets";
 import { count, percent } from "../format";
 import { MODEL_KINDS, modelIdFor, type ModelKind } from "../models";
 
-type FeatureObject = Record<string, string | number>;
-
-// WUSTL sample records. tests/test_review_fixes.py reads them from this file and checks the answers.
-// The samples of the other two datasets come from the backend (/metrics/datasets).
-const SAMPLE_RAW_NORMAL: FeatureObject = {
-  Flgs: "e",
-  Sport: "58059",
-  SrcBytes: 496,
-  DstBytes: 186,
-  SrcLoad: 276914.0,
-  DstLoad: 92305.0,
-  SIntPkt: 3.582333,
-  DIntPkt: 1.9015,
-  SIntPktAct: 0.0,
-  SrcJitter: 2.946239,
-  DstJitter: 1.6235,
-  sMaxPktSz: 310,
-  dMaxPktSz: 66,
-  sMinPktSz: 60,
-  Dur: 0.010747,
-  TotPkts: 7,
-  TotBytes: 682,
-  Load: 369219.0,
-  Loss: 0,
-  pLoss: 0.0,
-  pSrcLoss: 0.0,
-  pDstLoss: 0.0,
-  Rate: 558.295,
-  Temp: 28.9,
-  SpO2: 0,
-  Pulse_Rate: 0,
-  SYS: 0,
-  DIA: 0,
-  Heart_rate: 0,
-  Resp_Rate: 0,
-  ST: 0.0,
-};
-
-// A Data Alteration record from the unseen test rows that every WUSTL model detects.
-const SAMPLE_RAW_ATTACK: FeatureObject = {
-  Flgs: "M",
-  Sport: "64273",
-  SrcBytes: 310,
-  DstBytes: 126,
-  SrcLoad: 0,
-  DstLoad: 717.769,
-  SIntPkt: 3039.511,
-  DIntPkt: 1519.72,
-  SIntPktAct: 0,
-  SrcJitter: 0,
-  DstJitter: 817.544,
-  sMaxPktSz: 310,
-  dMaxPktSz: 66,
-  sMinPktSz: 310,
-  Dur: 0.702176,
-  TotPkts: 3,
-  TotBytes: 436,
-  Load: 717.769,
-  Loss: 0,
-  pLoss: 0,
-  pSrcLoss: 0,
-  pDstLoss: 0,
-  Rate: 2.848,
-  Temp: 27.1,
-  SpO2: 97,
-  Pulse_Rate: 99,
-  SYS: 144,
-  DIA: 78,
-  Heart_rate: 107,
-  Resp_Rate: 19,
-  ST: 0.24,
-};
-
-// A Spoofing record from the unseen test rows. The model without noise detects it, the privacy model
-// misses it. It shows the cost of the privacy noise.
-const SAMPLE_RAW_MISSED_ATTACK: FeatureObject = {
-  Flgs: "eR",
-  Sport: "54393",
-  SrcBytes: 496,
-  DstBytes: 186,
-  SrcLoad: 252546,
-  DstLoad: 84182,
-  SIntPkt: 3.928,
-  DIntPkt: 2.4865,
-  SIntPktAct: 0,
-  SrcJitter: 2.893152,
-  DstJitter: 2.4345,
-  sMaxPktSz: 310,
-  dMaxPktSz: 66,
-  sMinPktSz: 60,
-  Dur: 0.011784,
-  TotPkts: 7,
-  TotBytes: 682,
-  Load: 336728,
-  Loss: 0,
-  pLoss: 0,
-  pSrcLoss: 0,
-  pDstLoss: 0,
-  Rate: 509.165,
-  Temp: 27.9,
-  SpO2: 98,
-  Pulse_Rate: 73,
-  SYS: 148,
-  DIA: 84,
-  Heart_rate: 73,
-  Resp_Rate: 19,
-  ST: 0.3,
-};
-
+type Samples = SamplesResponse["samples"];
 type SampleKind = "normal" | "attack" | "missed";
 
 const SAMPLE_TRUTH: Record<SampleKind, string> = {
@@ -143,16 +42,14 @@ function rawInputMode(dataset: DatasetId): InputMode {
   return dataset === "wustl_ehms" ? "raw_wustl" : "raw_dataset";
 }
 
-function sampleRecord(
-  dataset: DatasetId,
-  kind: SampleKind,
-  meta: MultiDatasetMetricsResponse | null
-): FeatureObject | undefined {
-  if (dataset !== "wustl_ehms") {
-    return kind === "missed" ? undefined : meta?.reports[dataset]?.sample_records?.[kind];
+/** Reads the text of the form as one record. Gives null for a list or for text that is not valid JSON. */
+function parseRecord(text: string): FeatureObject | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as FeatureObject) : null;
+  } catch {
+    return null;
   }
-  if (kind === "missed") return SAMPLE_RAW_MISSED_ATTACK;
-  return kind === "attack" ? SAMPLE_RAW_ATTACK : SAMPLE_RAW_NORMAL;
 }
 
 function errorText(err: unknown): string {
@@ -160,15 +57,15 @@ function errorText(err: unknown): string {
 }
 
 export function PredictPage() {
-  const [meta, setMeta] = useState<MultiDatasetMetricsResponse | null>(null);
+  const [samples, setSamples] = useState<Samples | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     apiClient
-      .getMetricsDatasets(controller.signal)
-      .then(setMeta)
+      .getSamples(controller.signal)
+      .then((response) => setSamples(response.samples))
       .catch(() => {
-        // Only the sample records of two datasets are missing then. The page says so when one is needed.
+        // Own records can still be checked. The page says so when a sample is needed.
       });
     return () => controller.abort();
   }, []);
@@ -179,14 +76,14 @@ export function PredictPage() {
         The three datasets record different features, so each one has its own model. Pick a dataset, give the model a
         record, and it answers Normal or Attack.
       </PageIntro>
-      <CheckAllDatasets meta={meta} />
-      <CheckOwnRecord meta={meta} />
+      <CheckAllDatasets samples={samples} />
+      <CheckOwnRecord samples={samples} />
     </>
   );
 }
 
 /** Sends one test record of each dataset to the main model of that dataset. */
-function CheckAllDatasets({ meta }: { meta: MultiDatasetMetricsResponse | null }) {
+function CheckAllDatasets({ samples }: { samples: Samples | null }) {
   const [answers, setAnswers] = useState<Partial<Record<DatasetId, SinglePredictionResponse>>>({});
   const [truth, setTruth] = useState<"normal" | "attack" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +95,7 @@ function CheckAllDatasets({ meta }: { meta: MultiDatasetMetricsResponse | null }
     try {
       const results = await Promise.all(
         DATASETS.map(({ id }) => {
-          const features = sampleRecord(id, kind, meta);
+          const features = samples?.[id][kind];
           if (!features) throw new ApiError(0, "no_sample", "The sample records are not loaded yet. Try again.");
           return apiClient.predictSingle({
             model_id: modelIdFor(id, "binary", "fedlgbm_secagg_dp"),
@@ -259,7 +156,7 @@ function CheckAllDatasets({ meta }: { meta: MultiDatasetMetricsResponse | null }
 }
 
 /** The form for one record, or a list of records, of one dataset. */
-function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) {
+function CheckOwnRecord({ samples }: { samples: Samples | null }) {
   const [dataset, setDataset] = useState<DatasetId>("wustl_ehms");
   const [task, setTask] = useState<TaskType>("binary");
   const [variant, setVariant] = useState<ModelKind>("fedlgbm_secagg_dp");
@@ -278,6 +175,22 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
     setBatch(null);
   };
 
+  // The form starts with an attack record, so the first check needs only one click.
+  useEffect(() => {
+    if (!samples || text) return; // never replace a record that somebody already typed
+    setText(JSON.stringify(samples[dataset].attack, null, 2));
+    setSample("attack");
+  }, [samples, dataset]);
+
+  // The text is the only copy of the record. The six fields read from it and write to it.
+  const record = parseRecord(text);
+  const changeValue = (name: string, value: string) => {
+    // A number must stay a number. The sample shows which features are numbers.
+    const isNumber = typeof samples?.[dataset].attack[name] === "number";
+    setText(JSON.stringify({ ...record, [name]: isNumber && value !== "" ? Number(value) : value }, null, 2));
+    setSample(null);
+  };
+
   const changeDataset = (next: DatasetId) => {
     setDataset(next);
     setText("");
@@ -287,12 +200,12 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
 
   const loadSample = (kind: SampleKind) => {
     clearAnswer();
-    const record = sampleRecord(dataset, kind, meta);
-    if (!record) {
+    const sampleRecord = samples?.[dataset][kind];
+    if (!sampleRecord) {
       setError("The sample records are not loaded yet. Try again.");
       return;
     }
-    setText(JSON.stringify(record, null, 2));
+    setText(JSON.stringify(sampleRecord, null, 2));
     setSample(kind);
   };
 
@@ -322,7 +235,7 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
   };
 
   return (
-    <Panel title="Your own record" description="Load a sample, change some values, and see how the answer changes.">
+    <Panel title="Your own record" description="Change some values of a real test record, and see how the answer changes.">
       <div className="btn-row">
         <Segmented
           label="Dataset"
@@ -383,21 +296,44 @@ function CheckOwnRecord({ meta }: { meta: MultiDatasetMetricsResponse | null }) 
             )}
           </div>
 
-          <div className="field">
-            <label htmlFor="predict-record">Record with {featureCount} features (JSON)</label>
-            <textarea
-              id="predict-record"
-              className="mono"
-              rows={14}
-              spellCheck={false}
-              value={text}
-              placeholder={'Load a sample, or paste one record { ... } or a list of records [ ... ]'}
-              onChange={(e) => {
-                setText(e.target.value);
-                setSample(null);
-              }}
-            />
-          </div>
+          {record && (
+            <div>
+              <h4>The six values that the main model uses most</h4>
+              <div className="key-values">
+                {datasetInfo(dataset).keyFeatures.map(({ name, label }) => (
+                  <div key={name} className="field">
+                    <label htmlFor={`value-${name}`}>{label}</label>
+                    <input
+                      id={`value-${name}`}
+                      type={typeof samples?.[dataset].attack[name] === "number" ? "number" : "text"}
+                      step="any"
+                      value={record[name] ?? ""}
+                      onChange={(e) => changeValue(name, e.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <details className="details-box">
+            <summary>All {featureCount} values, or a list of records</summary>
+            <div className="field">
+              <label htmlFor="predict-record">Record with {featureCount} features (JSON)</label>
+              <textarea
+                id="predict-record"
+                className="mono"
+                rows={14}
+                spellCheck={false}
+                value={text}
+                placeholder={'Load a sample, or paste one record { ... } or a list of records [ ... ]'}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setSample(null);
+                }}
+              />
+            </div>
+          </details>
 
           <div className="btn-row">
             <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
@@ -454,10 +390,6 @@ function SingleAnswer({ result, dataset }: { result: SinglePredictionResponse; d
         </div>
       )}
       <p className="muted-text">Answered in {result.inference_latency_ms.toFixed(2)} ms.</p>
-      <details className="details-box">
-        <summary>Full answer of the backend</summary>
-        <pre className="json-preview">{JSON.stringify(result, null, 2)}</pre>
-      </details>
     </div>
   );
 }

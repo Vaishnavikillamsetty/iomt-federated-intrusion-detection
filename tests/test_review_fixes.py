@@ -4,6 +4,7 @@ wrong input rejected, login limit, readable API errors, privacy-model defaults,
 the test-only replay file and unpredictable DP noise.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -37,7 +38,8 @@ def raw_record(service):
 
 
 def test_scaled_input_is_rejected(service):
-    scaled = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "test.csv", nrows=5)
+    # Text columns as numbers and values around 0, as they look after scaling.
+    scaled = pd.DataFrame(np.full((5, len(service.feature_columns)), 0.5), columns=service.feature_columns)
     for model_id in (DP_MODEL, "wustl_ehms__federated_iid"):
         with pytest.raises(ValueError, match="input_mode"):
             service.predict_batch(scaled, model_id, "prescaled_processed")
@@ -120,25 +122,17 @@ def test_raw_test_file_holds_only_the_unseen_test_rows():
 
 
 def test_sample_attack_on_the_website_is_detected_by_every_wustl_model(service):
-    import re
-
-    text = (PROJECT_ROOT / "frontend" / "src" / "pages" / "PredictPage.tsx").read_text(encoding="utf-8")
-
-    def sample(name):
-        body = re.search(rf"const {name}: FeatureObject = \{{(.*?)\n\}};", text, re.S).group(1)
-        out = {}
-        for key, value in re.findall(r"^\s*(\w+): (.+),$", body, re.M):
-            out[key] = value.strip('"') if value.startswith('"') else float(value)
-        return out
+    samples = json.loads((PROJECT_ROOT / "dataset" / "processed" / "sample_records.json").read_text())["wustl_ehms"]
 
     def label(name, model_id):
-        return service.predict_record(sample(name), model_id, "raw_wustl")["predicted_label"]
+        return service.predict_record(samples[name], model_id, "raw_wustl")["predicted_label"]
 
     kinds = ("centralized_baseline", "federated_iid", "federated_non_iid", "fedlgbm_secagg", "fedlgbm_secagg_dp")
     for model_id in (f"wustl_ehms__{kind}" for kind in kinds):
-        assert label("SAMPLE_RAW_ATTACK", model_id) == 1, model_id
-        assert label("SAMPLE_RAW_NORMAL", model_id) == 0, model_id
-    assert label("SAMPLE_RAW_MISSED_ATTACK", DP_MODEL) == 0
+        assert label("attack", model_id) == 1, model_id
+        assert label("normal", model_id) == 0, model_id
+    assert label("missed", DP_MODEL) == 0
+    assert label("missed", "wustl_ehms__fedlgbm_secagg") == 1
 
 
 def test_dp_noise_differs_between_runs_unless_a_test_seed_is_given():

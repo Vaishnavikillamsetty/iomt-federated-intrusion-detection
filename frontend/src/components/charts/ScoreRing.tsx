@@ -1,10 +1,13 @@
+/**
+ * PURPOSE: One score between 0% and 100% as a ring that fills up.
+ * HOW:     The ring is a dashed circle line. The first dash is as long as the score.
+ */
 import { percent } from "../../format";
 import { useCountUp } from "../../hooks/useCountUp";
 
 const RADIUS = 38;
 const LENGTH = 2 * Math.PI * RADIUS;
 
-/** One score between 0% and 100% as a ring that fills up. */
 export function ScoreRing({ value, color, label }: { value: number; color: string; label: string }) {
   const shown = useCountUp(value);
   return (

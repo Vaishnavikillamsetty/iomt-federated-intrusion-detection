@@ -1,288 +1,233 @@
 """
 PURPOSE: Reads the saved test results (JSON files in results/) for the website.
 WHY:     The backend must show the real saved numbers. It never changes or invents one.
-HOW:     The files are read once at start-up and kept in memory.
+HOW:     Every score of a main model is an average of several runs, because the privacy noise is
+         random and one run can be lucky or unlucky:
+         - WUSTL-EHMS-2020: the harder test of grouped_evaluation.py, 15 runs (5 folds x 3)
+         - ECU-IoHT and CICIoMT2024: 3 runs (seeds 42, 43 and 44)
          A file that is missing gives a FileNotFoundError, and the route answers with 503.
+
+VIVA: Why does WUSTL have a different test?
+      Its records come in attack bursts that look almost equal. If one burst is in training and
+      in the test, the score looks too good. The other two are already split by time or recording.
 """
 
 import json
-from copy import deepcopy
 from pathlib import Path
+from statistics import mean
 from typing import Any, Dict, List, Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
-METRICS_FILES: Dict[str, str] = {
-    "baseline_evaluation": "results/metrics/baseline_evaluation.json",
-    "federated_evaluation": "results/metrics/federated_evaluation.json",
-    "comparative_experiments": "results/metrics/comparative_experiments.json",
-    "stage1b_feasibility": "results/metrics/stage1b_feasibility_results.json",
-    "privacy_utility_tradeoff": "results/metrics/privacy_utility_tradeoff.json",
-}
-EFFICIENCY_METRICS_FILE = "results/model_efficiency.json"
 DATASETS_OVERVIEW_FILE = "results/metrics/datasets_overview.json"
-PRIVACY_SWEEP_FILE = "results/metrics/privacy_sweep.json"
-EDGE_PROFILE_FILE = "results/edge_profile.json"
-FEDLGBM_SUMMARY_FILE = "results/metrics/fedlgbm/summary.json"
-FEDLGBM_GROUPED_FILE = "results/metrics/fedlgbm/grouped_split.json"
-FEDERATED_EFFICIENCY_FILE = "results/federated_efficiency.json"
-EFFICIENCY_FILE_PER_DATASET = {
-    "wustl_ehms": FEDERATED_EFFICIENCY_FILE,
+SUMMARY_FILE = "results/metrics/fedlgbm/summary.json"
+GROUPED_FILE = "results/metrics/fedlgbm/grouped_split.json"
+RUN_FILE = "results/metrics/fedlgbm/runs/{dataset}__{task}__{partition}__eps{epsilon}__seed{seed}.json"
+EFFICIENCY_FILES = {
+    "wustl_ehms": "results/federated_efficiency.json",
     "ecu_ioht": "results/federated_efficiency_ecu_ioht.json",
     "ciciomt2024": "results/federated_efficiency_ciciomt2024.json",
 }
-FEDLGBM_RUN_FILE = "results/metrics/fedlgbm/runs/{dataset}__{task}__{partition}__eps{epsilon}__seed42.json"
+SAMPLES_FILE = "dataset/processed/sample_records.json"
+
 EPSILONS = ("1", "5", "10", "inf")  # "inf" means no privacy noise
+SEEDS = (42, 43, 44)  # only the main privacy level was trained with all three
+SCORES = ("accuracy", "precision", "recall", "f1_score", "roc_auc", "fpr")
+GROUPED_DATASET = "wustl_ehms"  # the dataset with the harder test
 
 
 class MetricsService:
-    """PURPOSE: Keeps the saved results in memory and gives out copies of them."""
+    """PURPOSE: Collects the saved results in the shape that the website needs."""
 
     def __init__(self, project_root: Optional[Path] = None):
         self.project_root = Path(project_root) if project_root else PROJECT_ROOT
-        self._cache: Dict[str, Any] = {}
-
-        # The files of the first project phases are needed for the overview page.
-        self._raw_cache: Dict[str, Dict[str, Any]] = {}
-        for name, relative_path in METRICS_FILES.items():
-            content = self._read_json(relative_path)
-            if content is None:
-                raise FileNotFoundError(f"Required metrics artifact not found: {self.project_root / relative_path}")
-            self._raw_cache[name] = content
-
-        # These files are optional. Reading them now makes the first request faster.
-        for relative_path in (EFFICIENCY_METRICS_FILE, DATASETS_OVERVIEW_FILE, PRIVACY_SWEEP_FILE, EDGE_PROFILE_FILE):
-            self._read_cached(relative_path)
-
-    def _read_json(self, relative_path: str) -> Optional[Dict[str, Any]]:
-        """PURPOSE: Reads one JSON file. OUTPUT: its content, or None if the file is missing."""
-        path = self.project_root / relative_path
-        if not path.exists():
-            return None
-        return json.loads(path.read_text(encoding="utf-8"))
-
-    def _read_cached(self, relative_path: str) -> Optional[Dict[str, Any]]:
-        """PURPOSE: Reads a file only the first time. Later calls use the copy in memory."""
-        if self._cache.get(relative_path) is None:
-            self._cache[relative_path] = self._read_json(relative_path)
-        return self._cache[relative_path]
-
-    def _get_saved_file(self, relative_path: str, name: str) -> Dict[str, Any]:
-        """PURPOSE: Gives a copy of one result file, plus the file name as the source."""
-        content = self._read_cached(relative_path)
-        if content is None:
-            raise FileNotFoundError(f"{name} not found at {relative_path}.")
-        return {**deepcopy(content), "source_file": relative_path}
-
-    def get_efficiency(self) -> Dict[str, Any]:
-        """PURPOSE: Speed and memory of LightGBM compared with other tree models."""
-        return self._get_saved_file(EFFICIENCY_METRICS_FILE, "Model efficiency benchmark artifact")
-
-    def get_privacy_sweep(self) -> Dict[str, Any]:
-        """PURPOSE: Scores of the first privacy experiment, for different epsilon values."""
-        return self._get_saved_file(PRIVACY_SWEEP_FILE, "Privacy sweep artifact")
-
-    def get_edge_profile(self) -> Dict[str, Any]:
-        """PURPOSE: Speed and memory on a small computer (1 CPU core, 512 MB)."""
-        return self._get_saved_file(EDGE_PROFILE_FILE, "Edge resource profile artifact")
-
-    def get_datasets_metrics(self) -> Dict[str, Any]:
-        """PURPOSE: Scores of the older models on all three datasets."""
-        overview = self._read_cached(DATASETS_OVERVIEW_FILE)
-        if overview is None:
-            raise FileNotFoundError(f"Multi-dataset metrics overview not found at {DATASETS_OVERVIEW_FILE}.")
-        reports = {}
-        for entry in overview.get("datasets", []):
-            report = self._read_cached(entry["source_file"])
-            if report is not None:
-                reports[entry["dataset_id"]] = report
-        return deepcopy(
-            {
-                "source_file": DATASETS_OVERVIEW_FILE,
-                "datasets": overview.get("datasets", []),
-                "reports": reports,
-                "honesty_notes": overview.get("honesty_notes", []),
-            }
-        )
-
-    def get_federated_lightgbm(self) -> Dict[str, Any]:
-        """PURPOSE: Scores of our main models (Flower, SecAgg+, privacy noise) and their speed test."""
-        files = {
-            "experiments": FEDLGBM_SUMMARY_FILE,
-            "grouped_split": FEDLGBM_GROUPED_FILE,
-            "edge_efficiency": FEDERATED_EFFICIENCY_FILE,
-        }
-        # Read fresh every time, so new training results appear without a restart.
-        results: Dict[str, Any] = {name: self._read_json(relative_path) for name, relative_path in files.items()}
-        results["source_files"] = [files[name] for name in files if results[name] is not None]
-        if not results["source_files"]:
-            raise FileNotFoundError(
-                f"Federated LightGBM results not found at {FEDLGBM_SUMMARY_FILE} or {FEDERATED_EFFICIENCY_FILE}."
-            )
-        return results
-
-    # ----- The overview page: the same facts and scores for all three datasets -----
+        # Everything is read once at start-up, so a missing file is noticed at once.
+        self._dashboard = self._build_dashboard()
+        self._samples = self._read_json(SAMPLES_FILE)
 
     def get_dashboard(self) -> Dict[str, Any]:
-        """
-        PURPOSE: Everything the overview page needs, in one answer.
-        WHY:     Every dataset gets exactly the same fields, so the page can treat them equally.
-        HOW:     Facts come from datasets_overview.json, scores from the saved training runs.
-        """
-        summary = self._read_json(FEDLGBM_SUMMARY_FILE)
-        overview = self._read_cached(DATASETS_OVERVIEW_FILE)
-        if summary is None or overview is None:
-            raise FileNotFoundError(f"Results not found: {FEDLGBM_SUMMARY_FILE} or {DATASETS_OVERVIEW_FILE}.")
+        """PURPOSE: Facts and scores of all three datasets, for the Overview and Privacy pages."""
+        return self._dashboard
+
+    def get_samples(self) -> Dict[str, Any]:
+        """PURPOSE: Real test records that the Prediction Lab can load."""
+        return {"samples": self._samples}
+
+    # ----- Reading files -----
+
+    def _read_json(self, relative_path: str) -> Dict[str, Any]:
+        path = self.project_root / relative_path
+        if not path.exists():
+            raise FileNotFoundError(f"Results not found: {relative_path}.")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def _load_runs(self, dataset: str, task: str, partition: str, epsilon: str) -> List[Dict[str, Any]]:
+        """PURPOSE: All saved runs with the same settings. Seed 42 must exist, 43 and 44 can be missing."""
+        settings = {"dataset": dataset, "task": task, "partition": partition, "epsilon": epsilon}
+        runs = [self._read_json(RUN_FILE.format(**settings, seed=SEEDS[0]))]
+        for seed in SEEDS[1:]:
+            path = RUN_FILE.format(**settings, seed=seed)
+            if (self.project_root / path).exists():
+                runs.append(self._read_json(path))
+        return runs
+
+    # ----- Building the answer -----
+
+    def _build_dashboard(self) -> Dict[str, Any]:
+        summary = self._read_json(SUMMARY_FILE)
         epsilon = str(summary["headline_epsilon"])
-        attack_vectors = summary["abstract_attack_vectors_at_headline_epsilon"]
+        grouped = self._read_json(GROUPED_FILE)["summary"]
+        datasets = [
+            self._dataset(entry, epsilon, grouped) for entry in self._read_json(DATASETS_OVERVIEW_FILE)["datasets"]
+        ]
         return {
             "headline_epsilon": epsilon,
-            "datasets": [self._dashboard_dataset(entry, epsilon) for entry in overview["datasets"]],
-            "attack_vectors": [
-                {
-                    "attack": attack,
-                    # A dataset without this attack has a text instead of numbers. The website gets null.
-                    "results": {
-                        dataset: {key: result[key] for key in ("test_records", "detection_rate")}
-                        if isinstance(result, dict)
-                        else None
-                        for dataset, result in results.items()
-                    },
-                }
-                for attack, results in attack_vectors.items()
-            ],
+            "datasets": datasets,
+            "attack_vectors": _attack_vectors(summary["abstract_attack_vectors_at_headline_epsilon"], datasets),
         }
 
-    def _load_run(self, dataset: str, task: str, partition: str, epsilon: str) -> Dict[str, Any]:
-        """PURPOSE: The saved result of one training run."""
-        path = FEDLGBM_RUN_FILE.format(dataset=dataset, task=task, partition=partition, epsilon=epsilon)
-        run = self._read_json(path)
-        if run is None:
-            raise FileNotFoundError(f"Training result not found at {path}.")
-        return run
-
-    def _dashboard_dataset(self, entry: Dict[str, Any], epsilon: str) -> Dict[str, Any]:
+    def _dataset(self, entry: Dict[str, Any], epsilon: str, grouped: Dict[str, Any]) -> Dict[str, Any]:
         """
-        PURPOSE: Facts and scores of one dataset.
+        PURPOSE: Facts and scores of one dataset. Every dataset gets exactly the same fields.
         INPUT:   entry   - its part of datasets_overview.json
                  epsilon - the privacy level of our main model
+                 grouped - the averages of the harder WUSTL test
         """
         dataset = entry["dataset_id"]
-        report = self._read_cached(entry["source_file"])
-        if report is None:
-            raise FileNotFoundError(f"Dataset report not found at {entry['source_file']}.")
-        main_run = self._load_run(dataset, "binary", "iid", epsilon)
-        no_noise_run = self._load_run(dataset, "binary", "iid", "inf")
-        attack_records = sum(
-            count for family, count in report["class_mapping"]["unified_family_counts"].items() if family != "Normal"
-        )
-        privacy = {
-            partition: [self._privacy_point(dataset, partition, eps) for eps in EPSILONS]
-            for partition in ("iid", "non_iid")
-        }
+        report = self._read_json(entry["source_file"])
+        if dataset == GROUPED_DATASET:
+            binary = grouped["binary"]
+            detector = _pick_scores(binary["iid"][epsilon])
+            per_attack = binary["iid"][epsilon]["per_attack"]
+            centralized = binary["all_records"]["centralized"]["f1_score"]
+            train_records = round(entry["num_total_samples"] * 4 / 5)  # 4 of the 5 folds
+            test_records = entry["num_total_samples"]  # every record is tested once
+            privacy = {
+                partition: [
+                    {
+                        "epsilon": eps,
+                        "attack_f1": binary[partition][eps]["f1_score"],
+                        "macro_f1": grouped["multiclass"][partition][eps]["macro_f1"],
+                    }
+                    for eps in EPSILONS
+                ]
+                for partition in ("iid", "non_iid")
+            }
+        else:
+            runs = self._load_runs(dataset, "binary", "iid", epsilon)
+            detector = _pick_scores(_average_runs(runs))
+            per_attack = _average_attacks(runs)
+            centralized = report["binary"]["comparison"]["Centralized_Baseline"]["f1_score"]
+            train_records = sum(runs[0]["meta"]["client_partition_sizes"])
+            test_records = entry["split_protocol"]["test_samples"]
+            privacy = {
+                partition: [self._privacy_point(dataset, partition, eps) for eps in EPSILONS]
+                for partition in ("iid", "non_iid")
+            }
+
+        attack_f1 = {point["epsilon"]: point["attack_f1"] for point in privacy["iid"]}
         return {
             "dataset_id": dataset,
             "display_name": entry["display_name"],
             "num_features": entry["num_features"],
             "total_records": entry["num_total_samples"],
-            "attack_records": attack_records,
-            "train_records": sum(main_run["meta"]["client_partition_sizes"]),
-            "test_records": entry["split_protocol"]["test_samples"],
-            "detector": {
-                **{
-                    name: main_run["metrics"][name]
-                    for name in ("accuracy", "precision", "recall", "f1_score", "roc_auc", "fpr", "confusion_matrix")
-                },
-                "model_file_kb": main_run["model_file_kb"],
-            },
+            "train_records": train_records,
+            "test_records": test_records,
+            "detector": detector,
             "per_attack": [
-                {"name": name, "test_records": result["support"], "detection_rate": result["value"]}
-                for name, result in main_run["per_attack"].items()
-                if result["metric"] == "detection_rate"
+                {"name": name, "test_records": result["support"], "detection_rate": result["detection_rate"]}
+                for name, result in per_attack.items()
             ],
             "attack_f1_by_method": {
-                "centralized": report["binary"]["comparison"]["Centralized_Baseline"]["f1_score"],
-                "federated": no_noise_run["metrics"]["f1_score"],
-                "federated_private": main_run["metrics"]["f1_score"],
+                "centralized": centralized,
+                "federated": attack_f1["inf"],
+                "federated_private": attack_f1[epsilon],
             },
             "privacy": privacy,
-            "edge": self._dashboard_edge(dataset),
+            "edge": self._edge(dataset),
         }
 
     def _privacy_point(self, dataset: str, partition: str, epsilon: str) -> Dict[str, Any]:
         """PURPOSE: The scores at one privacy level: Normal/Attack, and naming the attack type."""
         return {
             "epsilon": epsilon,
-            "attack_f1": self._load_run(dataset, "binary", partition, epsilon)["metrics"]["f1_score"],
-            "macro_f1": self._load_run(dataset, "multiclass", partition, epsilon)["metrics"]["macro_f1"],
+            "attack_f1": mean(r["metrics"]["f1_score"] for r in self._load_runs(dataset, "binary", partition, epsilon)),
+            "macro_f1": mean(
+                r["metrics"]["macro_f1"] for r in self._load_runs(dataset, "multiclass", partition, epsilon)
+            ),
         }
 
-    def _dashboard_edge(self, dataset: str) -> List[Dict[str, Any]]:
-        """PURPOSE: Size and speed of our model and other tree models. Empty if it was not measured."""
-        measured = self._read_json(EFFICIENCY_FILE_PER_DATASET[dataset])
-        if measured is None:
-            return []
+    def _edge(self, dataset: str) -> List[Dict[str, Any]]:
+        """
+        PURPOSE: Size and speed of our model and of other tree models.
+        WHY no score here: this test trains every model again, so its F1 score is a different
+                 number than the main result. Its purpose is size and speed.
+        """
         return [
             {
                 "method": method,
                 "model_size_kb": result["global_model_size_kb"],
                 "latency_ms": result["latency_1_record_p50_ms"],
-                "attack_f1": result["attack_f1"],
             }
-            for method, result in measured["methods"].items()
+            for method, result in self._read_json(EFFICIENCY_FILES[dataset])["methods"].items()
         ]
 
-    def get_overview(self) -> Dict[str, Any]:
-        """PURPOSE: Results of the first three experiments: normal model, soft voting, privacy trials."""
-        baseline = self._raw_cache["baseline_evaluation"]
-        federated = self._raw_cache["federated_evaluation"]
-        comparative = self._raw_cache["comparative_experiments"]
-        stage1b = self._raw_cache["stage1b_feasibility"]
-        option_c = self._raw_cache["privacy_utility_tradeoff"]
 
-        disclaimers: List[str] = []
-        if "scientific_disclaimer" in stage1b:
-            disclaimers.append(str(stage1b["scientific_disclaimer"]))
-        if "scientific_disclaimer" in option_c:
-            disclaimers.append(str(option_c["scientific_disclaimer"]))
+# ----- Averages of several runs -----
 
-        stage1b_summary = {
-            "stage": stage1b.get("stage"),
-            "status": stage1b.get("status"),
-            "experiment_scope": deepcopy(stage1b.get("experiment_scope")),
-            "statistical_parameters": deepcopy(stage1b.get("statistical_parameters")),
-            "reproducibility_checks": deepcopy(stage1b.get("reproducibility_checks")),
-            "source_client_metrics_reference": deepcopy(
-                stage1b.get("source_client_metrics_reference")
-            ),
-            "statistical_summary": deepcopy(stage1b.get("statistical_summary")),
-            "scientific_disclaimer": stage1b.get("scientific_disclaimer"),
+
+def _average_runs(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """PURPOSE: The average scores of runs with different seeds, with the lowest and highest F1."""
+    metrics = [run["metrics"] for run in runs]
+    f1_scores = [m["f1_score"] for m in metrics]
+    return {
+        **{name: mean(m[name] for m in metrics) for name in SCORES},
+        "confusion_matrix": {
+            name: round(mean(m["confusion_matrix"][name] for m in metrics)) for name in metrics[0]["confusion_matrix"]
+        },
+        "runs": len(runs),
+        "lowest": min(f1_scores),
+        "highest": max(f1_scores),
+    }
+
+
+def _average_attacks(runs: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """PURPOSE: The average share that was found, for every attack type."""
+    return {
+        name: {
+            "support": result["support"],
+            "detection_rate": mean(run["per_attack"][name]["value"] for run in runs),
         }
+        for name, result in runs[0]["per_attack"].items()
+        if result["metric"] == "detection_rate"
+    }
 
-        option_c_summary = {
-            "phase": option_c.get("phase"),
-            "status": option_c.get("status"),
-            "authorized_tiers": deepcopy(option_c.get("authorized_tiers")),
-            "tier3_sweep_executed": option_c.get("tier3_sweep_executed"),
-            "test_set_identifier": option_c.get("test_set_identifier"),
-            "preprocessing_mode": option_c.get("preprocessing_mode"),
-            "classification_threshold": option_c.get("classification_threshold"),
-            "clipping_threshold": option_c.get("clipping_threshold"),
-            "discontinuation_rationale": option_c.get("discontinuation_rationale"),
-            "scientific_disclaimer": option_c.get("scientific_disclaimer"),
-            "phase4_reproduction_max_abs_diffs": deepcopy(
-                option_c.get("phase4_reproduction_checks")
-            ),
-            "ensemble_records": deepcopy(option_c.get("ensemble_records")),
-            "client_records": deepcopy(option_c.get("client_records")),
-        }
 
-        return {
-            "source_files": dict(METRICS_FILES),
-            "baseline_evaluation": deepcopy(baseline),
-            "federated_evaluation": deepcopy(federated),
-            "comparative_experiments": deepcopy(comparative),
-            "privacy_feasibility_stage1b": stage1b_summary,
-            "privacy_option_c_summary": option_c_summary,
-            "scientific_disclaimers": disclaimers,
-        }
+def _pick_scores(average: Dict[str, Any]) -> Dict[str, Any]:
+    """PURPOSE: Keeps only the fields that the website shows."""
+    return {name: average[name] for name in (*SCORES, "confusion_matrix", "runs", "lowest", "highest")}
+
+
+def _attack_vectors(from_summary: Dict[str, Any], datasets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    PURPOSE: How many DDoS, Data Injection and MitM records are found in each dataset.
+    HOW:     summary.json tells which labels belong to each attack. The rates are the averages of
+             the same runs as everywhere else. None means the dataset does not have this attack.
+    """
+    rows = {dataset["dataset_id"]: {a["name"]: a for a in dataset["per_attack"]} for dataset in datasets}
+    table = []
+    for attack, by_dataset in from_summary.items():
+        results: Dict[str, Any] = {}
+        for dataset, info in by_dataset.items():
+            found = [rows[dataset][label] for label in info["labels"]] if isinstance(info, dict) else []
+            total = sum(row["test_records"] for row in found)
+            results[dataset] = (
+                {
+                    "test_records": total,
+                    "detection_rate": sum(row["test_records"] * row["detection_rate"] for row in found) / total,
+                }
+                if total
+                else None
+            )
+        table.append({"attack": attack, "results": results})
+    return table

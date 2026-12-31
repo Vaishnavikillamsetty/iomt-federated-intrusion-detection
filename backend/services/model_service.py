@@ -10,7 +10,7 @@ VIVA: How does one record become "Attack"?
       Every tree gives a small score. The scores are added and changed to a probability.
       If the probability is 0.5 or more, the answer is Attack.
 VIVA: What is soft voting?
-      The older method. Each gateway has its own model, and we take the weighted average of
+      A simpler method that we compare with. Each gateway has its own model, and we take the weighted average of
       their probabilities. Our main method has one shared model instead.
 """
 

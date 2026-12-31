@@ -1,10 +1,12 @@
+/**
+ * PURPOSE: The first block of every page: what the page shows, in one or two sentences.
+ */
 interface PageIntroProps {
   title: string;
   children: React.ReactNode;
   actions?: React.ReactNode;
 }
 
-/** The first block of every page: what the page shows, in one or two sentences. */
 export function PageIntro({ title, children, actions }: PageIntroProps) {
   return (
     <header className="page-intro">

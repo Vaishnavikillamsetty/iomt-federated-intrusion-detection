@@ -142,7 +142,8 @@ def test_auth_service_unit_guards():
 
 def test_http_jwt_and_rbac_matrix():
     df_test = pd.read_csv(PROJECT_ROOT / "dataset" / "processed" / "wustl_raw_test.csv", nrows=2)
-    feat_cols = json.loads((PROJECT_ROOT / "dataset" / "processed" / "feature_names.json").read_text())["features"]
+    sample_records = json.loads((PROJECT_ROOT / "dataset" / "processed" / "sample_records.json").read_text())
+    feat_cols = list(sample_records["wustl_ehms"]["normal"])
     sample_row = json.loads(df_test[feat_cols].iloc[0].to_json())
     sample_batch = json.loads(df_test[feat_cols].to_json(orient="records"))
 
@@ -178,8 +179,8 @@ def test_http_jwt_and_rbac_matrix():
         for protected_path, meth in (
             ("/auth/me", "get"),
             ("/models", "get"),
-            ("/metrics/overview", "get"),
-            ("/metrics/efficiency", "get"),
+            ("/metrics/dashboard", "get"),
+            ("/predict/samples", "get"),
             ("/monitoring/system", "get"),
             ("/predict", "post"),
             ("/predict/batch", "post"),
@@ -280,8 +281,8 @@ def test_http_jwt_and_rbac_matrix():
             ("GET", "/health", None, {None: 200, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/auth/me", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/models", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
-            ("GET", "/metrics/overview", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
-            ("GET", "/metrics/efficiency", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
+            ("GET", "/metrics/dashboard", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
+            ("GET", "/predict/samples", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 403}),
             ("GET", "/replay/status", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/replay/events", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
             ("GET", "/replay/alerts", None, {None: 401, "admin": 200, "analyst": 200, "viewer": 200}),
