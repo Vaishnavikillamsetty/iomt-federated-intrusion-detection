@@ -18,6 +18,7 @@ import { AttackCoverage } from "./overview/AttackCoverage";
 import { DatasetCard } from "./overview/DatasetCard";
 import { DatasetDetail } from "./overview/DatasetDetail";
 import { EdgeComparison } from "./overview/EdgeComparison";
+import { FederatedFlow } from "./overview/FederatedFlow";
 
 const STEPS = [
   ["Three gateways keep their records", "Patient and network data never leave the gateway."],
@@ -69,6 +70,7 @@ export function OverviewPage() {
           title="How the system works"
           note="For this project, Flower simulates the three gateways on one computer."
         >
+          <FederatedFlow />
           <ol className="pipeline">
             {STEPS.map(([title, text]) => (
               <li key={title}>
