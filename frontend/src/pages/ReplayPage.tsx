@@ -160,7 +160,7 @@ export function ReplayPage() {
           </div>
           {progress !== null && (
             <div className="progress-line" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-label="Replay progress">
-              <span style={{ width: `${progress * 100}%` }} />
+              <span style={{ transform: `scaleX(${progress})` }} />
             </div>
           )}
         </div>
@@ -285,7 +285,7 @@ function LiveFeed({ events }: { events: PredictionEventItem[] }) {
                           className="meter-fill"
                           style={{
                             display: "block",
-                            width: `${event.attack_probability * 100}%`,
+                            transform: `scaleX(${event.attack_probability})`,
                             background: "var(--color-text-secondary)",
                           }}
                         />
