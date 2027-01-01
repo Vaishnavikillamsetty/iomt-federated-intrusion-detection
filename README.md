@@ -8,7 +8,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 
-**Live demo:** not hosted yet. Section 10 shows how to run it, with or without Docker.
+**Live site:** https://iomt-intrusion-detection.onrender.com
+The dashboard needs a team password. The free server sleeps when nobody uses it, so the first visit can take a minute or more. Section 10 shows how to run it yourself, with demo accounts.
 
 **Final-year B.Tech project.** An ultra-lightweight, privacy-preserving intrusion detection
 system for Internet of Medical Things (IoMT) edge gateways. Each gateway trains its part of a
