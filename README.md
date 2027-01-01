@@ -1,5 +1,15 @@
 # Federated Learning using LightGBM and Flower Framework for Real-Time Intrusion Detection in IoMT
 
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
+![LightGBM](https://img.shields.io/badge/LightGBM-2E7D32?style=flat&logoColor=white)
+![Flower](https://img.shields.io/badge/Flower-F2B705?style=flat&logoColor=black)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+
+**Live demo:** not hosted yet. Section 10 shows how to run it, with or without Docker.
+
 **Final-year B.Tech project.** An ultra-lightweight, privacy-preserving intrusion detection
 system for Internet of Medical Things (IoMT) edge gateways. Each gateway trains its part of a
 **LightGBM** model on its own telemetry, and the gateways collaborate through the **Flower
