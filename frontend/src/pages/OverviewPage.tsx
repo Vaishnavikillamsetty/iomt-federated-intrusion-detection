@@ -1,8 +1,9 @@
 /**
  * PURPOSE: The first page after signing in: how good is the system on all three datasets?
  * HOW:     All numbers come from one request, GET /metrics/dashboard. The page has five parts:
- *          1. a card per dataset  2. how the system works, next to the scores
- *          3. the attacks of the abstract  4. one dataset in detail  5. size and speed
+ *          1. a card per dataset  2. how the system works, as a moving picture
+ *          3. the attacks of the abstract  4. one dataset in detail
+ *          5. the scores side by side, next to size and speed
  */
 import { FlaskConical, Radio } from "lucide-react";
 
@@ -19,13 +20,6 @@ import { DatasetCard } from "./overview/DatasetCard";
 import { DatasetDetail } from "./overview/DatasetDetail";
 import { EdgeComparison } from "./overview/EdgeComparison";
 import { FederatedFlow } from "./overview/FederatedFlow";
-
-const STEPS = [
-  ["Three gateways keep their records", "Patient and network data never leave the gateway."],
-  ["Each gateway sends protected sums", "Noise and secure aggregation hide what a single record adds."],
-  ["The Flower server grows the trees", "It builds one LightGBM model for each dataset."],
-  ["The model checks new traffic", "Every record is answered with Normal or Attack."],
-] as const;
 
 export function OverviewPage() {
   const { data, error, reload } = useDashboard();
@@ -65,21 +59,15 @@ export function OverviewPage() {
         ))}
       </div>
 
+      <Panel title="How the system works" note="For this project, Flower simulates the three gateways on one computer.">
+        <FederatedFlow />
+      </Panel>
+
+      <AttackCoverage attacks={data.attack_vectors} />
+
+      <DatasetDetail datasets={datasets} />
+
       <div className="two-columns">
-        <Panel
-          title="How the system works"
-          note="For this project, Flower simulates the three gateways on one computer."
-        >
-          <FederatedFlow />
-          <ol className="pipeline">
-            {STEPS.map(([title, text]) => (
-              <li key={title}>
-                <strong>{title}</strong>
-                <span>{text}</span>
-              </li>
-            ))}
-          </ol>
-        </Panel>
         <Panel
           title="Scores side by side, in %"
           description="Precision: how many alarms are real. Recall: how many attacks are found. F1 combines both."
@@ -94,13 +82,8 @@ export function OverviewPage() {
             }))}
           />
         </Panel>
+        <EdgeComparison datasets={datasets} />
       </div>
-
-      <AttackCoverage attacks={data.attack_vectors} />
-
-      <DatasetDetail datasets={datasets} />
-
-      <EdgeComparison datasets={datasets} />
     </>
   );
 }

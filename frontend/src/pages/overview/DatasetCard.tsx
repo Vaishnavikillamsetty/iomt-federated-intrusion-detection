@@ -1,5 +1,6 @@
 /**
  * PURPOSE: The most important facts and scores of one dataset. All three cards have the same fields.
+ *          How many records were used is in "One dataset in detail".
  */
 import { ShieldAlert } from "lucide-react";
 
@@ -32,8 +33,6 @@ export function DatasetCard({ dataset }: { dataset: DashboardDataset }) {
       <dl className="facts">
         <Fact name="Attacks found" value={`${count(matrix.true_positive)} of ${count(attacks)}`} />
         <Fact name="False alarms" value={`${count(matrix.false_positive)} of ${count(normal)} normal`} />
-        <Fact name="Training records" value={count(dataset.train_records)} />
-        <Fact name="Test records" value={count(dataset.test_records)} />
       </dl>
 
       {weakest && (

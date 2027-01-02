@@ -1,0 +1,761 @@
+/* Pictures and movement of the dashboard. The drawings are in components/graphics/ and FederatedFlow.tsx. */
+
+/* ----- Shared parts of the pictures ----- */
+
+.device-body {
+  fill: var(--color-surface-elevated);
+  stroke: var(--color-border-strong);
+}
+
+.device-line,
+.device-pulse,
+.device-heart {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.device-pulse {
+  stroke: var(--color-normal-fg);
+  stroke-dasharray: 1;
+  animation: pulse-trace 2.6s linear infinite;
+}
+
+.device-drop {
+  fill: var(--color-text-primary);
+  animation: drip 1.6s ease-in infinite;
+}
+
+.device-heart {
+  stroke: none;
+  fill: var(--color-attack-fg);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: heartbeat 1.2s ease-in-out infinite;
+}
+
+.scene-line {
+  fill: none;
+  stroke: var(--color-border-strong);
+}
+
+.total-ring ~ .picture-small {
+  fill: var(--color-text-primary) !important;
+}
+
+.picture-small {
+  fill: var(--color-text-secondary) !important;
+  font-size: 10px !important;
+  font-weight: 400 !important;
+}
+
+/* ----- Sign-in picture ----- */
+
+.scene {
+  display: block;
+  width: 100%;
+}
+
+.scene-dot {
+  fill: var(--data-neutral);
+  opacity: 0;
+  animation: travel 4.4s ease-in-out infinite;
+}
+
+.scene-attack {
+  fill: var(--color-danger);
+}
+
+.scene-ring {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+}
+
+/* Lights up at the moment when the red dot reaches the shield: 1.1 s wait + 40% of 4.4 s */
+.scene-alarm {
+  fill: none;
+  stroke: var(--color-danger);
+  stroke-width: 3;
+  opacity: 0;
+  animation: alarm 4.4s ease-out 2.8s infinite;
+}
+
+.scene-shield {
+  fill: var(--color-surface-elevated);
+  stroke: var(--color-text-primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.scene-check {
+  fill: none;
+  stroke: var(--color-normal-fg);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene-cross {
+  stroke: var(--color-text-primary);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+/* ----- How the system works ----- */
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.flow-picture {
+  display: block;
+  width: 100%;
+}
+
+.flow-picture text,
+.traffic text {
+  fill: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.flow-record,
+.record-bar {
+  fill: var(--data-neutral);
+  transform-box: fill-box;
+  transform-origin: left;
+}
+
+.flow-dot {
+  opacity: 0;
+  fill: var(--data-ours);
+}
+
+.flow-answer .flow-dot {
+  fill: var(--color-text-primary);
+}
+
+.flow-tree path {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+}
+
+.flow-tree circle,
+.flow-tree rect {
+  fill: var(--data-ours);
+}
+
+.flow-tree,
+.flow-normal,
+.flow-attack {
+  opacity: 0.3;
+  transition: opacity 300ms ease;
+}
+
+.step-3 .flow-tree,
+.step-4 .flow-tree {
+  opacity: 1;
+}
+
+.flow-normal rect,
+.traffic-answer.normal rect {
+  fill: var(--color-normal-bg);
+  stroke: var(--color-normal-border);
+}
+
+.flow-attack rect,
+.traffic-answer.attack rect {
+  fill: var(--color-attack-bg);
+  stroke: var(--color-attack-border);
+}
+
+.flow-picture .flow-normal text,
+.traffic-answer.normal text:first-of-type {
+  fill: var(--color-normal-fg);
+}
+
+.flow-picture .flow-attack text,
+.traffic-answer.attack text:first-of-type {
+  fill: var(--color-attack-fg);
+}
+
+.flow-gateway > .device-body,
+.flow-server > .device-body {
+  transition: stroke 300ms ease;
+}
+
+.step-1 .flow-gateway > .device-body,
+.step-2 .flow-gateway > .device-body,
+.step-3 .flow-server > .device-body,
+.step-4 .flow-server > .device-body {
+  stroke: var(--color-text-primary);
+}
+
+.step-1 .flow-record {
+  animation: grow-right 900ms ease-out both;
+}
+
+.step-2 .flow-training .flow-dot {
+  animation: move-along 1.5s ease-in-out infinite;
+}
+
+.step-3 .flow-tree path {
+  animation: draw-line 1s ease-out backwards;
+}
+
+.step-3 .flow-tree circle,
+.step-3 .flow-tree rect {
+  animation: appear 400ms ease-out 700ms backwards;
+}
+
+.step-4 .flow-answer .flow-dot {
+  animation: move-along 1.5s ease-in-out infinite;
+}
+
+.step-4 .flow-normal,
+.step-4 .flow-attack {
+  opacity: 1;
+}
+
+.step-4 .flow-normal {
+  animation: answer-blink 3s linear infinite;
+}
+
+.step-4 .flow-attack {
+  animation: answer-blink 3s linear -1.5s infinite;
+}
+
+.flow-steps {
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.flow-steps button {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 300ms ease, border-color 300ms ease;
+}
+
+.flow-steps button:hover {
+  border-color: var(--color-border-strong);
+}
+
+.flow-steps button[aria-current="step"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-elevated);
+}
+
+.flow-steps b {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  font-size: 12.5px;
+  transition: background-color 300ms ease, color 300ms ease;
+}
+
+.flow-steps button[aria-current="step"] b {
+  background: var(--color-accent);
+  color: #09090b;
+}
+
+.flow-steps strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+/* ----- Right and wrong answers of one dataset ----- */
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+}
+
+.answer-row {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 13.5px;
+}
+
+.answer-bar {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  transform-origin: left;
+  animation: grow-right 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.answer-bar span {
+  flex: 0 0 auto;
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.answer-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.answer-numbers span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.answer-numbers b {
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-numbers span:first-child svg {
+  color: var(--color-normal-fg);
+}
+
+.answer-numbers span:last-child svg {
+  color: var(--color-attack-fg);
+}
+
+/* ----- Replay traffic ----- */
+
+.traffic {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.traffic text {
+  font-size: 10px;
+}
+
+.traffic .traffic-count {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.traffic-dot {
+  opacity: 0;
+  animation: pass-model 1500ms linear both;
+}
+
+.traffic-model.working > .device-body {
+  stroke: var(--color-text-primary);
+}
+
+.split-text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ----- Attack probability dial ----- */
+
+.gauge {
+  display: block;
+  width: 100%;
+  max-width: 230px;
+  margin: 0 auto;
+}
+
+.gauge > path {
+  fill: none;
+  stroke-width: 14;
+}
+
+.gauge .gauge-track {
+  stroke: var(--color-border);
+}
+
+.gauge-limit {
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+}
+
+.gauge-needle line {
+  stroke: var(--color-text-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.gauge-needle circle {
+  fill: var(--color-text-primary);
+}
+
+.gauge-needle {
+  transform-origin: 100px 100px;
+}
+
+.gauge-busy .gauge-needle {
+  animation: sweep 900ms ease-in-out infinite alternate;
+}
+
+.gauge text {
+  text-anchor: middle;
+}
+
+.gauge-value {
+  fill: var(--color-text-primary);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.gauge-small {
+  fill: var(--color-text-secondary);
+  font-size: 10.5px;
+}
+
+/* ----- The three protections ----- */
+
+.privacy-picture {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  color: var(--color-text-primary);
+}
+
+.privacy-picture text {
+  fill: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.record-bar {
+  animation: record-breathe 3s ease-in-out infinite;
+}
+
+.sum-token,
+.total-ring {
+  fill: var(--data-ours-dim);
+  stroke: var(--data-ours);
+}
+
+.sum-leaves {
+  animation: sum-leaves 3s ease-in-out infinite;
+}
+
+.locked-sum {
+  animation: join-total 3s ease-in-out infinite;
+}
+
+.total-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: total-arrives 3s ease-in-out infinite;
+}
+
+.true-value {
+  fill: var(--color-border-strong);
+}
+
+.noisy-value {
+  fill: var(--data-ours);
+  animation: noise 2.8s ease-in-out infinite;
+}
+
+/* ----- System page ----- */
+
+.stat-value {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--space-3);
+  min-height: 96px;
+}
+
+.stat-value > svg:not(.score-ring) {
+  color: var(--color-text-secondary);
+}
+
+.model-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.model-state svg {
+  color: var(--color-warn-fg);
+}
+
+.model-state.ready svg {
+  color: var(--color-normal-fg);
+}
+
+/* ----- Movement ----- */
+
+/* A panel below the screen waits. Its bars and lines start when you scroll to it. */
+.waiting .bar-fill,
+.waiting .column,
+.waiting .line,
+.waiting .answer-bar {
+  animation-play-state: paused;
+}
+
+.dataset-card,
+.panel {
+  transition: border-color 180ms ease;
+}
+
+.dataset-card:hover {
+  border-right-color: var(--dataset-color);
+  border-bottom-color: var(--dataset-color);
+  border-left-color: var(--dataset-color);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@keyframes draw-line {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pulse-trace {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  55%,
+  80% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes drip {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(13px);
+  }
+}
+
+@keyframes heartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes travel {
+  0% {
+    opacity: 0;
+    offset-distance: 0%;
+  }
+  6%,
+  36% {
+    opacity: 1;
+  }
+  40%,
+  100% {
+    opacity: 0;
+    offset-distance: 100%;
+  }
+}
+
+@keyframes alarm {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  22%,
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes move-along {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+@keyframes answer-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes pass-model {
+  0% {
+    opacity: 1;
+    transform: translate(134px, var(--from));
+  }
+  50% {
+    transform: translate(222px, 100px);
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(306px, var(--to));
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+
+@keyframes record-breathe {
+  50% {
+    transform: scaleX(0.82);
+  }
+}
+
+@keyframes sum-leaves {
+  0%,
+  15% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  30% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+    transform: translateX(52px);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translateX(52px);
+  }
+}
+
+@keyframes join-total {
+  0%,
+  20% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  65% {
+    opacity: 1;
+  }
+  75%,
+  90% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
+  91% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes total-arrives {
+  0%,
+  68%,
+  100% {
+    transform: scale(1);
+  }
+  76% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes noise {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  20% {
+    transform: translateY(-9px);
+  }
+  45% {
+    transform: translateY(6px);
+  }
+  65% {
+    transform: translateY(-4px);
+  }
+  85% {
+    transform: translateY(8px);
+  }
+}
+
+/* ----- Smaller screens ----- */
+
+@media (max-width: 1100px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-picture text {
+    font-size: 13px;
+  }
+
+  .traffic text {
+    font-size: 11.5px;
+  }
+}

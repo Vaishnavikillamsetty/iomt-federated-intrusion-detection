@@ -8,16 +8,17 @@ import { DatasetTag } from "../components/DatasetTag";
 import { LoadState } from "../components/LoadState";
 import { PageIntro } from "../components/PageIntro";
 import { Panel } from "../components/Panel";
+import { NoisePicture, SecureSumPicture, StayHomePicture } from "../components/graphics/PrivacyPictures";
 import { PrivacyCurve } from "../components/PrivacyCurve";
 import { datasetInfo } from "../datasets";
 import { epsilonLabel, percent } from "../format";
 import { useDashboard } from "../hooks/useDashboard";
 
 const PROTECTIONS = [
-  ["Federated learning", "The records stay on the gateway. Only sums about them are sent."],
-  ["Secure aggregation (SecAgg+)", "The server sees only the total of all gateways, not the sums of one gateway."],
-  ["Differential privacy", "Each gateway adds random noise, so it is hard to tell whether one record was used."],
-] as const;
+  { title: "Federated learning", Picture: StayHomePicture, text: "The records stay on the gateway. Only sums about them are sent." },
+  { title: "Secure aggregation (SecAgg+)", Picture: SecureSumPicture, text: "The server sees only the total of all gateways, not the sums of one gateway." },
+  { title: "Differential privacy", Picture: NoisePicture, text: "Each gateway adds random noise, so it is hard to tell whether one record was used." },
+];
 
 export function PrivacyPage() {
   const { data, error, reload } = useDashboard();
@@ -34,8 +35,9 @@ export function PrivacyPage() {
       </PageIntro>
 
       <div className="three-columns">
-        {PROTECTIONS.map(([title, text]) => (
+        {PROTECTIONS.map(({ title, text, Picture }) => (
           <section key={title} className="panel">
+            <Picture />
             <h3>{title}</h3>
             <p className="muted-text">{text}</p>
           </section>
@@ -62,39 +64,42 @@ export function PrivacyPage() {
         description="Attack F1: Normal or Attack. Macro F1: naming the attack type, where every type counts the same. All gateways have the same mix of records."
         note="WUSTL-EHMS-2020: average of 15 runs with noise and 5 without. ECU-IoHT and CICIoMT2024: average of 3 runs at ε = 10, one run at the other levels."
       >
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Dataset</th>
-                <th scope="col">Score</th>
-                {epsilons.map((epsilon) => (
-                  <th key={epsilon} scope="col">
-                    {epsilonLabel(epsilon)}
-                    {epsilon === data.headline_epsilon && " (main model)"}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.datasets.flatMap(({ dataset_id, privacy }) =>
-                (["attack_f1", "macro_f1"] as const).map((score) => (
-                  <tr key={`${dataset_id}-${score}`}>
-                    <td>
-                      <DatasetTag id={dataset_id} />
-                    </td>
-                    <td>{score === "attack_f1" ? "Attack F1" : "Macro F1"}</td>
-                    {privacy.iid.map((point) => (
-                      <td key={point.epsilon} className="mono">
-                        {percent(point[score])}
+        <details className="details-box">
+          <summary>Show all numbers</summary>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Dataset</th>
+                  <th scope="col">Score</th>
+                  {epsilons.map((epsilon) => (
+                    <th key={epsilon} scope="col">
+                      {epsilonLabel(epsilon)}
+                      {epsilon === data.headline_epsilon && " (main model)"}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.datasets.flatMap(({ dataset_id, privacy }) =>
+                  (["attack_f1", "macro_f1"] as const).map((score) => (
+                    <tr key={`${dataset_id}-${score}`}>
+                      <td>
+                        <DatasetTag id={dataset_id} />
                       </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                      <td>{score === "attack_f1" ? "Attack F1" : "Macro F1"}</td>
+                      {privacy.iid.map((point) => (
+                        <td key={point.epsilon} className="mono">
+                          {percent(point[score])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </Panel>
     </>
   );

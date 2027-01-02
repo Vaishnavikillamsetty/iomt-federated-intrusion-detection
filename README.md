@@ -210,11 +210,11 @@ Configured via `create_app()` in `backend/main.py` using cached startup singleto
 
 ## 8. React SOC Dashboard (`frontend/`)
 
-Built with React 18, TypeScript (`strict: true`) and Vite. Charts are small SVG/CSS components in `frontend/src/components/charts/`, so there is no chart library to install. Every page shows all three datasets, each with one fixed colour (`frontend/src/datasets.ts`).
+Built with React 18, TypeScript (`strict: true`) and Vite. Charts are small SVG/CSS components in `frontend/src/components/charts/`, and the moving pictures are SVG and CSS in `components/graphics/` and `styles/graphics.css`, so there is no chart or animation library to install. Every page shows all three datasets, each with one fixed colour (`frontend/src/datasets.ts`).
 
 1. **Sign in (`LoginPage.tsx`, `AuthContext.tsx`, `RouterContext.tsx`, `AccessDeniedPage.tsx`):** Keeps the JWT token in `sessionStorage`, signs out when it expires (`401`), and shows "Access denied" for pages the role may not open. The demo buttons appear only in development.
-2. **Overview (`OverviewPage.tsx`, parts in `pages/overview/`):** One card per dataset, how the system works, scores side by side, the attacks of the abstract, one dataset in detail, and model size and speed. All numbers come from one call, `GET /metrics/dashboard`.
-3. **Recorded Traffic Replay (`ReplayPage.tsx`, `hooks/useReplay.ts`):** Plays the test records of all three datasets in turn, or of one dataset. Each record goes to the model of its own dataset. Only an admin can start and stop it.
+2. **Overview (`OverviewPage.tsx`, parts in `pages/overview/`):** One card per dataset, how the system works as a moving picture with four steps, the attacks of the abstract, one dataset in detail, scores side by side, and model size and speed. All numbers come from one call, `GET /metrics/dashboard`.
+3. **Recorded Traffic Replay (`ReplayPage.tsx`, `hooks/useReplay.ts`):** Plays the test records of all three datasets in turn, or of one dataset. Each record goes to the model of its own dataset, and a moving picture shows where the answers go. Only an admin can start and stop it.
 4. **Prediction Lab (`PredictPage.tsx`, `admin` and `analyst`):** Checks one sample from each dataset at once, or your own record. The six most important values have their own fields, and all values or a list of records (up to 500) can be given as JSON.
 5. **Privacy (`PrivacyPage.tsx`):** The three protections, the scores at every privacy level, and the comparison with training in one place.
 6. **System Monitoring (`SystemPage.tsx`, `admin` only):** Processor and memory of the computer that runs the backend, and the loaded models of each dataset.

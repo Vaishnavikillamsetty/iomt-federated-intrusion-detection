@@ -3,16 +3,18 @@
  * HOW:     Asks GET /monitoring/system every 3 seconds. The backend reads the numbers with psutil.
  */
 import { useEffect, useState } from "react";
+import { Boxes, CircleCheck, Clock, TriangleAlert } from "lucide-react";
 
 import { apiClient, ApiError } from "../api/client";
 import type { HealthResponse, SystemMonitoringResponse } from "../api/types";
 import { MultiLineChart } from "../components/charts/MultiLineChart";
+import { ScoreRing } from "../components/charts/ScoreRing";
 import { DatasetTag } from "../components/DatasetTag";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { PageIntro } from "../components/PageIntro";
 import { Panel } from "../components/Panel";
 import { DATASETS } from "../datasets";
-import { count, percent } from "../format";
+import { count } from "../format";
 import { MODEL_KINDS, modelIdFor, type ModelKind } from "../models";
 
 const POLL_MS = 3000;
@@ -78,17 +80,34 @@ export function SystemPage({ health }: { health: HealthResponse | null }) {
       {error && <ErrorBanner title="System numbers could not be loaded" message={error} />}
 
       <div className="stat-row">
-        <Stat name="Processor in use" value={system ? percent(system.cpu_usage_percent / 100) : "N/A"} />
+        <Stat name="Processor in use">
+          {system ? (
+            <ScoreRing value={system.cpu_usage_percent / 100} color="var(--data-wustl)" label="Processor in use" />
+          ) : (
+            <strong>N/A</strong>
+          )}
+        </Stat>
         <Stat
           name="Memory in use"
-          value={system ? percent(system.ram_usage_percent / 100) : "N/A"}
           detail={
             system &&
             `${(system.ram_used_mb / 1024).toFixed(1)} of ${(system.ram_total_mb / 1024).toFixed(1)} GB`
           }
-        />
-        <Stat name="Backend running for" value={system ? uptimeText(system.backend_uptime_seconds) : "N/A"} />
-        <Stat name="Models ready" value={health ? count(loadedModels.length) : "N/A"} />
+        >
+          {system ? (
+            <ScoreRing value={system.ram_usage_percent / 100} color="var(--data-neutral)" label="Memory in use" />
+          ) : (
+            <strong>N/A</strong>
+          )}
+        </Stat>
+        <Stat name="Backend running for">
+          <Clock size={30} aria-hidden="true" />
+          <strong>{system ? uptimeText(system.backend_uptime_seconds) : "N/A"}</strong>
+        </Stat>
+        <Stat name="Models ready">
+          <Boxes size={30} aria-hidden="true" />
+          <strong>{health ? count(loadedModels.length) : "N/A"}</strong>
+        </Stat>
       </div>
 
       <Panel title="Processor and memory" description="Measured every 3 seconds while this page is open.">
@@ -134,7 +153,15 @@ export function SystemPage({ health }: { health: HealthResponse | null }) {
                     const ready = (["binary", "multiclass"] as const).filter((task) =>
                       loadedModels.includes(modelIdFor(id, task, kind))
                     ).length;
-                    return <td key={id}>{ready === 2 ? "Both ready" : `${ready} of 2 ready`}</td>;
+                    const Icon = ready === 2 ? CircleCheck : TriangleAlert;
+                    return (
+                      <td key={id}>
+                        <span className={ready === 2 ? "model-state ready" : "model-state"}>
+                          <Icon size={16} aria-hidden="true" />
+                          <span>{ready === 2 ? "Both ready" : `${ready} of 2 ready`}</span>
+                        </span>
+                      </td>
+                    );
                   })}
                 </tr>
               ))}
@@ -146,11 +173,11 @@ export function SystemPage({ health }: { health: HealthResponse | null }) {
   );
 }
 
-function Stat({ name, value, detail }: { name: string; value: string; detail?: string | null }) {
+function Stat({ name, detail, children }: { name: string; detail?: string | null; children: React.ReactNode }) {
   return (
     <div className="panel stat">
       <span className="muted-text">{name}</span>
-      <strong>{value}</strong>
+      <div className="stat-value">{children}</div>
       {detail && <span className="muted-text">{detail}</span>}
     </div>
   );

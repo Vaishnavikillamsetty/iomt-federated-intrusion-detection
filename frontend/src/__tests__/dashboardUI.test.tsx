@@ -239,6 +239,22 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     for (const node of container.querySelectorAll(".column-value")) expect(node.textContent).toMatch(/^\d+\.\d$/);
   });
 
+  it("explains the system in four steps, and a click shows one step", async () => {
+    mockAuthenticatedSession("viewer");
+    mockOverviewApis();
+
+    render(<App initialPath="/overview" />);
+    const flow = await screen.findByRole("region", { name: "How the system works" });
+    const steps = within(flow).getAllByRole("listitem").map((item) => within(item).getByRole("button"));
+    expect(steps).toHaveLength(4);
+    expect(steps[0].getAttribute("aria-current")).toBe("step");
+    fireEvent.click(steps[2]);
+    expect(steps[2].getAttribute("aria-current")).toBe("step");
+    expect(steps[0].getAttribute("aria-current")).toBeNull();
+    expect(within(flow).getByRole("button", { name: "Play the steps" })).toBeTruthy();
+    expect(within(flow).getByText(/Flower simulates the three gateways on one computer/)).toBeTruthy();
+  });
+
   it("switches the detail view to another dataset", async () => {
     mockAuthenticatedSession("viewer");
     mockOverviewApis();
@@ -307,6 +323,10 @@ describe("Dashboard UI & Replay Lifecycle", () => {
     );
     await waitFor(() => expect(screen.getByText("Running")).toBeTruthy());
     expect(container.querySelector("script")).toBeNull();
+    // One moving dot per record: the first ends at Attack (y = 144), the second at Normal (y = 56).
+    await waitFor(() => expect(container.querySelectorAll(".traffic-dot")).toHaveLength(2));
+    const ends = [...container.querySelectorAll<SVGElement>(".traffic-dot")].map((dot) => dot.style.getPropertyValue("--to"));
+    expect(ends).toEqual(["144px", "56px"]);
     expect(screen.getByText(/<script>alert\("xss"\)<\/script>/)).toBeTruthy();
 
     await waitFor(() => expect(screen.getByText("Finished")).toBeTruthy(), { timeout: 2500 });

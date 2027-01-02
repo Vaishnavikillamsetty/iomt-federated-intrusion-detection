@@ -35,7 +35,7 @@ export function DatasetDetail({ datasets }: { datasets: DashboardDataset[] }) {
       }
       note={
         <>
-          {info.testMethod} The numbers are the average of {detector.runs} runs. Their F1 score was between{" "}
+          Trained on {count(dataset.train_records)} other records. {info.testMethod} The numbers are the average of {detector.runs} runs. Their F1 score was between{" "}
           {percent(detector.lowest)} and {percent(detector.highest)}.
         </>
       }
@@ -45,10 +45,18 @@ export function DatasetDetail({ datasets }: { datasets: DashboardDataset[] }) {
         <div>
           <h4>Answers on {count(dataset.test_records)} test records</h4>
           <div className="answers">
-            <Answer good label="Attacks found" value={matrix.true_positive} />
-            <Answer label="Attacks missed" value={matrix.false_negative} />
-            <Answer label="False alarms" value={matrix.false_positive} />
-            <Answer good label="Normal, correctly passed" value={matrix.true_negative} />
+            <AnswerBar
+              title="Real attacks"
+              color={info.color}
+              right={{ label: "found", value: matrix.true_positive }}
+              wrong={{ label: "missed", value: matrix.false_negative }}
+            />
+            <AnswerBar
+              title="Normal records"
+              color={info.color}
+              right={{ label: "correctly passed", value: matrix.true_negative }}
+              wrong={{ label: "false alarms", value: matrix.false_positive }}
+            />
           </div>
         </div>
         <div>
@@ -73,14 +81,30 @@ export function DatasetDetail({ datasets }: { datasets: DashboardDataset[] }) {
   );
 }
 
-function Answer({ label, value, good = false }: { label: string; value: number; good?: boolean }) {
+interface Part {
+  label: string;
+  value: number;
+}
+
+/** One bar, divided into right and wrong answers. The length of each part is its real share. */
+function AnswerBar({ title, color, right, wrong }: { title: string; color: string; right: Part; wrong: Part }) {
   return (
-    <div className={good ? "right" : "wrong"}>
-      <strong>{count(value)}</strong>
-      <span>
-        {good ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
-        {label}
-      </span>
+    <div className="answer-row">
+      <strong>{title}</strong>
+      <div className="answer-bar" aria-hidden="true">
+        <span style={{ flexGrow: right.value, background: color }} />
+        <span style={{ flexGrow: wrong.value, background: "var(--color-warning)" }} />
+      </div>
+      <div className="answer-numbers">
+        <span>
+          <Check size={15} aria-hidden="true" />
+          <b>{count(right.value)}</b> {right.label}
+        </span>
+        <span>
+          <X size={15} aria-hidden="true" />
+          <b>{count(wrong.value)}</b> {wrong.label}
+        </span>
+      </div>
     </div>
   );
 }

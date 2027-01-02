@@ -18,6 +18,7 @@ import type {
   TaskType,
 } from "../api/types";
 import { BarList } from "../components/charts/BarList";
+import { Gauge } from "../components/charts/Gauge";
 import { DatasetTag } from "../components/DatasetTag";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { PageIntro } from "../components/PageIntro";
@@ -138,14 +139,17 @@ function CheckAllDatasets({ samples }: { samples: Samples | null }) {
               {answer ? (
                 <div key={answer.attack_probability} className="answer-body">
                   <Verdict isAttack={answer.is_intrusion} text={answer.prediction} />
-                  <ProbabilityMeter value={answer.attack_probability} color={color} />
+                  <Gauge value={answer.attack_probability} color={color} limit />
                   <p className="muted-text">
                     The record really is {truth === "attack" ? "an attack" : "normal"}, so the answer is{" "}
                     {answer.is_intrusion === (truth === "attack") ? "correct" : "wrong"}.
                   </p>
                 </div>
               ) : (
-                <p className="muted-text">No record checked yet.</p>
+                <div className="answer-body">
+                  <Gauge value={null} color={color} busy={busy} limit />
+                  <p className="muted-text">{busy ? "The model is checking." : "No record checked yet."}</p>
+                </div>
               )}
             </div>
           );
@@ -363,7 +367,8 @@ function SingleAnswer({ result, dataset }: { result: SinglePredictionResponse; d
   return (
     <div className="answer-body">
       <Verdict isAttack={result.is_intrusion} text={attackName(result.prediction)} />
-      <ProbabilityMeter value={result.attack_probability} color={color} />
+      {/* Only the Normal or Attack models decide at 50%. The others choose the most likely type. */}
+      <Gauge value={result.attack_probability} color={color} limit={classes.length <= 2} />
       {classes.length > 2 && (
         <div>
           <h4>Probability of each type</h4>
@@ -435,15 +440,5 @@ function Verdict({ isAttack, text }: { isAttack: boolean; text: string }) {
       {isAttack ? <ShieldAlert size={22} aria-hidden="true" /> : <CircleCheck size={22} aria-hidden="true" />}
       {text}
     </p>
-  );
-}
-
-function ProbabilityMeter({ value, color }: { value: number; color: string }) {
-  return (
-    <BarList
-      label="Attack probability"
-      max={1}
-      items={[{ label: "Attack probability", value, text: percent(value), color }]}
-    />
   );
 }

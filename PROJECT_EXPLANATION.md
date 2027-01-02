@@ -502,7 +502,7 @@ All files are in `frontend/src/`. Each one starts with a short comment that says
 - `api/client.ts` **(main)** is the only file that talks to the backend. `api/types.ts` describes the data.
 - `context/AuthContext.tsx` remembers who is signed in. `context/RouterContext.tsx` remembers which page is open.
 - `pages/` has one file per page: `LoginPage`, `OverviewPage`, `ReplayPage`, `PredictPage`, `PrivacyPage`, `SystemPage`, `AccessDeniedPage`. The bigger parts of the Overview are in `pages/overview/`.
-- `components/` has small parts that many pages use, such as `Panel` and `Layout`. `components/charts/` has the charts, made with plain HTML and SVG.
+- `components/` has small parts that many pages use, such as `Panel` and `Layout`. `components/charts/` has the charts, made with plain HTML and SVG. `components/graphics/` has the moving pictures (devices, sign-in, privacy, replay traffic). Their movement is in `styles/graphics.css`. People who switched animations off in their system see still pictures.
 - `hooks/` loads data: `useDashboard.ts` for the scores, `useReplay.ts` for the replay.
 - `datasets.ts` has the name, colour and key features of each dataset. `models.ts` has the names of the five kinds of model. `format.ts` writes all numbers with one decimal place.
 

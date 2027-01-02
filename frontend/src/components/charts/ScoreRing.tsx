@@ -13,14 +13,17 @@ export function ScoreRing({ value, color, label }: { value: number; color: strin
   return (
     <svg className="score-ring" viewBox="0 0 92 92" role="img" aria-label={`${label}: ${percent(value)}`}>
       <circle cx="46" cy="46" r={RADIUS} className="score-ring-track" />
-      <circle
-        cx="46"
-        cy="46"
-        r={RADIUS}
-        style={{ stroke: color }}
-        strokeDasharray={`${shown * LENGTH} ${LENGTH}`}
-        transform="rotate(-90 46 46)"
-      />
+      {/* Without this check, 0% would still show a dot, because the line has round ends. */}
+      {shown > 0 && (
+        <circle
+          cx="46"
+          cy="46"
+          r={RADIUS}
+          style={{ stroke: color }}
+          strokeDasharray={`${shown * LENGTH} ${LENGTH}`}
+          transform="rotate(-90 46 46)"
+        />
+      )}
       <text x="46" y="51" textAnchor="middle">
         {percent(shown)}
       </text>

@@ -1,6 +1,8 @@
 /**
  * PURPOSE: One block of a page: a title, what it means, the content and an optional note below.
  */
+import { useSeen } from "../hooks/useSeen";
+
 interface PanelProps {
   title: string;
   description?: React.ReactNode;
@@ -10,8 +12,9 @@ interface PanelProps {
 }
 
 export function Panel({ title, description, actions, note, children }: PanelProps) {
+  const { ref, seen } = useSeen<HTMLElement>();
   return (
-    <section className="panel" aria-label={title}>
+    <section ref={ref} className={seen ? "panel" : "panel waiting"} aria-label={title}>
       <div className="panel-head">
         <div>
           <h3>{title}</h3>

@@ -46,16 +46,16 @@ export function EdgeComparison({ datasets }: { datasets: DashboardDataset[] }) {
         />
       }
     >
-        <div className="two-columns" key={selected}>
-          <div>
-            <h4>Model size, smaller is better</h4>
-            <BarList label="Model size" items={bars((row) => row.model_size_kb, fileSize)} />
-          </div>
-          <div>
-            <h4>Time for one record, shorter is better</h4>
-            <BarList label="Time for one record" items={bars((row) => row.latency_ms, (ms) => `${ms.toFixed(2)} ms`)} />
-          </div>
+      <div className="detail-rows" key={selected}>
+        <div>
+          <h4>Model size, smaller is better</h4>
+          <BarList label="Model size" items={bars((row) => row.model_size_kb, fileSize)} />
         </div>
+        <div>
+          <h4>Time for one record, shorter is better</h4>
+          <BarList label="Time for one record" items={bars((row) => row.latency_ms, (ms) => `${ms.toFixed(2)} ms`)} />
+        </div>
+      </div>
     </Panel>
   );
 }

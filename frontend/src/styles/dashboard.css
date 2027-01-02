@@ -191,147 +191,6 @@
   margin-bottom: var(--space-3);
 }
 
-/* ----- How the system works ----- */
-
-.flow {
-  margin: 0 0 var(--space-5);
-}
-
-.flow svg {
-  display: block;
-  width: 100%;
-  max-width: 480px;
-  margin: 0 auto;
-}
-
-.flow text {
-  fill: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.flow .flow-small {
-  fill: var(--color-text-secondary);
-  font-size: 11.5px;
-  font-weight: 400;
-}
-
-.flow .flow-normal {
-  fill: var(--color-normal-fg);
-}
-
-.flow .flow-attack {
-  fill: var(--color-attack-fg);
-}
-
-.flow-box {
-  fill: var(--color-surface-elevated);
-  stroke: var(--color-border-strong);
-}
-
-.flow-server {
-  stroke: var(--color-text-secondary);
-}
-
-.flow-record {
-  fill: var(--data-neutral);
-}
-
-.flow-line {
-  stroke: var(--color-border-strong);
-}
-
-.flow-dot {
-  opacity: 0;
-  fill: var(--data-wustl);
-  animation: flow-send 4s ease-in-out infinite;
-}
-
-.flow-answer {
-  fill: var(--color-text-primary);
-}
-
-.flow-return {
-  fill: var(--data-neutral);
-  animation-name: flow-return;
-}
-
-.flow figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-3);
-  color: var(--color-text-secondary);
-  font-size: 12.5px;
-}
-
-.flow-key {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
-  border-radius: 50%;
-  background: var(--data-wustl);
-}
-
-.flow-key-return {
-  background: var(--data-neutral);
-}
-
-.flow-key-record {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--data-neutral);
-  vertical-align: middle;
-}
-
-.pipeline {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex: 1;
-  display: grid;
-  gap: var(--space-5);
-}
-
-.pipeline li {
-  position: relative;
-  padding-left: 30px;
-}
-
-.pipeline li::before {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--color-text-primary);
-}
-
-.pipeline li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 22px;
-  bottom: calc(-1 * var(--space-5));
-  left: 4px;
-  width: 2px;
-  background: var(--color-border);
-}
-
-.pipeline strong {
-  display: block;
-  font-weight: 600;
-}
-
-.pipeline span {
-  color: var(--color-text-secondary);
-  font-size: 13.5px;
-}
-
 /* ----- Dataset cards ----- */
 
 .dataset-card {
@@ -430,6 +289,9 @@
 /* ----- Charts ----- */
 
 .chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   margin: 0;
   min-width: 0;
 }
@@ -453,7 +315,7 @@
 
 .columns-plot {
   position: relative;
-  height: 280px;
+  flex: 1 0 280px;
   margin: 38px 0 0 44px;
 }
 
@@ -483,8 +345,8 @@
 }
 
 .columns-groups {
-  position: relative;
-  height: 100%;
+  position: absolute;
+  inset: 0;
 }
 
 .columns-group {
@@ -574,7 +436,7 @@
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
-  animation: appear 600ms ease-out both;
+  animation: draw-line 1100ms ease-out backwards;
 }
 
 .line-dot,
@@ -683,42 +545,6 @@
 .detail-rows {
   display: grid;
   gap: var(--space-5);
-}
-
-.answers {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 2px;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.answers div {
-  padding: 14px 16px;
-  background: var(--color-surface-elevated);
-}
-
-.answers strong {
-  display: block;
-  font-size: 20px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.answers span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-}
-
-.answers .right svg {
-  color: var(--color-normal-fg);
-}
-
-.answers .wrong svg {
-  color: var(--color-attack-fg);
 }
 
 .not-present {
@@ -918,15 +744,11 @@
 
 .login-datasets {
   list-style: none;
-  display: grid;
-  gap: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
   margin: 0;
   padding: 0;
-}
-
-.login-datasets li {
-  display: grid;
-  gap: 2px;
 }
 
 .login-intro {
@@ -981,38 +803,6 @@
   }
 }
 
-@keyframes flow-send {
-  0% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-  8%,
-  30% {
-    opacity: 1;
-  }
-  38%,
-  100% {
-    opacity: 0;
-    transform: translateX(var(--length));
-  }
-}
-
-@keyframes flow-return {
-  0% {
-    opacity: 0;
-    transform: translateX(var(--length));
-  }
-  8%,
-  30% {
-    opacity: 1;
-  }
-  38%,
-  100% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-}
-
 @keyframes pulse {
   50% {
     opacity: 0.35;
@@ -1034,10 +824,6 @@
   .three-columns,
   .two-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .answers {
-    grid-template-columns: 1fr 1fr;
   }
 
   .bar-list.wide {

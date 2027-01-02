@@ -11,6 +11,7 @@ import { useAuth } from "../context/AuthContext";
 import { useRouter } from "../context/RouterContext";
 import { DatasetTag } from "../components/DatasetTag";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { NetworkScene } from "../components/graphics/NetworkScene";
 import { DATASETS } from "../datasets";
 
 interface DemoAccountOption {
@@ -149,16 +150,15 @@ export function LoginPage({
           </div>
 
           <h1 className="login-heading">Finds attacks on medical devices without collecting patient data</h1>
+          <NetworkScene />
           <p className="login-intro">
-            Three simulated gateways train together with Flower and LightGBM. Their records never leave the gateway.
-            Secure aggregation and random noise protect what is sent.
+            Three simulated gateways train one detector together. Their records never leave the gateway.
           </p>
 
           <ul className="login-datasets" aria-label="Datasets used">
-            {DATASETS.map(({ id, about }) => (
+            {DATASETS.map(({ id }) => (
               <li key={id}>
                 <DatasetTag id={id} />
-                <span className="muted-text">{about}</span>
               </li>
             ))}
           </ul>

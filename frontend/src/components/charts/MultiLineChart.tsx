@@ -67,6 +67,7 @@ export function MultiLineChart({ label, xLabels, series }: MultiLineChartProps) 
             <g key={item.name}>
               <polyline
                 className="line"
+                pathLength={1}
                 style={{ stroke: item.color }}
                 points={item.values.map((value, index) => `${x(index)},${y(value)}`).join(" ")}
               />

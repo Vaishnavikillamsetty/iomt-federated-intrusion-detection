@@ -12,6 +12,7 @@ import { Legend } from "../components/charts/ColumnChart";
 import { ProbabilityTimeline } from "../components/charts/ProbabilityTimeline";
 import { DatasetTag } from "../components/DatasetTag";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { TrafficFlow } from "../components/graphics/TrafficFlow";
 import { PageIntro } from "../components/PageIntro";
 import { Panel } from "../components/Panel";
 import { Segmented } from "../components/Segmented";
@@ -140,10 +141,7 @@ export function ReplayPage() {
             </button>
           </div>
         </form>
-        <p className="muted-text">
-          WUSTL-EHMS-2020 and ECU-IoHT play their full test sets. CICIoMT2024 plays a mix of 5,000 test records with
-          every attack type, because its full test set has 1.6 million records.
-        </p>
+        <p className="muted-text">CICIoMT2024 plays a mix of 5,000 test records, because its full test set has 1.6 million.</p>
         {!isAdmin && <p className="muted-text">Only an admin can start or stop the replay. You can watch it here.</p>}
 
         <div>
@@ -165,6 +163,19 @@ export function ReplayPage() {
           )}
         </div>
       </section>
+
+      <Panel
+        title="From the dataset to the answer"
+        description="Each moving dot is a real record of this replay. It goes to the side that its model answered. Not every record gets a dot."
+      >
+        <TrafficFlow
+          datasets={shownDatasets}
+          events={events}
+          active={active}
+          normal={status?.normal_count ?? 0}
+          attacks={status?.attack_alert_count ?? 0}
+        />
+      </Panel>
 
       <div className="three-columns">
         {shownDatasets.map((dataset) => (
@@ -210,15 +221,11 @@ function StreamCard({ dataset, counts }: { dataset: DatasetInfo; counts?: Datase
         <span style={{ flex: counts?.attack_alert_count ?? 0, background: dataset.color }} />
         <span style={{ flex: counts?.normal_count ?? 0, background: "var(--data-neutral)" }} />
       </div>
+      <p className="muted-text split-text">
+        <span>{count(counts?.attack_alert_count ?? 0)} answered Attack</span>
+        <span>{count(counts?.normal_count ?? 0)} answered Normal</span>
+      </p>
       <dl className="facts">
-        <div>
-          <dt>Answered Attack</dt>
-          <dd>{count(counts?.attack_alert_count ?? 0)}</dd>
-        </div>
-        <div>
-          <dt>Answered Normal</dt>
-          <dd>{count(counts?.normal_count ?? 0)}</dd>
-        </div>
         <div>
           <dt>Real attacks found</dt>
           <dd>{checked > 0 ? `${count(counts?.true_positive)} of ${count(attacks)}` : "None yet"}</dd>
